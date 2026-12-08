@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NOCTURNE — Cinéma & Séries d'Auteur en Streaming</title>
+  <meta name="description" content="Découvrez Nocturne, la plateforme de streaming cinématographique. Films, séries originales, nouveautés et sélections exclusives." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Oswald:wght@500;700&family=Outfit:wght@300;400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+
+  <!-- =======================================================================
+       RÉGIE PUBLICITAIRE (Google AdSense / Google IMA SDK)
+       Une fois votre domaine en ligne et validé par Google AdSense :
+       1. Remplacez ca-pub-XXXXXXXXXXXXXXXX par votre identifiant éditeur.
+       2. Décommentez la balise <script> ci-dessous.
+       ======================================================================= -->
+  <!-- <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-XXXXXXXXXXXXXXXX" crossorigin="anonymous"></script> -->
+</head>
+<body>
+  <!-- Ambient Burgundy Atmospheric Glow -->
+  <div class="ambient-backdrop" aria-hidden="true"></div>
+
+  <!-- Navigation Header -->
+  <header class="site-header" id="siteHeader">
+    <div class="header-inner">
+      <div class="header-left">
+        <a href="#accueil" class="brand-logo" data-nav="accueil" aria-label="Nocturne Accueil">
+          <span class="logo-text"><span class="logo-accent">N</span>octurne</span>
+        </a>
+
+        <nav class="main-nav" aria-label="Navigation principale">
+          <a href="#accueil" class="nav-link active" data-nav="accueil">ACCUEIL</a>
+          <a href="#films" class="nav-link" data-nav="films">FILMS</a>
+          <a href="#series" class="nav-link" data-nav="series">SÉRIES</a>
+        </nav>
+      </div>
+
+      <div class="header-right">
+        <div class="netflix-search" id="netflixSearch">
+          <button class="netflix-search-trigger" id="searchToggleBtn" aria-label="Rechercher un film ou une série" title="Rechercher">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+          </button>
+          <input type="text" id="searchInput" class="netflix-search-input" placeholder="Titres, genres, réalisateurs..." autocomplete="off" />
+          <button class="netflix-search-clear" id="searchCloseBtn" aria-label="Fermer la recherche" hidden>✕</button>
+        </div>
+
+        <div id="authHeaderSlot">
+          <button class="btn btn-primary btn-sm" id="headerLoginBtn">Connexion</button>
+        </div>
+
+        <button class="icon-btn mobile-menu-btn" id="mobileMenuBtn" aria-label="Menu" aria-expanded="false">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <line x1="3" y1="6" x2="21" y2="6"></line>
+            <line x1="3" y1="12" x2="21" y2="12"></line>
+            <line x1="3" y1="18" x2="21" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Mobile Navigation Drawer -->
+    <div class="mobile-nav-drawer" id="mobileNavDrawer" hidden>
+      <a href="#accueil" class="mobile-nav-link active" data-nav="accueil">Accueil</a>
+      <a href="#films" class="mobile-nav-link" data-nav="films">Films</a>
+      <a href="#series" class="mobile-nav-link" data-nav="series">Séries</a>
+    </div>
+  </header>
+
+  <!-- Live Search Results Drawer (below navbar when typing) -->
+  <div class="search-overlay" id="searchOverlay" hidden>
+    <div class="search-overlay-inner">
+      <div class="search-results-header">
+        <span id="searchResultsLabel">Résultats de recherche</span>
+      </div>
+      <div class="search-results" id="searchResults"></div>
+    </div>
+  </div>
+
+  <!-- Main Content Root -->
+  <main id="appRoot"></main>
+
+  <!-- Footer -->
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div class="footer-brand">
+        <span class="logo-text"><span class="logo-accent">N</span>octurne</span>
+        <p class="footer-tagline">Cinéma d'auteur, thrillers nocturnes et séries originales en haute définition.</p>
+      </div>
+      <div class="footer-links">
+        <a href="#accueil" data-nav="accueil">Accueil</a>
+        <a href="#films" data-nav="films">Films</a>
+        <a href="#series" data-nav="series">Séries</a>
+        <a href="#offres" id="footerPlansLink">Offres &amp; Abonnements</a>
+      </div>
+      <p class="footer-copy">© 2026 Nocturne Streaming. Tous droits réservés.</p>
+    </div>
+  </footer>
+
+  <!-- Modal / Overlay Root (Program Details, Auth Gate, Plan Selection, Player) -->
+  <div id="modalRoot"></div>
+
+  <!-- SVG Sharpening Filter for 1080p -> 4K Upscaling -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <filter id="upscale4kFilter">
+        <feConvolveMatrix order="3" kernelMatrix="0 -0.25 0 -0.25 2 -0.25 0 -0.25 0" />
+      </filter>
+    </defs>
+  </svg>
+
+  <script src="js/data.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

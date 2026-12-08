@@ -1,0 +1,2196 @@
+/**
+ * NOCTURNE — Application SPA Streaming
+ * 4 étapes cohérentes : Accueil, Découverte, Inscription/Lecture, Choix de l'offre.
+ */
+
+(function () {
+  const CATALOG = window.NOCTURNE_CATALOG || [];
+
+  const STORAGE_KEY = 'nocturne_user_v1';
+  const ACCOUNTS_KEY = 'nocturne_accounts_v1';
+  const TRACKER_KEY = 'nocturne_tracker_v1';
+
+  const DEFAULT_PREMIUM_ACCOUNT = {
+    name: 'Lucas',
+    email: 'premium@nocturne.fr',
+    password: 'nocturne2026',
+    plan: 'premium',
+    screens: ['Cet appareil (Navigateur actif)'],
+    profiles: [
+      { id: 'p1', name: 'Lucas', color: 'linear-gradient(135deg, #e01b24, #5e0e1e)', wallpaper: 'eclipse' },
+      { id: 'p2', name: 'Camille', color: 'linear-gradient(135deg, #9b1b30, #2b0710)', wallpaper: 'abysse' }
+    ],
+    activeProfileId: 'p1'
+  };
+
+  function loadAccounts() {
+    let list = [];
+    try {
+      const raw = localStorage.getItem(ACCOUNTS_KEY);
+      if (raw) list = JSON.parse(raw);
+    } catch {
+      list = [];
+    }
+    if (!list.some((a) => a.email.toLowerCase() === DEFAULT_PREMIUM_ACCOUNT.email)) {
+      list = [DEFAULT_PREMIUM_ACCOUNT, ...list];
+    }
+    return list;
+  }
+
+  function saveAccountRecord(account) {
+    const accounts = loadAccounts();
+    const idx = accounts.findIndex((a) => a.email.toLowerCase() === account.email.toLowerCase());
+    if (idx >= 0) accounts[idx] = { ...accounts[idx], ...account };
+    else accounts.push(account);
+    try {
+      localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts));
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  function loadTracker() {
+    try {
+      const raw = localStorage.getItem(TRACKER_KEY);
+      if (raw) return JSON.parse(raw);
+    } catch {
+      // Ignore storage errors
+    }
+    return {
+      visits: 0,
+      pageViews: 0,
+      watchClicks: 0,
+      titleHits: {
+        'Dune : Deuxième Partie': 14,
+        Oppenheimer: 11,
+        'The Batman': 9,
+        Severance: 7,
+        'Breaking Bad': 5
+      }
+    };
+  }
+
+  function saveTracker(data) {
+    try {
+      localStorage.setItem(TRACKER_KEY, JSON.stringify(data));
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  const tracker = loadTracker();
+  tracker.visits += 1;
+  tracker.pageViews += 1;
+  saveTracker(tracker);
+
+  function trackEvent(type, itemTitle) {
+    if (type === 'page') tracker.pageViews += 1;
+    if (type === 'watch') tracker.watchClicks += 1;
+    if (itemTitle) {
+      tracker.titleHits[itemTitle] = (tracker.titleHits[itemTitle] || 0) + 1;
+    }
+    saveTracker(tracker);
+  }
+
+  function getTopTrackedList(limit = 5) {
+    const entries = Object.entries(tracker.titleHits || {});
+    entries.sort((a, b) => b[1] - a[1]);
+    return entries.slice(0, limit).map(([title, count]) => {
+      const item = CATALOG.find((c) => c.title === title) || CATALOG[0];
+      return { item, title, count };
+    });
+  }
+
+  const state = {
+    route: 'accueil', // 'accueil' | 'films' | 'series' | 'decouverte'
+    discoverKind: 'all', // 'all' | 'film' | 'serie' | 'new' | 'trending'
+    discoverGenre: 'Tous',
+    discoverSort: 'recent', // 'recent' | 'rating' | 'alpha'
+    user: loadUser(),
+    pendingWatchItem: null,
+    isPlaying: false
+  };
+
+  function loadUser() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  const PROFILE_COLORS = [
+    'linear-gradient(135deg, #e01b24, #5e0e1e)',
+    'linear-gradient(135deg, #9b1b30, #2b0710)',
+    'linear-gradient(135deg, #c84b31, #4a151b)',
+    'linear-gradient(135deg, #7c1d3a, #1d1128)',
+    'linear-gradient(135deg, #b91c2c, #181822)'
+  ];
+
+  function ensureUserProfiles(user) {
+    if (!user) return null;
+    if (!Array.isArray(user.profiles) || !user.profiles.length) {
+      const baseName = user.name || (user.email ? user.email.split('@')[0] : 'Membre');
+      user.profiles = [{ id: 'p1', name: baseName, color: PROFILE_COLORS[0] }];
+    }
+    if (!user.activeProfileId || !user.profiles.some((p) => p.id === user.activeProfileId)) {
+      user.activeProfileId = user.profiles[0].id;
+    }
+    return user;
+  }
+
+  function getActiveProfile() {
+    if (!state.user) return null;
+    ensureUserProfiles(state.user);
+    return state.user.profiles.find((p) => p.id === state.user.activeProfileId) || state.user.profiles[0];
+  }
+
+  function saveUser(user) {
+    state.user = ensureUserProfiles(user);
+    try {
+      if (state.user) {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state.user));
+        saveAccountRecord(state.user);
+      } else {
+        localStorage.removeItem(STORAGE_KEY);
+      }
+    } catch {
+      // Ignore storage quota errors
+    }
+    renderAuthHeader();
+  }
+
+  const appRoot = document.getElementById('appRoot');
+  const modalRoot = document.getElementById('modalRoot');
+  const siteHeader = document.getElementById('siteHeader');
+  const searchOverlay = document.getElementById('searchOverlay');
+  const searchInput = document.getElementById('searchInput');
+  const searchResults = document.getElementById('searchResults');
+  const mobileNavDrawer = document.getElementById('mobileNavDrawer');
+  const mobileMenuBtn = document.getElementById('mobileMenuBtn');
+
+  /* ========================================================================
+     Navigation & Header Scroll
+     ======================================================================== */
+
+  window.addEventListener('scroll', () => {
+    siteHeader.classList.toggle('scrolled', window.scrollY > 24);
+  });
+
+  function setRoute(route) {
+    const allowed = ['accueil', 'films', 'series', 'profil', 'parametres', 'abonnement'];
+    state.route = allowed.includes(route) ? route : 'accueil';
+    if (['profil', 'parametres', 'abonnement'].includes(state.route) && !state.user) {
+      state.route = 'accueil';
+      openAuthModal('login');
+      return;
+    }
+    trackEvent('page');
+    if (state.route === 'films') state.discoverKind = 'film';
+    else if (state.route === 'series') state.discoverKind = 'serie';
+
+    document.querySelectorAll('[data-nav]').forEach((el) => {
+      el.classList.toggle('active', el.getAttribute('data-nav') === route);
+    });
+
+    if (!mobileNavDrawer.hidden) {
+      mobileNavDrawer.hidden = true;
+      mobileMenuBtn.setAttribute('aria-expanded', 'false');
+    }
+
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    renderPage();
+  }
+
+  document.addEventListener('click', (e) => {
+    const navEl = e.target.closest('[data-nav]');
+    if (navEl) {
+      e.preventDefault();
+      setRoute(navEl.getAttribute('data-nav'));
+      return;
+    }
+
+    const cardEl = e.target.closest('[data-item-id]');
+    if (cardEl && !e.target.closest('[data-quick-watch]')) {
+      const item = CATALOG.find((i) => i.id === cardEl.getAttribute('data-item-id'));
+      if (item) openDetailModal(item);
+      return;
+    }
+
+    const watchBtn = e.target.closest('[data-quick-watch]');
+    if (watchBtn) {
+      e.stopPropagation();
+      const item = CATALOG.find((i) => i.id === watchBtn.getAttribute('data-quick-watch'));
+      if (item) handleWatchRequest(item);
+    }
+  });
+
+  mobileMenuBtn.addEventListener('click', () => {
+    const isHidden = mobileNavDrawer.hidden;
+    mobileNavDrawer.hidden = !isHidden;
+    mobileMenuBtn.setAttribute('aria-expanded', String(isHidden));
+  });
+
+  document.getElementById('footerPlansLink').addEventListener('click', (e) => {
+    e.preventDefault();
+    openPlansModal();
+  });
+
+  /* ========================================================================
+     Header Auth Slot
+     ======================================================================== */
+
+  function getProfileAvatarStyle(profile) {
+    if (state.user?.plan === 'premium') {
+      if (profile?.customPhoto) {
+        return `background-image: url('${profile.customPhoto}'); background-size: cover; background-position: center;`;
+      }
+      if (profile?.wallpaper) {
+        const wp = PROFILE_WALLPAPERS.find((w) => w.id === profile.wallpaper);
+        if (wp) return `background-image: url('${wp.src}'); background-size: cover; background-position: center;`;
+      }
+    }
+    return `background: ${profile?.color || 'var(--crimson)'};`;
+  }
+
+  function hasProfileImage(profile) {
+    return state.user?.plan === 'premium' && Boolean(profile?.customPhoto || profile?.wallpaper);
+  }
+
+  function renderAuthHeader() {
+    const slot = document.getElementById('authHeaderSlot');
+    if (!state.user) {
+      slot.innerHTML = `<button class="btn btn-primary btn-sm" id="headerLoginBtn">Connexion</button>`;
+      document.getElementById('headerLoginBtn').addEventListener('click', () => {
+        state.pendingWatchItem = null;
+        openAuthModal('login');
+      });
+    } else {
+      ensureUserProfiles(state.user);
+      const activeProfile = getActiveProfile();
+      const displayName = activeProfile?.name || state.user.name || 'Membre';
+      const initial = displayName.charAt(0).toUpperCase();
+      const planLabel =
+        state.user.plan === 'premium'
+          ? 'Premium'
+          : state.user.plan === 'free'
+          ? 'Gratuit'
+          : 'Sans offre';
+      const avatarStyle = getProfileAvatarStyle(activeProfile);
+      const otherProfiles = state.user.profiles.filter((p) => p.id !== activeProfile.id);
+
+      slot.innerHTML = `
+        <div class="user-menu-wrap" id="userMenuWrap">
+          <button class="user-pill" id="userAccountBtn" aria-expanded="false" title="Menu du profil">
+            <span class="user-avatar" style="${avatarStyle}">${hasProfileImage(activeProfile) ? '' : escapeHtml(initial)}</span>
+            <span class="user-meta">
+              <span class="user-name">${escapeHtml(displayName)}</span>
+              <span class="user-plan-tag">${planLabel}</span>
+            </span>
+            <svg class="user-pill-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+          </button>
+
+          <div class="user-dropdown" id="userDropdown" hidden>
+            <div class="user-dd-header">
+              <span class="user-avatar" style="width:36px; height:36px; font-size:0.95rem; ${avatarStyle}">${hasProfileImage(activeProfile) ? '' : escapeHtml(initial)}</span>
+              <div style="min-width:0;">
+                <div style="font-family:var(--font-display); font-weight:700; font-size:0.92rem; color:#fff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(displayName)}</div>
+                <div style="font-size:0.74rem; color:var(--text-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(state.user.email)}</div>
+              </div>
+            </div>
+            <div class="user-dropdown-divider"></div>
+            ${
+              otherProfiles.length
+                ? `
+              <div class="user-dd-section-label">Changer de profil</div>
+              ${otherProfiles
+                .map(
+                  (p) => `
+                <button class="user-dropdown-item" data-dd-switch="${p.id}">
+                  <span class="user-avatar" style="width:24px; height:24px; font-size:0.7rem; ${getProfileAvatarStyle(p)}">${hasProfileImage(p) ? '' : escapeHtml(p.name.charAt(0).toUpperCase())}</span>
+                  <span>${escapeHtml(p.name)}</span>
+                </button>
+              `
+                )
+                .join('')}
+              <div class="user-dropdown-divider"></div>
+            `
+                : ''
+            }
+            <button class="user-dropdown-item" data-dd-route="profil">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+              <span>Mon Profil</span>
+            </button>
+            <button class="user-dropdown-item" data-dd-route="parametres">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+              <span>Paramètres</span>
+            </button>
+            <button class="user-dropdown-item" data-dd-route="abonnement">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
+              <span>Abonnement</span>
+            </button>
+            <div class="user-dropdown-divider"></div>
+            <button class="user-dropdown-item" id="ddLogoutBtn" style="color:#ff8596;">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+              <span>Se déconnecter</span>
+            </button>
+          </div>
+        </div>
+      `;
+
+      const accountBtn = document.getElementById('userAccountBtn');
+      const dropdown = document.getElementById('userDropdown');
+
+      accountBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const isHidden = dropdown.hidden;
+        dropdown.hidden = !isHidden;
+        accountBtn.setAttribute('aria-expanded', String(isHidden));
+      });
+
+      document.addEventListener(
+        'click',
+        (e) => {
+          const wrap = document.getElementById('userMenuWrap');
+          const dd = document.getElementById('userDropdown');
+          if (wrap && dd && !dd.hidden && !wrap.contains(e.target)) {
+            dd.hidden = true;
+            accountBtn.setAttribute('aria-expanded', 'false');
+          }
+        },
+        { once: false }
+      );
+
+      slot.querySelectorAll('[data-dd-switch]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          saveUser({ ...state.user, activeProfileId: btn.getAttribute('data-dd-switch') });
+          if (state.route === 'profil') renderProfilePage();
+        });
+      });
+
+      slot.querySelectorAll('[data-dd-route]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          dropdown.hidden = true;
+          setRoute(btn.getAttribute('data-dd-route'));
+        });
+      });
+
+      document.getElementById('ddLogoutBtn').addEventListener('click', () => {
+        saveUser(null);
+        setRoute('accueil');
+      });
+    }
+  }
+
+  /* ========================================================================
+     Netflix-Style Expandable Search Bar
+     ======================================================================== */
+
+  const netflixSearch = document.getElementById('netflixSearch');
+  const searchToggleBtn = document.getElementById('searchToggleBtn');
+  const searchCloseBtn = document.getElementById('searchCloseBtn');
+  const searchResultsLabel = document.getElementById('searchResultsLabel');
+
+  function openSearchBar() {
+    netflixSearch.classList.add('open');
+    searchCloseBtn.hidden = false;
+    searchInput.focus();
+  }
+
+  function closeSearchBar() {
+    netflixSearch.classList.remove('open');
+    searchInput.value = '';
+    searchCloseBtn.hidden = true;
+    searchOverlay.hidden = true;
+  }
+
+  searchToggleBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (!netflixSearch.classList.contains('open')) {
+      openSearchBar();
+    } else {
+      searchInput.focus();
+    }
+  });
+
+  searchCloseBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    closeSearchBar();
+  });
+
+  document.addEventListener('click', (e) => {
+    if (
+      netflixSearch.classList.contains('open') &&
+      !netflixSearch.contains(e.target) &&
+      !searchOverlay.contains(e.target) &&
+      !searchInput.value.trim()
+    ) {
+      closeSearchBar();
+    }
+  });
+
+  searchInput.addEventListener('input', (e) => {
+    const val = e.target.value;
+    if (!val.trim()) {
+      searchOverlay.hidden = true;
+      return;
+    }
+    searchOverlay.hidden = false;
+    renderSearchResults(val);
+  });
+
+  function normalizeSearch(str) {
+    return String(str ?? '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase();
+  }
+
+  function renderSearchResults(query) {
+    const q = normalizeSearch(query.trim());
+    const matches = CATALOG.filter(
+      (item) =>
+        normalizeSearch(item.title).includes(q) ||
+        normalizeSearch(item.director).includes(q) ||
+        item.genres.some((g) => normalizeSearch(g).includes(q)) ||
+        String(item.year).includes(q)
+    ).sort((a, b) => b.year - a.year);
+
+    searchResultsLabel.textContent = matches.length
+      ? `${matches.length} résultat${matches.length > 1 ? 's' : ''} pour « ${query.trim()} »`
+      : `Aucun résultat pour « ${query.trim()} »`;
+
+    if (!matches.length) {
+      searchResults.innerHTML = `<div class="search-empty">Aucun film ou série ne correspond à « ${escapeHtml(query)} ».</div>`;
+      return;
+    }
+
+    searchResults.innerHTML = matches.map((item) => renderPosterCard(item)).join('');
+  }
+
+  /* ========================================================================
+     Page Rendering: Accueil & Découverte
+     ======================================================================== */
+
+  function renderPage() {
+    if (state.route === 'profil') {
+      renderProfilePage();
+    } else if (state.route === 'parametres') {
+      renderSettingsPage();
+    } else if (state.route === 'abonnement') {
+      renderSubscriptionPage();
+    } else if (state.route === 'accueil') {
+      renderHomePage();
+    } else {
+      renderDiscoverPage();
+    }
+  }
+
+  function renderHeroSection(heroItem, eyebrowText, score = '8.6') {
+    return `
+      <section class="hero-section">
+        <div class="hero-backdrop">
+          <img src="${heroItem.backdrop}" alt="${escapeHtml(heroItem.title)}" />
+          <div class="hero-vignette"></div>
+          <div class="hero-diagonal-beam" aria-hidden="true"></div>
+        </div>
+        <div class="hero-content">
+          <div class="hero-inner">
+            <div style="font-family: var(--font-display); font-size: 0.72rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--crimson); margin-bottom: 0.35rem;">${escapeHtml(eyebrowText)}</div>
+            <h1 class="hero-title">${escapeHtml(heroItem.title.toUpperCase())}</h1>
+            <div class="hero-meta">
+              <span class="rating-pill">${score} ★</span>
+              <span>•</span>
+              <span>${heroItem.year}</span>
+              <span>•</span>
+              <span>${escapeHtml(heroItem.rating)}</span>
+              <span>•</span>
+              <span>Français</span>
+              <span>•</span>
+              <span>${escapeHtml(heroItem.duration)}</span>
+            </div>
+            <p class="hero-synopsis">${escapeHtml(heroItem.synopsis)}</p>
+            <div class="hero-actions">
+              <button class="btn btn-primary btn-lg" data-quick-watch="${heroItem.id}">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                REGARDER
+              </button>
+              <button class="btn btn-secondary btn-lg" data-item-id="${heroItem.id}">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+                PLUS D'INFOS
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    `;
+  }
+
+  function renderHomePage() {
+    const heroItem = CATALOG[0];
+    const continueItems = CATALOG.filter((i) => typeof i.continueProgress === 'number');
+    const top10Items = [...CATALOG]
+      .sort((a, b) => {
+        const hitsDiff = (tracker.titleHits?.[b.title] || 0) - (tracker.titleHits?.[a.title] || 0);
+        if (hitsDiff !== 0) return hitsDiff;
+        return (a.top10Rank || 99) - (b.top10Rank || 99);
+      })
+      .slice(0, 10);
+    const trendingItems = CATALOG.filter((i) => i.isTrending);
+    const newItems = CATALOG.filter((i) => i.isNew);
+    const seriesItems = CATALOG.filter((i) => i.type === 'serie');
+    const filmsItems = CATALOG.filter((i) => i.type === 'film');
+
+    appRoot.innerHTML = `
+      ${renderHeroSection(heroItem, 'NOCTURNE ORIGINAL', '8.6')}
+
+      <div class="catalog-container">
+        <!-- Continue Watching (overlapping bottom of hero like reference photo) -->
+        <section class="cw-overlap-section">
+          <div class="row-header" style="margin-bottom: 0.85rem;">
+            <h2 class="row-title" style="font-size: 1.05rem; font-weight: 600;">Continue Watching</h2>
+          </div>
+          <div class="carousel-track">
+            ${continueItems
+              .map(
+                (item) => `
+              <article class="cw-card" data-quick-watch="${item.id}">
+                <div class="cw-thumb">
+                  <img src="${item.backdrop}" alt="${escapeHtml(item.title)}" loading="lazy" />
+                  <span class="cw-time-pill">${escapeHtml((item.continueLabel || '').split('•').pop().replace('Il reste ', '').trim() || '24 min')}</span>
+                  <div class="cw-play-badge">
+                    <div class="cw-play-circle">
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"/></svg>
+                    </div>
+                  </div>
+                  <div class="cw-progress-track">
+                    <div class="cw-progress-fill" style="width: ${item.continueProgress}%"></div>
+                  </div>
+                </div>
+                <div class="cw-info">
+                  <div>
+                    <div class="cw-title">${escapeHtml(item.title)}</div>
+                    <div class="cw-sub">${escapeHtml(item.continueLabel)}</div>
+                  </div>
+                </div>
+              </article>
+            `
+              )
+              .join('')}
+          </div>
+        </section>
+
+        <!-- Top 10 avec grands numéros rouges -->
+        <section class="row-section" style="margin-top: 1.5rem;">
+          <div class="row-header">
+            <div class="top10-header-lockup">
+              <span class="top10-giant-title">TOP 10</span>
+              <div class="top10-sub-stack">
+                <span>CONTENUS</span>
+                <span>DU JOUR</span>
+              </div>
+            </div>
+          </div>
+          <div class="carousel-track">
+            ${top10Items
+              .map(
+                (item, idx) => `
+              <article class="top10-card" data-item-id="${item.id}">
+                <span class="top10-rank">${idx + 1}</span>
+                <div class="top10-poster">
+                  <img src="${item.poster}" alt="${escapeHtml(item.title)}" loading="lazy" />
+                </div>
+              </article>
+            `
+              )
+              .join('')}
+          </div>
+        </section>
+
+        <!-- Tendances -->
+        ${renderPosterRow('Tendances du moment', trendingItems, 'films')}
+
+        <!-- Nouveautés -->
+        ${renderPosterRow('Nouveautés à l’affiche', newItems, 'films')}
+
+        <!-- Séries -->
+        ${renderPosterRow('Séries Originales & Acclamées', seriesItems, 'series')}
+
+        <!-- Films -->
+        ${renderPosterRow('Cinéma Nocturne & Thrillers', filmsItems, 'films')}
+      </div>
+    `;
+  }
+
+  function renderPosterRow(title, items, targetNav) {
+    return `
+      <section class="row-section">
+        <div class="row-header">
+          <h2 class="row-title"><span class="row-title-accent"></span>${escapeHtml(title)}</h2>
+          <a href="#${targetNav}" class="row-link" data-nav="${targetNav}">Voir tout →</a>
+        </div>
+        <div class="carousel-track">
+          ${items.map((item) => renderPosterCard(item)).join('')}
+        </div>
+      </section>
+    `;
+  }
+
+  function renderPosterCard(item) {
+    const badgeHtml = item.isNew
+      ? `<span class="poster-badge new">Nouveau</span>`
+      : '';
+
+    return `
+      <article class="poster-card" data-item-id="${item.id}">
+        <div class="poster-frame">
+          <img src="${item.poster}" alt="${escapeHtml(item.title)}" loading="lazy" />
+          ${badgeHtml}
+          <div class="poster-hover-overlay">
+            <button class="btn btn-primary btn-sm btn-block" data-quick-watch="${item.id}">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+              Regarder
+            </button>
+          </div>
+        </div>
+        <div class="poster-caption">
+          <div class="poster-title">${escapeHtml(item.title)}</div>
+          <div class="poster-meta">${item.year} • ${escapeHtml(item.genres.slice(0, 2).join(', '))}</div>
+        </div>
+      </article>
+    `;
+  }
+
+  /* ========================================================================
+     Page Découverte (Films, Séries, Nouveautés, Tendances, Catégories)
+     ======================================================================== */
+
+  function renderDiscoverPage() {
+    const kindOptions = [
+      { id: 'all', label: 'Tout le catalogue' },
+      { id: 'film', label: 'Films' },
+      { id: 'serie', label: 'Séries' },
+      { id: 'new', label: 'Nouveautés' },
+      { id: 'trending', label: 'Tendances' }
+    ];
+
+    const genres = ['Tous', 'Thriller', 'Science-Fiction', 'Drame', 'Policier', 'Action', 'Historique', 'Fantastique'];
+
+    const filtered = CATALOG.filter((item) => {
+      if (state.discoverKind === 'film' && item.type !== 'film') return false;
+      if (state.discoverKind === 'serie' && item.type !== 'serie') return false;
+      if (state.discoverKind === 'new' && !item.isNew) return false;
+      if (state.discoverKind === 'trending' && !item.isTrending) return false;
+      if (state.discoverGenre !== 'Tous' && !item.genres.includes(state.discoverGenre)) return false;
+      return true;
+    }).sort((a, b) => {
+      if (state.discoverSort === 'alpha') return a.title.localeCompare(b.title, 'fr');
+      if (state.discoverSort === 'rating') return (a.top10Rank || 99) - (b.top10Rank || 99);
+      return b.year - a.year || Number(b.isNew) - Number(a.isNew);
+    });
+
+    const heroByRoute = {
+      films: { item: CATALOG.find((i) => i.id === 'dune-deuxieme-partie') || CATALOG[0], label: 'NOCTURNE CINÉMA • SÉLECTION OFFICIELLE', score: '8.8', topSub: 'FILMS' },
+      series: { item: CATALOG.find((i) => i.id === 'severance') || CATALOG[10], label: 'NOCTURNE SÉRIES • ACCLAMÉ PAR LA CRITIQUE', score: '8.9', topSub: 'SÉRIES' }
+    };
+
+    const routeCfg = heroByRoute[state.route] || heroByRoute.decouverte;
+    const rankedSubset = CATALOG.filter((i) =>
+      state.route === 'films' ? i.type === 'film' : state.route === 'series' ? i.type === 'serie' : true
+    )
+      .sort((a, b) => {
+        const hitsDiff = (tracker.titleHits?.[b.title] || 0) - (tracker.titleHits?.[a.title] || 0);
+        if (hitsDiff !== 0) return hitsDiff;
+        return b.year - a.year || (a.top10Rank || 99) - (b.top10Rank || 99);
+      })
+      .slice(0, 10);
+
+    const recentItems = filtered.filter((i) => i.year >= 2023);
+    const thrillerItems = filtered.filter((i) => i.genres.includes('Thriller') || i.genres.includes('Policier'));
+    const dramaSciFiItems = filtered.filter((i) => i.genres.includes('Drame') || i.genres.includes('Science-Fiction'));
+
+    const subbarTitle = state.route === 'films' ? 'Films' : state.route === 'series' ? 'Séries' : 'Découverte';
+
+    appRoot.innerHTML = `
+      <div class="netflix-subbar">
+        <div class="netflix-subbar-left">
+          <h1 class="netflix-page-title">${subbarTitle}</h1>
+          <select class="netflix-genre-select" id="netflixGenreSelect" aria-label="Choisir un genre">
+            ${genres
+              .map(
+                (g) => `<option value="${g}" ${state.discoverGenre === g ? 'selected' : ''}>${g === 'Tous' ? 'Genres' : g}</option>`
+              )
+              .join('')}
+          </select>
+        </div>
+
+        <div class="pro-toolbar-right">
+          <select class="pro-sort-select" id="discoverSortSelect" aria-label="Trier par">
+            <option value="recent" ${state.discoverSort === 'recent' ? 'selected' : ''}>Plus récents</option>
+            <option value="rating" ${state.discoverSort === 'rating' ? 'selected' : ''}>Populaires</option>
+            <option value="alpha" ${state.discoverSort === 'alpha' ? 'selected' : ''}>A – Z</option>
+          </select>
+        </div>
+      </div>
+
+      ${renderHeroSection(routeCfg.item, routeCfg.label, routeCfg.score)}
+
+      <div class="catalog-container">
+        <section class="cw-overlap-section" style="margin-bottom: 2.5rem;">
+          <div class="row-header">
+            <div class="top10-header-lockup">
+              <span class="top10-giant-title">TOP ${rankedSubset.length}</span>
+              <div class="top10-sub-stack">
+                <span>${routeCfg.topSub}</span>
+                <span>DU JOUR</span>
+              </div>
+            </div>
+          </div>
+          <div class="carousel-track">
+            ${rankedSubset
+              .map(
+                (item, idx) => `
+              <article class="top10-card" data-item-id="${item.id}">
+                <span class="top10-rank">${idx + 1}</span>
+                <div class="top10-poster">
+                  <img src="${item.poster}" alt="${escapeHtml(item.title)}" loading="lazy" />
+                </div>
+              </article>
+            `
+              )
+              .join('')}
+          </div>
+        </section>
+
+        ${
+          state.route === 'decouverte'
+            ? `
+          <div class="filter-tabs" role="tablist" aria-label="Type de programme" style="margin-bottom: 1.75rem;">
+            ${kindOptions
+              .map(
+                (opt) => `
+              <button class="filter-pill ${state.discoverKind === opt.id ? 'active' : ''}" data-filter-kind="${opt.id}">
+                ${opt.label}
+              </button>
+            `
+              )
+              .join('')}
+          </div>`
+            : ''
+        }
+
+        ${
+          state.discoverGenre === 'Tous' && state.discoverSort === 'recent' && (state.route !== 'decouverte' || state.discoverKind === 'all')
+            ? `
+          ${recentItems.length ? renderPosterRow(state.route === 'films' ? 'Sorties Récentes' : 'Saisons Récentes', recentItems, state.route) : ''}
+          ${state.route === 'decouverte' ? renderPosterRow('Tendances du moment', CATALOG.filter((i) => i.isTrending), 'decouverte') : ''}
+          ${thrillerItems.length ? renderPosterRow('Thrillers & Enquêtes', thrillerItems, state.route) : ''}
+          ${dramaSciFiItems.length ? renderPosterRow('Drames & Science-Fiction', dramaSciFiItems, state.route) : ''}
+          ${
+            state.route === 'decouverte'
+              ? `
+            <section class="row-section">
+              <div class="row-header">
+                <h2 class="row-title"><span class="row-title-accent"></span>Explorer par catégorie</h2>
+              </div>
+              <div class="category-cards-grid">
+                ${genres
+                  .filter((g) => g !== 'Tous')
+                  .map((g) => {
+                    const count = CATALOG.filter((i) => i.genres.includes(g)).length;
+                    return `
+                    <button class="category-tile" data-cat-tile="${g}">
+                      <div class="category-tile-name">${g}</div>
+                      <div class="category-tile-count">${count} programme${count > 1 ? 's' : ''}</div>
+                    </button>
+                  `;
+                  })
+                  .join('')}
+              </div>
+            </section>
+          `
+              : renderPosterRow(state.route === 'films' ? 'Tous les Films (du plus récent)' : 'Toutes les Séries (du plus récent)', filtered, state.route)
+          }
+        `
+            : `
+          <section class="row-section" style="margin-top: 1.5rem;">
+            <div class="row-header" style="margin-bottom: 1.25rem;">
+              <h2 class="row-title"><span class="row-title-accent"></span>${
+                state.discoverGenre !== 'Tous' ? `${subbarTitle} — ${escapeHtml(state.discoverGenre)}` : `Tous les programmes`
+              }</h2>
+              <div style="display:flex; align-items:center; gap:0.75rem;">
+                <span class="meta-badge">${filtered.length} titre${filtered.length > 1 ? 's' : ''}</span>
+                <button class="btn btn-ghost btn-sm" id="resetDiscoverFilterBtn" style="padding:0.28rem 0.7rem; font-size:0.78rem;">Tout afficher</button>
+              </div>
+            </div>
+            <div class="discover-grid">
+              ${
+                filtered.length
+                  ? filtered.map((item) => renderPosterCard(item)).join('')
+                  : `<p style="color: var(--text-secondary); grid-column: 1 / -1;">Aucun programme trouvé pour ce genre.</p>`
+              }
+            </div>
+          </section>
+        `
+        }
+      </div>
+    `;
+
+    appRoot.querySelectorAll('[data-filter-kind]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.discoverKind = btn.getAttribute('data-filter-kind');
+        renderDiscoverPage();
+      });
+    });
+
+    appRoot.querySelectorAll('[data-filter-genre]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.discoverGenre = btn.getAttribute('data-filter-genre');
+        renderDiscoverPage();
+      });
+    });
+
+    appRoot.querySelectorAll('[data-cat-tile]').forEach((tile) => {
+      tile.addEventListener('click', () => {
+        state.discoverGenre = tile.getAttribute('data-cat-tile');
+        renderDiscoverPage();
+      });
+    });
+
+    const resetDiscoverBtn = document.getElementById('resetDiscoverFilterBtn');
+    if (resetDiscoverBtn) {
+      resetDiscoverBtn.addEventListener('click', () => {
+        state.discoverKind = 'all';
+        state.discoverGenre = 'Tous';
+        state.discoverSort = 'recent';
+        renderDiscoverPage();
+      });
+    }
+
+    const genreSelect = document.getElementById('netflixGenreSelect');
+    if (genreSelect) {
+      genreSelect.addEventListener('change', (e) => {
+        state.discoverGenre = e.target.value;
+        renderDiscoverPage();
+      });
+    }
+
+    const sortSelect = document.getElementById('discoverSortSelect');
+    if (sortSelect) {
+      sortSelect.addEventListener('change', (e) => {
+        state.discoverSort = e.target.value;
+        renderDiscoverPage();
+      });
+    }
+  }
+
+  /* ========================================================================
+     Fiche Détaillée du Programme
+     ======================================================================== */
+
+  function openDetailModal(item) {
+    trackEvent(null, item.title);
+    searchOverlay.hidden = true;
+    const episodesHtml = item.episodes
+      ? `
+        <div class="episodes-list">
+          <h3 style="font-family: var(--font-display); font-size: 1.05rem; margin-bottom: 0.4rem;">Épisodes disponibles</h3>
+          ${item.episodes
+            .map(
+              (ep) => `
+            <div class="episode-item" data-ep-watch="${item.id}">
+              <div>
+                <div style="font-weight: 600; font-size: 0.94rem;">${escapeHtml(ep.num)} — ${escapeHtml(ep.title)}</div>
+              </div>
+              <div style="display:flex; align-items:center; gap:0.8rem; color: var(--text-muted); font-size: 0.85rem;">
+                <span>${escapeHtml(ep.duration)}</span>
+                <span style="color: var(--crimson-hover); font-weight: 700;">▶</span>
+              </div>
+            </div>
+          `
+            )
+            .join('')}
+        </div>
+      `
+      : '';
+
+    openModal(`
+      <div class="modal-card wide">
+        <button class="modal-close" data-close-modal aria-label="Fermer">✕</button>
+        <div class="detail-hero">
+          <img src="${item.backdrop}" alt="${escapeHtml(item.title)}" />
+          <div class="detail-hero-grad"></div>
+        </div>
+        <div class="detail-body">
+          <div class="hero-meta" style="margin-bottom: 0.55rem;">
+            <span class="meta-badge">${escapeHtml(item.typeLabel)}</span>
+            <span>${item.year}</span>
+            <span>•</span>
+            <span>${escapeHtml(item.duration)}</span>
+            <span class="meta-badge">${escapeHtml(item.rating)}</span>
+            <span class="meta-badge">${escapeHtml(item.quality)}</span>
+          </div>
+          <h2 class="detail-title">${escapeHtml(item.title)}</h2>
+          <div class="hero-actions" style="margin-top: 1rem;">
+            <button class="btn btn-primary btn-lg" id="detailWatchBtn">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+              Regarder
+            </button>
+          </div>
+
+          <div class="detail-grid">
+            <p style="color: #d6d3de; line-height: 1.7;">${escapeHtml(item.synopsis)}</p>
+            <div class="detail-specs">
+              <div><strong>Réalisation :</strong> ${escapeHtml(item.director)}</div>
+              <div><strong>Distribution :</strong> ${escapeHtml(item.cast.join(', '))}</div>
+              <div><strong>Genres :</strong> ${escapeHtml(item.genres.join(' • '))}</div>
+            </div>
+          </div>
+
+          ${episodesHtml}
+        </div>
+      </div>
+    `);
+
+    document.getElementById('detailWatchBtn').addEventListener('click', () => handleWatchRequest(item));
+    modalRoot.querySelectorAll('[data-ep-watch]').forEach((el) => {
+      el.addEventListener('click', () => handleWatchRequest(item));
+    });
+  }
+
+  /* ========================================================================
+     Étape 3 : Lancement de la lecture -> Connexion / Création de compte
+     ======================================================================== */
+
+  function handleWatchRequest(item) {
+    trackEvent('watch', item.title);
+    searchOverlay.hidden = true;
+    state.pendingWatchItem = item;
+
+    if (!state.user) {
+      openAuthModal('register', item);
+      return;
+    }
+
+    if (!state.user.plan) {
+      openPlansModal(item);
+      return;
+    }
+
+    openPlayerModal(item);
+  }
+
+  function openAuthModal(defaultTab = 'register', contextItem = state.pendingWatchItem) {
+    const contextBanner = contextItem
+      ? `
+        <div class="auth-context-banner">
+          <img src="${contextItem.poster}" alt="${escapeHtml(contextItem.title)}" />
+          <div>
+            <div style="font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.08em; color: #f3c4cc; font-weight: 700;">Lecture prête</div>
+            <div style="font-family: var(--font-display); font-weight: 600; font-size: 0.96rem;">Connectez-vous ou créez un compte pour regarder « ${escapeHtml(contextItem.title)} »</div>
+          </div>
+        </div>
+      `
+      : '';
+
+    openModal(`
+      <div class="modal-card narrow">
+        <button class="modal-close" data-close-modal aria-label="Fermer">✕</button>
+        <div class="auth-panel">
+          ${contextBanner}
+          <div class="auth-tabs">
+            <button class="auth-tab ${defaultTab === 'register' ? 'active' : ''}" data-auth-tab="register">Créer un compte</button>
+            <button class="auth-tab ${defaultTab === 'login' ? 'active' : ''}" data-auth-tab="login">Se connecter</button>
+          </div>
+
+          <form id="authForm">
+            <div class="form-group" id="nameGroup" style="${defaultTab === 'login' ? 'display:none;' : ''}">
+              <label class="form-label" for="authName">Nom complet</label>
+              <input class="form-input" id="authName" type="text" placeholder="Ex. Camille Laurent" />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="authEmail">Adresse e-mail</label>
+              <input class="form-input" id="authEmail" type="email" placeholder="camille@exemple.fr" required />
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="authPassword">Mot de passe</label>
+              <div style="position:relative; display:flex; align-items:center;">
+                <input class="form-input" id="authPassword" type="password" placeholder="••••••••" required minlength="6" style="padding-right: 2.7rem;" />
+                <button type="button" id="togglePwdBtn" aria-label="Afficher / masquer le mot de passe" style="position:absolute; right:0.65rem; background:none; border:none; color:var(--text-secondary); cursor:pointer; font-size:0.85rem;">👁</button>
+              </div>
+            </div>
+            <div class="form-error" id="authError" hidden></div>
+            <button type="submit" class="btn btn-primary btn-lg btn-block" id="authSubmitBtn">
+              ${defaultTab === 'register' ? 'Créer mon compte et continuer' : 'Se connecter'}
+            </button>
+          </form>
+        </div>
+      </div>
+    `);
+
+    let currentTab = defaultTab;
+    const nameGroup = document.getElementById('nameGroup');
+    const submitBtn = document.getElementById('authSubmitBtn');
+    const errorEl = document.getElementById('authError');
+    const pwdInput = document.getElementById('authPassword');
+    const togglePwdBtn = document.getElementById('togglePwdBtn');
+
+    if (togglePwdBtn && pwdInput) {
+      togglePwdBtn.addEventListener('click', () => {
+        const isPwd = pwdInput.type === 'password';
+        pwdInput.type = isPwd ? 'text' : 'password';
+      });
+    }
+
+    modalRoot.querySelectorAll('[data-auth-tab]').forEach((tab) => {
+      tab.addEventListener('click', () => {
+        currentTab = tab.getAttribute('data-auth-tab');
+        modalRoot.querySelectorAll('[data-auth-tab]').forEach((t) => t.classList.toggle('active', t === tab));
+        nameGroup.style.display = currentTab === 'register' ? 'block' : 'none';
+        submitBtn.textContent = currentTab === 'register' ? 'Créer mon compte et continuer' : 'Se connecter';
+        errorEl.hidden = true;
+      });
+    });
+
+    document.getElementById('authForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const email = document.getElementById('authEmail').value.trim().toLowerCase();
+      const password = pwdInput.value;
+      const name = document.getElementById('authName').value.trim();
+
+      if (!email || password.length < 6) {
+        errorEl.textContent = 'Veuillez saisir une adresse e-mail valide et un mot de passe (6 caractères min.).';
+        errorEl.hidden = false;
+        return;
+      }
+
+      const accounts = loadAccounts();
+      const existing = accounts.find((a) => a.email.toLowerCase() === email);
+
+      if (currentTab === 'register') {
+        if (existing) {
+          errorEl.textContent = 'Un compte existe déjà avec cette adresse e-mail. Connectez-vous.';
+          errorEl.hidden = false;
+          return;
+        }
+        saveUser({
+          name: name || email.split('@')[0],
+          email,
+          password,
+          plan: null,
+          screens: ['Cet appareil (Navigateur actif)']
+        });
+        // Étape 4 : Choix de l'offre immédiatement après l'inscription
+        openPlansModal(state.pendingWatchItem);
+      } else {
+        if (!existing) {
+          errorEl.textContent = 'Aucun compte trouvé pour cette adresse e-mail.';
+          errorEl.hidden = false;
+          return;
+        }
+        if (existing.password && existing.password !== password) {
+          errorEl.textContent = 'Mot de passe incorrect.';
+          errorEl.hidden = false;
+          return;
+        }
+        saveUser(existing);
+        if (!existing.plan) {
+          openPlansModal(state.pendingWatchItem);
+        } else {
+          openProfilesModal(state.pendingWatchItem);
+        }
+      }
+    });
+  }
+
+  /* ========================================================================
+     Étape 4 : Choix de l'offre (Offre gratuite vs Offre Premium)
+     ======================================================================== */
+
+  function openPlansModal(contextItem = state.pendingWatchItem) {
+    const subtitle = contextItem
+      ? `Sélectionnez votre formule pour lancer « ${escapeHtml(contextItem.title)} ».`
+      : 'Choisissez la formule adaptée à votre façon de vivre le cinéma.';
+
+    openModal(`
+      <div class="modal-card wide">
+        <button class="modal-close" data-close-modal aria-label="Fermer">✕</button>
+        <div class="plans-panel">
+          <div class="plans-header">
+            <div class="hero-eyebrow" style="margin-bottom: 0.8rem;">
+              <span class="hero-dot"></span>
+              <span>Abonnements Nocturne</span>
+            </div>
+            <h2>Choisissez votre offre</h2>
+            <p style="color: var(--text-secondary);">${subtitle}</p>
+          </div>
+
+          <div class="plans-grid">
+            <!-- Offre Gratuite -->
+            <div class="plan-card">
+              <div>
+                <h3 class="plan-name">Offre gratuite</h3>
+                <p style="font-size: 0.88rem; color: var(--text-muted);">Regardez tout le catalogue gratuitement.</p>
+                <div class="plan-price">0 € <span>/ mois</span></div>
+                <ul class="plan-features">
+                  <li><span class="plan-check">✓</span><span>Minimum 5 publicités pendant la lecture</span></li>
+                  <li><span class="plan-check">✓</span><span>1 écran par appareil</span></li>
+                  <li><span class="plan-check">✓</span><span>Qualité plafonnée à 720p</span></li>
+                </ul>
+              </div>
+              <button class="btn btn-secondary btn-lg btn-block" id="chooseFreePlanBtn">
+                Choisir l'offre gratuite
+              </button>
+            </div>
+
+            <!-- Offre Premium -->
+            <div class="plan-card premium">
+              <span class="plan-ribbon">Recommandé</span>
+              <div>
+                <h3 class="plan-name">Offre Premium</h3>
+                <p style="font-size: 0.88rem; color: #e2cfd4;">La meilleure qualité d'image, sans aucune interruption.</p>
+                <div class="plan-price">19,99 € <span>/ mois</span></div>
+                <ul class="plan-features">
+                  <li><span class="plan-check">✓</span><span>Aucune publicité pendant la lecture</span></li>
+                  <li><span class="plan-check">✓</span><span>Qualité maximale (4K Ultra HD &amp; Dolby Atmos)</span></li>
+                  <li><span class="plan-check">✓</span><span>HDR automatique selon votre appareil (HDR10, HDR10+, Dolby Vision, HLG)</span></li>
+                  <li><span class="plan-check">✓</span><span>Droit à 5 écrans simultanés</span></li>
+                  <li><span class="plan-check">✓</span><span>Abonnement payant résiliable à tout moment</span></li>
+                </ul>
+              </div>
+              <button class="btn btn-primary btn-lg btn-block" id="choosePremiumPlanBtn">
+                Passer à l'offre Premium
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    `);
+
+    document.getElementById('chooseFreePlanBtn').addEventListener('click', () => {
+      if (!state.user) {
+        openAuthModal('register', contextItem);
+        return;
+      }
+      saveUser({ ...state.user, plan: 'free' });
+      if (state.pendingWatchItem) {
+        openPlayerModal(state.pendingWatchItem);
+      } else {
+        closeModal();
+      }
+    });
+
+    document.getElementById('choosePremiumPlanBtn').addEventListener('click', () => {
+      if (!state.user) {
+        openAuthModal('register', contextItem);
+        return;
+      }
+      saveUser({ ...state.user, plan: 'premium' });
+      if (state.pendingWatchItem) {
+        openPlayerModal(state.pendingWatchItem);
+      } else {
+        closeModal();
+      }
+    });
+  }
+
+  function openUpgradeNoticeModal(item) {
+    openModal(`
+      <div class="modal-card narrow">
+        <button class="modal-close" data-close-modal aria-label="Fermer">✕</button>
+        <div class="auth-panel" style="text-align: center;">
+          <div class="hero-eyebrow" style="margin-bottom: 1rem;">
+            <span class="hero-dot"></span>
+            <span>Programme Premium</span>
+          </div>
+          <h2 style="font-family: var(--font-display); font-size: 1.5rem; margin-bottom: 0.75rem;">
+            « ${escapeHtml(item.title)} » est réservé à l'offre Premium
+          </h2>
+          <p style="color: var(--text-secondary); margin-bottom: 1.75rem;">
+            Votre compte utilise actuellement l'offre gratuite. Passez à l'offre Premium pour débloquer ce programme en 4K HDR et profiter d'une lecture sans publicité.
+          </p>
+          <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+            <button class="btn btn-primary btn-lg btn-block" id="upgradeNowBtn">Découvrir l'offre Premium</button>
+            <button class="btn btn-ghost btn-block" data-close-modal>Retour au catalogue</button>
+          </div>
+        </div>
+      </div>
+    `);
+
+    document.getElementById('upgradeNowBtn').addEventListener('click', () => openPlansModal(item));
+  }
+
+  function getMaxScreens() {
+    return state.user?.plan === 'premium' ? 5 : 1;
+  }
+
+  function getActiveScreens() {
+    if (!state.user) return [];
+    const max = getMaxScreens();
+    const screens = Array.isArray(state.user.screens) && state.user.screens.length
+      ? state.user.screens
+      : ['Cet appareil (Navigateur actif)'];
+    return screens.slice(0, max);
+  }
+
+  const PROFILE_WALLPAPERS = [
+    { id: 'eclipse', label: 'Nuit Parisienne', src: 'assets/posters/hero-eclipse.jpg' },
+    { id: 'abysse', label: 'Abysse Pourpre', src: 'assets/posters/poster-abysse.jpg' },
+    { id: 'opera', label: 'Opéra Nocturne', src: 'assets/posters/poster-opera.jpg' },
+    { id: 'neige', label: 'Neige Écarlate', src: 'assets/posters/poster-neige.jpg' }
+  ];
+
+  function renderProfilePage() {
+    if (!state.user) {
+      setRoute('accueil');
+      return;
+    }
+    ensureUserProfiles(state.user);
+    const activeProfile = getActiveProfile();
+    const maxScreens = getMaxScreens();
+    const profiles = state.user.profiles;
+    const canAdd = profiles.length < maxScreens;
+    const isPremium = state.user.plan === 'premium';
+    const activeWallpaper =
+      PROFILE_WALLPAPERS.find((w) => w.id === (activeProfile.wallpaper || 'eclipse')) || PROFILE_WALLPAPERS[0];
+    const settings = state.user.settings || { audioLang: 'Français', subtitles: 'Désactivés', autoplay: true };
+
+    appRoot.innerHTML = `
+      <section class="profile-page">
+        <div class="profile-hero-banner">
+          <div style="display:flex; align-items:center; gap:1.35rem;">
+            <div class="profile-avatar-box" style="width:88px; height:88px; border-radius:6px; font-size:2rem; ${getProfileAvatarStyle(activeProfile)}">
+              ${hasProfileImage(activeProfile) ? '' : escapeHtml(activeProfile.name.charAt(0).toUpperCase())}
+            </div>
+            <div>
+              <div style="font-size:0.75rem; font-weight:700; letter-spacing:0.12em; text-transform:uppercase; color:#f3c4cc;">Mon Profil</div>
+              <h1 style="font-family:var(--font-display); font-size:clamp(1.6rem, 3vw, 2.2rem); font-weight:800;">${escapeHtml(activeProfile.name)}</h1>
+              <div style="font-size:0.86rem; color:var(--text-secondary);">Profil actif • ${profiles.length} / ${maxScreens} écran${maxScreens > 1 ? 's' : ''}</div>
+            </div>
+          </div>
+          <div style="display:flex; gap:0.75rem; flex-wrap:wrap;">
+            <button class="btn btn-secondary btn-sm" id="backToHomeBtn">← Retour à l'accueil</button>
+          </div>
+        </div>
+
+        <div class="profile-dashboard-grid">
+          <!-- Profils / Écrans -->
+          <div class="profile-box full-width">
+            <div class="profile-box-title">
+              <span>Profils du compte</span>
+              <span class="meta-badge accent">${profiles.length} / ${maxScreens} écran${maxScreens > 1 ? 's' : ''}</span>
+            </div>
+            <div class="profiles-grid" style="justify-content:flex-start; margin: 0.5rem 0 1rem;">
+              ${profiles
+                .map(
+                  (p) => `
+                <button class="profile-card ${p.id === activeProfile.id ? 'active' : ''}" data-page-select-profile="${p.id}">
+                  <div class="profile-avatar-box" style="width:76px; height:76px; border-radius:6px; font-size:1.75rem; ${getProfileAvatarStyle(p)}">${hasProfileImage(p) ? '' : escapeHtml(p.name.charAt(0).toUpperCase())}</div>
+                  <span class="profile-card-name">${escapeHtml(p.name)}</span>
+                </button>
+              `
+                )
+                .join('')}
+              ${
+                canAdd
+                  ? `
+                <button class="profile-card" id="pageAddProfileBtn">
+                  <div class="profile-avatar-box add" style="width:76px; height:76px;">+</div>
+                  <span class="profile-card-name">Ajouter</span>
+                </button>
+              `
+                  : ''
+              }
+            </div>
+            <form id="pageAddProfileForm" style="display:none; max-width:340px; margin-top:0.75rem;">
+              <div style="display:flex; gap:0.5rem;">
+                <input class="form-input" id="pageNewProfileName" type="text" placeholder="Nom du profil..." maxlength="20" required />
+                <button type="submit" class="btn btn-primary btn-sm">Créer</button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Personnalisation du profil uniquement -->
+          <div class="profile-box full-width">
+            <div class="profile-box-title">
+              <span>Personnaliser mon profil</span>
+            </div>
+            <div class="form-group" style="margin-bottom:1.15rem; max-width:420px;">
+              <label class="form-label" for="renameProfileInput">Nom du profil actif</label>
+              <div style="display:flex; gap:0.5rem;">
+                <input class="form-input" id="renameProfileInput" type="text" value="${escapeHtml(activeProfile.name)}" maxlength="20" />
+                <button class="btn btn-secondary btn-sm" id="saveProfileNameBtn">Enregistrer</button>
+              </div>
+            </div>
+            <div class="form-label" style="margin-bottom:0.55rem;">Image carrée du profil</div>
+            ${
+              isPremium
+                ? `
+              <div class="wallpaper-grid" style="max-width:560px;">
+                ${PROFILE_WALLPAPERS.map(
+                  (wp) => `
+                  <button class="wallpaper-option ${activeWallpaper.id === wp.id && !activeProfile.customPhoto ? 'active' : ''}" data-wp-id="${wp.id}">
+                    <img src="${wp.src}" alt="${escapeHtml(wp.label)}" />
+                    <span class="wallpaper-option-label">${escapeHtml(wp.label)}</span>
+                  </button>
+                `
+                ).join('')}
+              </div>
+              <div style="margin-top:0.85rem; display:flex; align-items:center; gap:0.65rem;">
+                <input type="file" id="customPhotoInput" accept="image/*" hidden />
+                <button type="button" class="btn btn-secondary btn-sm" id="uploadPhotoBtn">+ Importer ma photo</button>
+                ${activeProfile.customPhoto ? `<button type="button" class="btn btn-ghost btn-sm" id="clearPhotoBtn">Retirer la photo</button>` : ''}
+              </div>
+            `
+                : `
+              <div style="padding:1rem; border-radius:var(--radius-md); background:rgba(255,255,255,0.03); border:1px solid var(--border-subtle); font-size:0.86rem; color:var(--text-secondary);">
+                Les photos de profil du site et l'importation de votre propre photo sont réservées à l'<strong>Offre Premium</strong>.
+              </div>
+            `
+            }
+          </div>
+        </div>
+      </section>
+    `;
+
+    document.getElementById('backToHomeBtn').addEventListener('click', () => setRoute('accueil'));
+
+    appRoot.querySelectorAll('[data-page-select-profile]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        saveUser({ ...state.user, activeProfileId: btn.getAttribute('data-page-select-profile') });
+        renderProfilePage();
+      });
+    });
+
+    const addBtn = document.getElementById('pageAddProfileBtn');
+    const addForm = document.getElementById('pageAddProfileForm');
+    if (addBtn && addForm) {
+      addBtn.addEventListener('click', () => {
+        addForm.style.display = 'block';
+        document.getElementById('pageNewProfileName').focus();
+      });
+      addForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const newName = document.getElementById('pageNewProfileName').value.trim();
+        if (!newName || profiles.length >= maxScreens) return;
+        const newId = `p${Date.now()}`;
+        const color = PROFILE_COLORS[profiles.length % PROFILE_COLORS.length];
+        saveUser({
+          ...state.user,
+          profiles: [...profiles, { id: newId, name: newName, color, wallpaper: 'eclipse' }],
+          activeProfileId: newId
+        });
+        renderProfilePage();
+      });
+    }
+
+    document.getElementById('saveProfileNameBtn').addEventListener('click', () => {
+      const val = document.getElementById('renameProfileInput').value.trim();
+      if (!val) return;
+      const updatedProfiles = profiles.map((p) => (p.id === activeProfile.id ? { ...p, name: val } : p));
+      saveUser({ ...state.user, profiles: updatedProfiles });
+      renderProfilePage();
+    });
+
+    appRoot.querySelectorAll('[data-wp-id]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const wpId = btn.getAttribute('data-wp-id');
+        const updatedProfiles = profiles.map((p) => (p.id === activeProfile.id ? { ...p, wallpaper: wpId, customPhoto: null } : p));
+        saveUser({ ...state.user, profiles: updatedProfiles });
+        renderProfilePage();
+      });
+    });
+
+    const uploadPhotoBtn = document.getElementById('uploadPhotoBtn');
+    const customPhotoInput = document.getElementById('customPhotoInput');
+    if (uploadPhotoBtn && customPhotoInput) {
+      uploadPhotoBtn.addEventListener('click', () => customPhotoInput.click());
+      customPhotoInput.addEventListener('change', (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          const updatedProfiles = profiles.map((p) =>
+            p.id === activeProfile.id ? { ...p, customPhoto: reader.result } : p
+          );
+          saveUser({ ...state.user, profiles: updatedProfiles });
+          renderProfilePage();
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    const clearPhotoBtn = document.getElementById('clearPhotoBtn');
+    if (clearPhotoBtn) {
+      clearPhotoBtn.addEventListener('click', () => {
+        const updatedProfiles = profiles.map((p) => (p.id === activeProfile.id ? { ...p, customPhoto: null } : p));
+        saveUser({ ...state.user, profiles: updatedProfiles });
+        renderProfilePage();
+      });
+    }
+  }
+
+  function renderSettingsPage() {
+    if (!state.user) {
+      setRoute('accueil');
+      return;
+    }
+    const settings = state.user.settings || { audioLang: 'Français', subtitles: 'Désactivés', autoplay: true };
+
+    appRoot.innerHTML = `
+      <section class="profile-page">
+        <div class="profile-hero-banner">
+          <div>
+            <div style="font-size:0.75rem; font-weight:700; letter-spacing:0.12em; text-transform:uppercase; color:#f3c4cc;">Compte &amp; Préférences</div>
+            <h1 style="font-family:var(--font-display); font-size:clamp(1.6rem, 3vw, 2.2rem); font-weight:800;">Paramètres généraux</h1>
+            <div style="font-size:0.86rem; color:var(--text-secondary);">Nom du titulaire, adresse e-mail, mot de passe et préférences de lecture.</div>
+          </div>
+          <button class="btn btn-secondary btn-sm" id="backFromSettingsBtn">← Retour à l'accueil</button>
+        </div>
+
+        <div class="profile-dashboard-grid">
+          <!-- Informations générales du compte -->
+          <div class="profile-box">
+            <div class="profile-box-title"><span>Informations générales</span></div>
+            <form id="generalAccountForm">
+              <div class="form-group">
+                <label class="form-label" for="accountNameInput">Nom complet du compte</label>
+                <input class="form-input" id="accountNameInput" type="text" value="${escapeHtml(state.user.name || '')}" required />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="accountEmailInput">Adresse e-mail</label>
+                <input class="form-input" id="accountEmailInput" type="email" value="${escapeHtml(state.user.email || '')}" required />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="accountPwdInput">Nouveau mot de passe (optionnel)</label>
+                <input class="form-input" id="accountPwdInput" type="password" placeholder="Laisser vide pour ne pas changer" minlength="6" />
+              </div>
+              <div id="generalSavedMsg" style="font-size:0.82rem; color:#7ce8a6; margin-bottom:0.75rem;" hidden>Modifications enregistrées.</div>
+              <button type="submit" class="btn btn-primary btn-block">Enregistrer les informations</button>
+            </form>
+          </div>
+
+          <!-- Paramètres de lecture -->
+          <div class="profile-box">
+            <div class="profile-box-title"><span>Paramètres de lecture</span></div>
+            <div class="setting-row">
+              <span>Langue audio par défaut</span>
+              <select class="pro-sort-select" id="settingAudioLang">
+                <option value="Français" ${settings.audioLang === 'Français' ? 'selected' : ''}>Français</option>
+                <option value="Version Originale" ${settings.audioLang === 'Version Originale' ? 'selected' : ''}>Version Originale</option>
+              </select>
+            </div>
+            <div class="setting-row">
+              <span>Sous-titres</span>
+              <select class="pro-sort-select" id="settingSubtitles">
+                <option value="Désactivés" ${settings.subtitles === 'Désactivés' ? 'selected' : ''}>Désactivés</option>
+                <option value="Français" ${settings.subtitles === 'Français' ? 'selected' : ''}>Français</option>
+              </select>
+            </div>
+            <div class="setting-row">
+              <span>Lecture automatique</span>
+              <button class="btn btn-sm ${settings.autoplay ? 'btn-primary' : 'btn-ghost'}" id="settingAutoplayBtn">${settings.autoplay ? 'Activée' : 'Désactivée'}</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    `;
+
+    document.getElementById('backFromSettingsBtn').addEventListener('click', () => setRoute('accueil'));
+
+    document.getElementById('generalAccountForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const newName = document.getElementById('accountNameInput').value.trim();
+      const newEmail = document.getElementById('accountEmailInput').value.trim().toLowerCase();
+      const newPwd = document.getElementById('accountPwdInput').value;
+      if (!newName || !newEmail) return;
+      saveUser({
+        ...state.user,
+        name: newName,
+        email: newEmail,
+        password: newPwd.length >= 6 ? newPwd : state.user.password
+      });
+      document.getElementById('generalSavedMsg').hidden = false;
+    });
+
+    document.getElementById('settingAudioLang').addEventListener('change', (e) => {
+      const cur = state.user.settings || settings;
+      saveUser({ ...state.user, settings: { ...cur, audioLang: e.target.value } });
+    });
+
+    document.getElementById('settingSubtitles').addEventListener('change', (e) => {
+      const cur = state.user.settings || settings;
+      saveUser({ ...state.user, settings: { ...cur, subtitles: e.target.value } });
+    });
+
+    document.getElementById('settingAutoplayBtn').addEventListener('click', () => {
+      const cur = state.user.settings || settings;
+      saveUser({ ...state.user, settings: { ...cur, autoplay: !cur.autoplay } });
+      renderSettingsPage();
+    });
+  }
+
+  function renderSubscriptionPage() {
+    if (!state.user) {
+      setRoute('accueil');
+      return;
+    }
+    ensureUserProfiles(state.user);
+    const isPremium = state.user.plan === 'premium';
+    const maxScreens = getMaxScreens();
+
+    appRoot.innerHTML = `
+      <section class="profile-page">
+        <div class="profile-hero-banner">
+          <div>
+            <div style="font-size:0.75rem; font-weight:700; letter-spacing:0.12em; text-transform:uppercase; color:#f3c4cc;">Facturation &amp; Formule</div>
+            <h1 style="font-family:var(--font-display); font-size:clamp(1.6rem, 3vw, 2.2rem); font-weight:800;">Mon Abonnement</h1>
+            <div style="font-size:0.86rem; color:var(--text-secondary);">${escapeHtml(state.user.email)}</div>
+          </div>
+          <button class="btn btn-secondary btn-sm" id="backFromSubBtn">← Retour à l'accueil</button>
+        </div>
+
+        <div class="profile-dashboard-grid">
+          <div class="profile-box full-width">
+            <div class="profile-box-title">
+              <span>${isPremium ? 'Offre Premium' : 'Offre Gratuite'}</span>
+              <span class="meta-badge accent">${isPremium ? '19,99 € / mois' : '0 € / mois'}</span>
+            </div>
+            <p style="color:var(--text-secondary); margin-bottom:1.25rem; line-height:1.65;">
+              ${
+                isPremium
+                  ? 'Aucune publicité • Qualité maximale (4K Ultra HD, HDR automatique & Dolby Atmos) • Droit à 5 écrans / profils simultanés.'
+                  : 'Publicités pendant la lecture • Qualité plafonnée à 720p • 1 écran par appareil.'
+              }
+            </p>
+            <div style="margin-bottom:1.25rem; font-size:0.88rem; color:var(--text-secondary);">
+              Écrans autorisés : <strong style="color:#fff;">${state.user.profiles.length} / ${maxScreens} écran${maxScreens > 1 ? 's' : ''}</strong>
+            </div>
+            <div style="display:flex; flex-wrap:wrap; gap:0.75rem;">
+              <button class="btn btn-primary" id="subChangePlanBtn">${isPremium ? 'Changer d’offre' : 'Passer à l’offre Premium (19,99 €/mois)'}</button>
+              ${
+                isPremium
+                  ? `<button class="btn btn-ghost" id="subCancelBtn" style="color:#ff8596; border-color:rgba(224,27,36,0.35);">Annuler l'abonnement Premium</button>`
+                  : ''
+              }
+            </div>
+          </div>
+        </div>
+      </section>
+    `;
+
+    document.getElementById('backFromSubBtn').addEventListener('click', () => setRoute('accueil'));
+    document.getElementById('subChangePlanBtn').addEventListener('click', () => {
+      state.pendingWatchItem = null;
+      openPlansModal();
+    });
+
+    const cancelBtn = document.getElementById('subCancelBtn');
+    if (cancelBtn) {
+      cancelBtn.addEventListener('click', () => {
+        const profiles = state.user.profiles || [];
+        saveUser({ ...state.user, plan: 'free', profiles: profiles.slice(0, 1), activeProfileId: profiles[0]?.id });
+        renderSubscriptionPage();
+      });
+    }
+  }
+
+  function openProfilesModal(contextItem = null) {
+    if (!state.user) return;
+    ensureUserProfiles(state.user);
+    const maxScreens = getMaxScreens();
+    const profiles = state.user.profiles;
+    const canAdd = profiles.length < maxScreens;
+
+    openModal(`
+      <div class="modal-card wide" style="max-width: 680px;">
+        <button class="modal-close" data-close-modal aria-label="Fermer">✕</button>
+        <div class="auth-panel" style="text-align: center;">
+          <h2 style="font-family: var(--font-display); font-size: 1.75rem; font-weight: 800; margin-bottom: 0.35rem;">Qui regarde Nocturne ?</h2>
+          <p style="color: var(--text-secondary); font-size: 0.9rem;">
+            ${profiles.length} / ${maxScreens} profil${maxScreens > 1 ? 's' : ''} utilisé${profiles.length > 1 ? 's' : ''} (${state.user.plan === 'premium' ? 'Offre Premium • 5 écrans' : 'Offre Gratuite • 1 écran'})
+          </p>
+
+          <div class="profiles-grid">
+            ${profiles
+              .map(
+                (p) => `
+              <button class="profile-card ${p.id === state.user.activeProfileId ? 'active' : ''}" data-select-profile="${p.id}">
+                <div class="profile-avatar-box" style="background: ${p.color};">${escapeHtml(p.name.charAt(0).toUpperCase())}</div>
+                <span class="profile-card-name">${escapeHtml(p.name)}</span>
+              </button>
+            `
+              )
+              .join('')}
+            ${
+              canAdd
+                ? `
+              <button class="profile-card" id="addProfileBtn">
+                <div class="profile-avatar-box add">+</div>
+                <span class="profile-card-name">Ajouter</span>
+              </button>
+            `
+                : ''
+            }
+          </div>
+
+          <form id="addProfileForm" style="display:none; max-width: 340px; margin: 1rem auto 0; text-align:left;">
+            <div class="form-group">
+              <label class="form-label" for="newProfileName">Nom du nouveau profil</label>
+              <input class="form-input" id="newProfileName" type="text" placeholder="Ex. Lucas, Emma..." maxlength="20" required />
+            </div>
+            <div style="display:flex; gap:0.6rem;">
+              <button type="submit" class="btn btn-primary btn-sm" style="flex:1;">Créer le profil</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="cancelAddProfileBtn">Annuler</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    `);
+
+    modalRoot.querySelectorAll('[data-select-profile]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const pid = btn.getAttribute('data-select-profile');
+        saveUser({ ...state.user, activeProfileId: pid });
+        if (contextItem) {
+          openPlayerModal(contextItem);
+        } else {
+          closeModal();
+        }
+      });
+    });
+
+    const addBtn = document.getElementById('addProfileBtn');
+    const addForm = document.getElementById('addProfileForm');
+    const cancelAdd = document.getElementById('cancelAddProfileBtn');
+    if (addBtn && addForm) {
+      addBtn.addEventListener('click', () => {
+        addForm.style.display = 'block';
+        document.getElementById('newProfileName').focus();
+      });
+    }
+    if (cancelAdd && addForm) {
+      cancelAdd.addEventListener('click', () => {
+        addForm.style.display = 'none';
+      });
+    }
+    if (addForm) {
+      addForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const newName = document.getElementById('newProfileName').value.trim();
+        if (!newName || profiles.length >= maxScreens) return;
+        const newId = `p${Date.now()}`;
+        const color = PROFILE_COLORS[profiles.length % PROFILE_COLORS.length];
+        const updated = {
+          ...state.user,
+          profiles: [...profiles, { id: newId, name: newName, color }],
+          activeProfileId: newId
+        };
+        saveUser(updated);
+        openProfilesModal(contextItem);
+      });
+    }
+  }
+
+  function openAccountModal() {
+    const isPremium = state.user.plan === 'premium';
+    const maxScreens = getMaxScreens();
+    const activeScreens = getActiveScreens();
+    const planText = isPremium
+      ? 'Offre Premium (Sans publicité • 4K HDR • 5 écrans)'
+      : state.user.plan === 'free'
+      ? 'Offre Gratuite (Min. 5 publicités • 1 écran/appareil • 720p max)'
+      : 'Aucune offre sélectionnée';
+
+    openModal(`
+      <div class="modal-card narrow">
+        <button class="modal-close" data-close-modal aria-label="Fermer">✕</button>
+        <div class="auth-panel">
+          <h2 style="font-family: var(--font-display); font-size: 1.55rem; margin-bottom: 0.35rem;">Mon compte Nocturne</h2>
+          <p style="color: var(--text-secondary); font-size: 0.92rem; margin-bottom: 1.25rem;">${escapeHtml(state.user.email)}</p>
+          <div class="auth-context-banner" style="margin-bottom: 1rem;">
+            <div>
+              <div style="font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.08em; color: #f3c4cc; font-weight: 700;">Formule active</div>
+              <div style="font-family: var(--font-display); font-weight: 600;">${planText}</div>
+            </div>
+          </div>
+
+          <div style="padding: 0.9rem; border-radius: var(--radius-md); background: rgba(255,255,255,0.03); border: 1px solid var(--border-subtle); margin-bottom: 1.4rem;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 0.5rem;">
+              <span style="font-family: var(--font-display); font-size: 0.85rem; font-weight: 700;">Écrans autorisés</span>
+              <span class="meta-badge accent">${activeScreens.length} / ${maxScreens} écran${maxScreens > 1 ? 's' : ''}</span>
+            </div>
+            <div style="font-size: 0.82rem; color: var(--text-secondary);">
+              ${activeScreens.map((s) => `<div>• ${escapeHtml(s)}</div>`).join('')}
+              ${
+                maxScreens === 1
+                  ? `<div style="margin-top:0.4rem; color: var(--text-muted); font-size: 0.76rem;">Limite d'un seul écran par appareil atteinte sur l'offre gratuite.</div>`
+                  : `<div style="margin-top:0.4rem; color: var(--text-muted); font-size: 0.76rem;">${maxScreens - activeScreens.length} emplacement(s) supplémentaire(s) disponible(s) simultanément.</div>`
+              }
+            </div>
+          </div>
+
+          <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+            <button class="btn btn-secondary btn-block" id="manageProfilesBtn">Changer / Gérer les profils</button>
+            <button class="btn btn-primary btn-block" id="changePlanBtn">Changer d'offre</button>
+            <button class="btn btn-ghost btn-block" id="logoutBtn">Se déconnecter</button>
+          </div>
+        </div>
+      </div>
+    `);
+
+    document.getElementById('manageProfilesBtn').addEventListener('click', () => {
+      openProfilesModal(null);
+    });
+
+    document.getElementById('changePlanBtn').addEventListener('click', () => {
+      state.pendingWatchItem = null;
+      openPlansModal();
+    });
+
+    document.getElementById('logoutBtn').addEventListener('click', () => {
+      saveUser(null);
+      closeModal();
+    });
+  }
+
+  /* ========================================================================
+     Lecteur Vidéo Simulé (Même univers graphique)
+     ======================================================================== */
+
+  function parseDurationMinutes(durationStr) {
+    const str = String(durationStr || '');
+    const hm = str.match(/(\d+)\s*h\s*(\d+)?/i);
+    if (hm) return parseInt(hm[1], 10) * 60 + parseInt(hm[2] || '0', 10);
+    const seasons = str.match(/(\d+)\s*Épisodes?/i);
+    if (seasons) return Math.min(180, Math.max(50, parseInt(seasons[1], 10) * 12));
+    return 90;
+  }
+
+  function computeAdSlotsForDuration(minutes) {
+    // Plus le programme est long, plus il y a de coupures pub (min. 5 comme sur YouTube)
+    const count = Math.max(5, Math.min(9, Math.round(minutes / 18)));
+    const slots = [];
+    for (let i = 0; i < count; i++) {
+      const pct = Math.round(5 + (i * 84) / Math.max(1, count - 1));
+      slots.push(pct);
+    }
+    return slots;
+  }
+
+  function detectDeviceHdrProfile(item) {
+    const videoSupportsHdr = /hdr|dolby vision|imax/i.test(item.quality || '');
+    if (!videoSupportsHdr) {
+      return { supported: false, label: 'SDR', detail: 'Vidéo en gamme standard' };
+    }
+    const hasHighRange = window.matchMedia && window.matchMedia('(dynamic-range: high)').matches;
+    const hasRec2020 = window.matchMedia && window.matchMedia('(color-gamut: rec2020)').matches;
+    const hasP3 = window.matchMedia && window.matchMedia('(color-gamut: p3)').matches;
+
+    if (hasHighRange && hasRec2020) {
+      return { supported: true, label: 'Dolby Vision / HDR10+', detail: 'Détecté automatiquement (Rec.2020)' };
+    }
+    if (hasHighRange && hasP3) {
+      return { supported: true, label: 'HDR10 / HLG', detail: 'Détecté automatiquement (Display P3)' };
+    }
+    if (hasHighRange) {
+      return { supported: true, label: 'HDR10', detail: 'Détecté automatiquement' };
+    }
+    return { supported: false, label: 'SDR (écran standard)', detail: 'Écran non HDR détecté' };
+  }
+
+  function detectUpscale4K(item, isFree) {
+    const is1080pSource = /1080p|\bhd\b/i.test(item.quality || '') && !/4k/i.test(item.quality || '');
+    if (!is1080pSource) return { needed: false, active: false, label: '' };
+    if (isFree) return { needed: true, active: false, label: '1080p (Standard)' };
+    return { needed: true, active: true, label: '1080p → 4K UHD (Upscaling)' };
+  }
+
+  function applyAudioProfile(mediaEl, isFree) {
+    if (!mediaEl || isFree) return null;
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return null;
+      const ctx = new AudioCtx();
+      const source = ctx.createMediaElementSource(mediaEl);
+
+      // Netteté cinéma Premium : filtre passe-haut + clarté voix (3.2 kHz) + brillance (10 kHz) + compresseur doux
+      const highPass = ctx.createBiquadFilter();
+      highPass.type = 'highpass';
+      highPass.frequency.value = 40;
+
+      const voiceClarity = ctx.createBiquadFilter();
+      voiceClarity.type = 'peaking';
+      voiceClarity.frequency.value = 3200;
+      voiceClarity.Q.value = 1.2;
+      voiceClarity.gain.value = 3;
+
+      const airShelf = ctx.createBiquadFilter();
+      airShelf.type = 'highshelf';
+      airShelf.frequency.value = 10000;
+      airShelf.gain.value = 2.5;
+
+      const compressor = ctx.createDynamicsCompressor();
+      compressor.threshold.value = -18;
+      compressor.ratio.value = 2.5;
+
+      source.connect(highPass);
+      highPass.connect(voiceClarity);
+      voiceClarity.connect(airShelf);
+      airShelf.connect(compressor);
+      compressor.connect(ctx.destination);
+
+      return ctx;
+    } catch {
+      return null;
+    }
+  }
+
+  function openPlayerModal(item) {
+    state.isPlaying = true;
+    const isFree = state.user?.plan === 'free';
+    const durationMin = parseDurationMinutes(item.duration);
+    const adSlots = computeAdSlotsForDuration(durationMin);
+    const totalAds = adSlots.length;
+    let currentAdIndex = isFree ? 1 : 0;
+    const hdrProfile = detectDeviceHdrProfile(item);
+    let hdrEnabled = !isFree && hdrProfile.supported;
+    const upscale4K = detectUpscale4K(item, isFree);
+
+    const everydayAdsPool = [
+      {
+        brand: 'Café Lumière',
+        category: 'Quotidien • Boisson',
+        headline: 'Le réveil doux, grain par grain.',
+        videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4'
+      },
+      {
+        brand: 'Fibre Éclair',
+        category: 'Télécoms • Internet',
+        headline: 'La fibre ultra-rapide sans coupure.',
+        videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4'
+      },
+      {
+        brand: 'VeloCity',
+        category: 'Mobilité • Ville',
+        headline: 'Traversez la ville en silence.',
+        videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4'
+      },
+      {
+        brand: 'Panier Frais',
+        category: 'Courses • Livraison',
+        headline: 'Vos courses livrées en 25 minutes.',
+        videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoy.mp4'
+      },
+      {
+        brand: 'AutoLibre',
+        category: 'Automobile • Électrique',
+        headline: '0 % d’émission, 100 % de confort.',
+        videoUrl: 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4'
+      }
+    ];
+
+    const sessionAds = Array.from({ length: totalAds }, (_, idx) => {
+      const shuffled = [...everydayAdsPool].sort(() => Math.random() - 0.5);
+      return shuffled[idx % shuffled.length];
+    });
+    const firstAd = sessionAds[0];
+    const skipDelay = window.NOCTURNE_AD_CONFIG?.skipDelaySeconds || 5;
+    let countdown = skipDelay;
+    let countdownTimer = null;
+
+    const maxScreens = getMaxScreens();
+    const activeScreens = getActiveScreens();
+    const resolutionText = isFree
+      ? '720p'
+      : upscale4K.active
+      ? '4K UHD'
+      : item.quality;
+    const audioLabel = isFree
+      ? 'Audio : Français (Stéréo)'
+      : /dolby atmos/i.test(item.quality || '')
+      ? 'Audio : Français (Dolby Atmos)'
+      : 'Audio : Français (Haute Fidélité)';
+
+    const qualityLabel = isFree ? '720p' : `${resolutionText}${hdrEnabled ? ` • ${hdrProfile.label}` : ''}`;
+    const adBanner = isFree
+      ? `<div class="player-ad-banner"><span style="color:#f5b942; font-weight:700;">OFFRE GRATUITE</span> • ${totalAds} coupures pub • Écran ${activeScreens.length}/${maxScreens} • <button id="playerUpgradeBtn" style="background:none; border:none; color:#fff; text-decoration:underline; cursor:pointer; font-weight:600;">Passer en Premium</button></div>`
+      : '';
+
+    const adMarkersHtml = isFree
+      ? adSlots.map((pct, i) => `<span class="player-ad-marker" style="left:${pct}%" title="Publicité ${i + 1}/${totalAds}"></span>`).join('')
+      : '';
+
+    const streamUrl = item.streamUrl || window.NOCTURNE_AD_CONFIG?.demoStreamUrl || '';
+    const videoStageHtml = isFree
+      ? `<video class="player-video-ad" id="adVideoPlayer" src="${firstAd.videoUrl}" autoplay muted playsinline></video>`
+      : streamUrl
+      ? `<video class="player-video-ad" id="mainVideoPlayer" src="${streamUrl}" autoplay playsinline loop></video>`
+      : '';
+
+    const centerStageHtml = isFree
+      ? `
+        <div class="player-ad-hud" id="playerAdCard" style="justify-content: flex-end; gap: 0.75rem; padding-bottom: 0.5rem;">
+          <div style="display:flex; align-items:flex-end; justify-content:space-between; gap:1rem; flex-wrap:wrap;">
+            <div style="background: rgba(10,9,12,0.84); border:1px solid rgba(245,185,66,0.4); border-radius:6px; padding:0.65rem 0.9rem; max-width:360px; backdrop-filter:blur(8px);">
+              <div style="font-family:var(--font-display); font-size:0.7rem; font-weight:700; letter-spacing:0.1em; color:#f5b942; text-transform:uppercase;" id="adCategoryText">
+                Sponsorisé • <span id="adCounterText">Pub 1 / ${totalAds}</span> • ${escapeHtml(firstAd.category)}
+              </div>
+              <div style="font-family:var(--font-display); font-size:0.98rem; font-weight:700; margin-top:0.15rem;" id="adBrandText">
+                ${escapeHtml(firstAd.brand)} — ${escapeHtml(firstAd.headline)}
+              </div>
+            </div>
+            <div style="display:flex; align-items:center; gap:0.55rem;">
+              <button class="player-ad-skip-pill" id="adMuteBtn" title="Activer / couper le son">🔇 Son</button>
+              <button class="player-ad-skip-pill" id="nextAdBtn" disabled>Passer dans ${countdown} s</button>
+              <button class="player-ad-skip-pill" id="skipToStreamBtn" style="display:none;">Lancer le programme ▶</button>
+            </div>
+          </div>
+        </div>
+      `
+      : `
+        <button class="player-center-btn" id="playerPlayToggle" aria-label="Lecture / Pause">
+          <svg id="playerPlayIcon" width="28" height="28" viewBox="0 0 24 24" fill="currentColor">
+            <rect x="6" y="4" width="4" height="16"></rect>
+            <rect x="14" y="4" width="4" height="16"></rect>
+          </svg>
+        </button>
+      `;
+
+    openModal(`
+      <div class="modal-card player-modal">
+        <button class="modal-close" data-close-modal aria-label="Fermer le lecteur">✕</button>
+        <div class="player-stage ${hdrEnabled ? 'hdr-active' : ''} ${upscale4K.active ? 'upscale-4k-active' : ''}" id="playerStage">
+          <img src="${item.backdrop}" alt="${escapeHtml(item.title)}" />
+          ${videoStageHtml}
+          <div class="player-overlay-ui" style="z-index: 2;">
+            <div style="display:flex; align-items:center; justify-content:space-between; padding-right: 3rem; flex-wrap:wrap; gap:0.5rem;">
+              <div>
+                <div style="font-family:var(--font-display); font-weight:700; font-size:1.15rem;">${escapeHtml(item.title)}</div>
+                <div style="font-size:0.82rem; color:var(--text-secondary);">${escapeHtml(item.typeLabel)} • ${escapeHtml(qualityLabel)}</div>
+              </div>
+              ${adBanner}
+            </div>
+
+            ${centerStageHtml}
+
+            <div>
+              <div class="player-timeline">
+                <div class="player-timeline-fill" style="width: ${item.continueProgress || 12}%"></div>
+                ${adMarkersHtml}
+              </div>
+              <div class="player-controls-row">
+                <div class="player-controls-left">
+                  <div class="player-volume-control" aria-label="Contrôle du volume">
+                    <button class="player-vol-btn" id="playerVolBtn" aria-label="Couper / rétablir le son" title="Son">
+                      <svg id="playerVolIcon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                        <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                        <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+                      </svg>
+                    </button>
+                    <input type="range" class="player-vol-slider" id="playerVolSlider" min="0" max="100" value="${isFree ? 0 : 80}" style="--vol: ${isFree ? 0 : 80}%" aria-label="Volume" />
+                    <span class="player-vol-pct" id="playerVolPct">${isFree ? '0%' : '80%'}</span>
+                  </div>
+                  <span id="playerStatusText">${isFree ? `Annonce ${firstAd.brand} (${currentAdIndex}/${totalAds})` : 'Lecture en cours'}</span>
+                </div>
+                <span>${escapeHtml(audioLabel)} • ${escapeHtml(qualityLabel)}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    `);
+
+    const toggleBtn = document.getElementById('playerPlayToggle');
+    const icon = document.getElementById('playerPlayIcon');
+    const statusText = document.getElementById('playerStatusText');
+    const mainVideo = document.getElementById('mainVideoPlayer');
+
+    if (toggleBtn) {
+      toggleBtn.addEventListener('click', () => {
+        state.isPlaying = !state.isPlaying;
+        if (mainVideo) {
+          if (state.isPlaying) mainVideo.play().catch(() => {});
+          else mainVideo.pause();
+        }
+        statusText.textContent = state.isPlaying ? 'Lecture en cours' : 'En pause';
+        icon.innerHTML = state.isPlaying
+          ? '<rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect>'
+          : '<path d="M8 5v14l11-7z"/>';
+      });
+    }
+
+    const adVideo = document.getElementById('adVideoPlayer');
+    const activeMediaEl = adVideo || mainVideo;
+    if (mainVideo && !isFree) {
+      applyAudioProfile(mainVideo, false);
+    }
+
+    const volBtn = document.getElementById('playerVolBtn');
+    const volSlider = document.getElementById('playerVolSlider');
+    const volPct = document.getElementById('playerVolPct');
+    const volIcon = document.getElementById('playerVolIcon');
+    let lastNonZeroVol = 80;
+
+    function updateVolumeUI(val) {
+      const pct = Math.max(0, Math.min(100, Number(val)));
+      if (pct > 0) lastNonZeroVol = pct;
+      if (volSlider) {
+        volSlider.value = pct;
+        volSlider.style.setProperty('--vol', `${pct}%`);
+      }
+      if (volPct) volPct.textContent = `${pct}%`;
+      if (activeMediaEl) {
+        activeMediaEl.muted = pct === 0;
+        activeMediaEl.volume = pct / 100;
+      }
+      if (volIcon) {
+        volIcon.innerHTML =
+          pct === 0
+            ? '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line>'
+            : pct < 50
+            ? '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>'
+            : '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>';
+      }
+    }
+
+    if (volSlider) {
+      volSlider.addEventListener('input', (e) => updateVolumeUI(e.target.value));
+    }
+    if (volBtn) {
+      volBtn.addEventListener('click', () => {
+        const current = Number(volSlider?.value || 0);
+        updateVolumeUI(current === 0 ? lastNonZeroVol : 0);
+      });
+    }
+    updateVolumeUI(isFree ? 0 : 80);
+    const adMuteBtn = document.getElementById('adMuteBtn');
+    const nextAdBtn = document.getElementById('nextAdBtn');
+    const skipToStreamBtn = document.getElementById('skipToStreamBtn');
+    const adCategoryText = document.getElementById('adCategoryText');
+    const adBrandText = document.getElementById('adBrandText');
+    const adCard = document.getElementById('playerAdCard');
+
+    function startAdCountdown() {
+      if (countdownTimer) clearInterval(countdownTimer);
+      countdown = skipDelay;
+      if (!nextAdBtn) return;
+      if (currentAdIndex >= totalAds) {
+        nextAdBtn.style.display = 'none';
+        skipToStreamBtn.style.display = 'inline-flex';
+        return;
+      }
+      nextAdBtn.disabled = true;
+      nextAdBtn.textContent = `Passer dans ${countdown} s`;
+      countdownTimer = setInterval(() => {
+        countdown -= 1;
+        if (countdown <= 0) {
+          clearInterval(countdownTimer);
+          nextAdBtn.disabled = false;
+          nextAdBtn.textContent = `Pub suivante (${currentAdIndex}/${totalAds}) ▶`;
+        } else {
+          nextAdBtn.textContent = `Passer dans ${countdown} s`;
+        }
+      }, 1000);
+    }
+
+    if (isFree) startAdCountdown();
+
+    const hdrToggleBtn = document.getElementById('hdrToggleBtn');
+    const playerStageEl = document.getElementById('playerStage');
+    if (hdrToggleBtn && playerStageEl && hdrProfile.supported) {
+      hdrToggleBtn.addEventListener('click', () => {
+        hdrEnabled = !hdrEnabled;
+        playerStageEl.classList.toggle('hdr-active', hdrEnabled);
+        hdrToggleBtn.textContent = hdrEnabled ? `${hdrProfile.label} ACTIF` : 'HDR OFF (SDR)';
+        statusText.textContent = hdrEnabled ? `Lecture en cours (${hdrProfile.label} activé)…` : 'Lecture en cours (SDR)…';
+      });
+    }
+
+    if (adMuteBtn && adVideo) {
+      adMuteBtn.addEventListener('click', () => {
+        adVideo.muted = !adVideo.muted;
+        adMuteBtn.textContent = adVideo.muted ? '🔇 Son' : '🔊 Son';
+      });
+    }
+
+    if (nextAdBtn) {
+      nextAdBtn.addEventListener('click', () => {
+        if (currentAdIndex < totalAds) {
+          currentAdIndex += 1;
+          const nextAd = sessionAds[currentAdIndex - 1];
+          if (adVideo) {
+            adVideo.src = nextAd.videoUrl;
+            adVideo.play().catch(() => {});
+          }
+          if (adCategoryText) adCategoryText.textContent = `Sponsorisé • Pub ${currentAdIndex} / ${totalAds} • ${nextAd.category}`;
+          if (adBrandText) adBrandText.textContent = `${nextAd.brand} — ${nextAd.headline}`;
+          statusText.textContent = `Annonce ${nextAd.brand}`;
+          startAdCountdown();
+        }
+      });
+    }
+
+    if (skipToStreamBtn) {
+      skipToStreamBtn.addEventListener('click', () => {
+        if (countdownTimer) clearInterval(countdownTimer);
+        if (adVideo) {
+          adVideo.pause();
+          adVideo.style.display = 'none';
+        }
+        if (adCard) adCard.style.display = 'none';
+        statusText.textContent = 'Lecture en cours';
+      });
+    }
+
+    const upgBtn = document.getElementById('playerUpgradeBtn');
+    if (upgBtn) {
+      upgBtn.addEventListener('click', () => openPlansModal(item));
+    }
+  }
+
+  /* ========================================================================
+     Modal Helpers & Sanitization
+     ======================================================================== */
+
+  function openModal(html) {
+    modalRoot.innerHTML = `<div class="modal-backdrop" id="modalBackdrop">${html}</div>`;
+    document.body.style.overflow = 'hidden';
+
+    const backdrop = document.getElementById('modalBackdrop');
+    backdrop.addEventListener('click', (e) => {
+      if (e.target === backdrop || e.target.closest('[data-close-modal]')) {
+        closeModal();
+      }
+    });
+  }
+
+  function closeModal() {
+    modalRoot.innerHTML = '';
+    document.body.style.overflow = '';
+    if (['accueil', 'abonnement', 'profil'].includes(state.route)) renderPage();
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      if (netflixSearch.classList.contains('open')) closeSearchBar();
+      else if (modalRoot.innerHTML) closeModal();
+    }
+  });
+
+  function escapeHtml(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  // Initial Render
+  renderAuthHeader();
+  renderPage();
+})();
