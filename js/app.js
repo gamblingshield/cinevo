@@ -278,7 +278,7 @@
     {
       id: 'Cinevo Original',
       label: 'Cinevo',
-      svg: '<svg viewBox="0 0 24 24" width="26" height="26"><polygon points="8,5 19,12 8,19" fill="#fff"/></svg>'
+      logo: 'assets/cinevo-logo.svg'
     }
   ];
 
