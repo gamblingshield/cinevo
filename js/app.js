@@ -1025,8 +1025,8 @@
           <h3 style="font-family: var(--font-display); font-size: 1.05rem; margin-bottom: 0.4rem;">Épisodes disponibles</h3>
           ${item.episodes
             .map(
-              (ep) => `
-            <div class="episode-item" data-ep-watch="${item.id}">
+              (ep, idx) => `
+            <div class="episode-item" data-ep-watch="${item.id}" data-ep-idx="${idx}">
               <div>
                 <div style="font-weight: 600; font-size: 0.94rem;">${escapeHtml(ep.num)} — ${escapeHtml(ep.title)}</div>
               </div>
@@ -1080,9 +1080,13 @@
       </div>
     `);
 
-    document.getElementById('detailWatchBtn').addEventListener('click', () => handleWatchRequest(item));
+    document.getElementById('detailWatchBtn').addEventListener('click', () => handleWatchRequest(item, item.episodes?.[0] || null));
     modalRoot.querySelectorAll('[data-ep-watch]').forEach((el) => {
-      el.addEventListener('click', () => handleWatchRequest(item));
+      el.addEventListener('click', () => {
+        const epIdx = Number(el.getAttribute('data-ep-idx'));
+        const epObj = Array.isArray(item.episodes) ? item.episodes[epIdx] : null;
+        handleWatchRequest(item, epObj);
+      });
     });
   }
 
@@ -1090,10 +1094,11 @@
      Étape 3 : Lancement de la lecture -> Connexion / Création de compte
      ======================================================================== */
 
-  function handleWatchRequest(item) {
+  function handleWatchRequest(item, episodeObj = null) {
     trackEvent('watch', item.title);
     searchOverlay.hidden = true;
     state.pendingWatchItem = item;
+    state.pendingWatchEpisode = episodeObj;
 
     if (!state.user) {
       openAuthModal('register', item);
@@ -1105,7 +1110,7 @@
       return;
     }
 
-    openPlayerModal(item);
+    openPlayerModal(item, episodeObj);
   }
 
   function openAuthModal(defaultTab = 'register', contextItem = state.pendingWatchItem) {
@@ -1228,18 +1233,27 @@
         if (sb) {
           const sbRes = await supabaseAuth('token?grant_type=password', { email, password });
           if (sbRes && !sbRes.ok) {
-            errorEl.textContent = 'Identifiants incorrects ou compte inexistant.';
-            errorEl.hidden = false;
-            return;
+            const localMatch =
+              existing &&
+              email === DEFAULT_PREMIUM_ACCOUNT.email &&
+              (existing.passwordHash ? existing.passwordHash === pwdHash : existing.password === password);
+            if (localMatch) {
+              saveUser(existing);
+            } else {
+              errorEl.textContent = 'Identifiants incorrects ou compte inexistant.';
+              errorEl.hidden = false;
+              return;
+            }
+          } else {
+            const userName = sbRes?.data?.user?.user_metadata?.name || existing?.name || email.split('@')[0];
+            saveUser({
+              ...(existing || {}),
+              name: userName,
+              email,
+              role: existing?.role || (email === DEFAULT_PREMIUM_ACCOUNT.email ? 'admin' : 'member'),
+              plan: existing?.plan || null
+            });
           }
-          const userName = sbRes?.data?.user?.user_metadata?.name || existing?.name || email.split('@')[0];
-          saveUser({
-            ...(existing || {}),
-            name: userName,
-            email,
-            role: existing?.role || (email === DEFAULT_PREMIUM_ACCOUNT.email ? 'admin' : 'member'),
-            plan: existing?.plan || null
-          });
         } else {
           if (!existing) {
             errorEl.textContent = 'Aucun compte trouvé pour cette adresse e-mail.';
@@ -1521,6 +1535,10 @@
                 <label class="form-label" for="admStreamVo">URL du flux vidéo VO (optionnel)</label>
                 <input class="form-input" id="admStreamVo" type="url" placeholder="https://.../video-vo.mp4" />
               </div>
+              <div class="form-group">
+                <label class="form-label" for="admStreamBackup">URL Source de secours (optionnel)</label>
+                <input class="form-input" id="admStreamBackup" type="url" placeholder="https://.../video-backup.mp4" />
+              </div>
               <div class="form-group" style="grid-column: 1 / -1;">
                 <label class="form-label" for="admSynopsis">Synopsis</label>
                 <input class="form-input" id="admSynopsis" type="text" placeholder="Résumé du programme..." required />
@@ -1572,6 +1590,7 @@
         document.getElementById('admPoster').value = 'assets/posters/hero-eclipse.jpg';
         document.getElementById('admStream').value = '';
         if (document.getElementById('admStreamVo')) document.getElementById('admStreamVo').value = '';
+        if (document.getElementById('admStreamBackup')) document.getElementById('admStreamBackup').value = '';
         document.getElementById('admSynopsis').value = '';
         if (document.getElementById('tmdbQueryInput')) document.getElementById('tmdbQueryInput').value = '';
         if (document.getElementById('tmdbResultsBox')) document.getElementById('tmdbResultsBox').innerHTML = '';
@@ -1718,14 +1737,16 @@
         backdrop: document.getElementById('admPoster').value.trim() || 'assets/posters/hero-eclipse.jpg',
         streamUrl: document.getElementById('admStream').value.trim(),
         streamUrlVo: document.getElementById('admStreamVo')?.value.trim() || '',
+        streamBackup: document.getElementById('admStreamBackup')?.value.trim() || '',
         synopsis: document.getElementById('admSynopsis').value.trim()
       };
       const updatedCustom = [newItem, ...customItems];
       saveCustomCatalog(updatedCustom);
       CATALOG.unshift(newItem);
+      const { streamBackup: _omitBackup, ...supabaseItem } = newItem;
       supabaseRequest('cinevo_catalog', {
         method: 'POST',
-        body: JSON.stringify(newItem)
+        body: JSON.stringify(supabaseItem)
       });
       document.getElementById('admSuccessMsg').hidden = false;
       renderAdminPage();
@@ -2350,7 +2371,84 @@
     }
   }
 
-  function openPlayerModal(item) {
+  function collectInitialSources(item, episodeObj = null) {
+    const list = [];
+    const seen = new Set();
+    const pushSource = (id, label, lang, url) => {
+      const clean = String(url || '').trim();
+      if (!clean || seen.has(clean)) return;
+      seen.add(clean);
+      list.push({ id, label, lang, url: clean });
+    };
+
+    if (episodeObj) {
+      pushSource('ep-vf', `${episodeObj.num} (VF)`, 'VF', episodeObj.streamUrl);
+      pushSource('ep-vo', `${episodeObj.num} (VO)`, 'VO', episodeObj.streamUrlVo);
+    }
+    if (Array.isArray(item.sources)) {
+      item.sources.forEach((s, i) => {
+        pushSource(s.id || `src-${i}`, s.label || `Source ${i + 1}`, s.lang || 'VF', s.url);
+      });
+    }
+    pushSource('main-vf', 'Source 1 (VF)', 'VF', item.streamUrl);
+    pushSource('main-vo', 'Source 2 (VO)', 'VO', item.streamUrlVo);
+    pushSource('backup', 'Source Secours', 'VF', item.streamBackup);
+
+    const demoUrl = window.NOCTURNE_AD_CONFIG?.demoStreamUrl;
+    if (!list.length && demoUrl) {
+      pushSource('demo', 'Flux Démo', 'VF', demoUrl);
+    }
+    return list;
+  }
+
+  async function resolveAvailableSources(item, episodeObj = null) {
+    const baseSources = collectInitialSources(item, episodeObj);
+    const hasCustomStream = baseSources.some((s) => s.id !== 'demo');
+    const tmdbKey = window.NOCTURNE_TMDB_CONFIG?.apiKey;
+    if (!tmdbKey || hasCustomStream) return baseSources;
+
+    try {
+      const mediaType = item.type === 'serie' ? 'tv' : 'movie';
+      const searchRes = await fetch(
+        `https://api.themoviedb.org/3/search/${mediaType}?api_key=${encodeURIComponent(tmdbKey)}&language=fr-FR&query=${encodeURIComponent(item.title)}`
+      );
+      const searchData = await searchRes.json();
+      const topHit = (searchData.results || [])[0];
+      if (!topHit?.id) return baseSources;
+
+      const [frRes, enRes] = await Promise.all([
+        fetch(`https://api.themoviedb.org/3/${mediaType}/${topHit.id}/videos?api_key=${encodeURIComponent(tmdbKey)}&language=fr-FR`),
+        fetch(`https://api.themoviedb.org/3/${mediaType}/${topHit.id}/videos?api_key=${encodeURIComponent(tmdbKey)}&language=en-US`)
+      ]);
+      const [frData, enData] = await Promise.all([frRes.json(), enRes.json()]);
+      const ytFr = (frData.results || []).find((v) => v.site === 'YouTube');
+      const ytEn = (enData.results || []).find((v) => v.site === 'YouTube');
+
+      const discovered = [];
+      if (ytFr?.key) {
+        discovered.push({
+          id: 'tmdb-vf',
+          label: 'Source Officielle (VF)',
+          lang: 'VF',
+          url: `https://www.youtube.com/embed/${ytFr.key}?autoplay=1&rel=0`
+        });
+      }
+      if (ytEn?.key && ytEn.key !== ytFr?.key) {
+        discovered.push({
+          id: 'tmdb-vo',
+          label: 'Source Officielle (VO)',
+          lang: 'VO',
+          url: `https://www.youtube.com/embed/${ytEn.key}?autoplay=1&rel=0`
+        });
+      }
+      if (!discovered.length) return baseSources;
+      return [...discovered, ...baseSources];
+    } catch {
+      return baseSources;
+    }
+  }
+
+  function openPlayerModal(item, episodeObj = state.pendingWatchEpisode || null) {
     state.isPlaying = true;
     const isFree = state.user?.plan === 'free';
     const adsActive = isFree && Boolean(window.NOCTURNE_AD_CONFIG?.adsEnabled);
@@ -2428,14 +2526,19 @@
       ? adSlots.map((pct, i) => `<span class="player-ad-marker" style="left:${pct}%" title="Publicité ${i + 1}/${totalAds}"></span>`).join('')
       : '';
 
-    const streamUrlVf = item.streamUrl || window.NOCTURNE_AD_CONFIG?.demoStreamUrl || '';
-    const streamUrlVo = item.streamUrlVo || streamUrlVf;
-    const streamUrl = currentLang === 'VO' ? streamUrlVo : streamUrlVf;
+    const initialSources = collectInitialSources(item, episodeObj);
+    let availableSources = [...initialSources];
+    const preferredLangSource = availableSources.find((s) => s.lang === currentLang) || availableSources[0];
+    let activeSourceId = preferredLangSource?.id || '';
+    const streamUrl = preferredLangSource?.url || window.NOCTURNE_AD_CONFIG?.demoStreamUrl || '';
     const isYoutubeEmbed = /youtube\.com\/embed\//i.test(streamUrl);
+    const displayTitle = episodeObj
+      ? `${item.title} — ${episodeObj.num} : ${episodeObj.title}`
+      : item.title;
     const videoStageHtml = adsActive
       ? `<video class="player-video-ad" id="adVideoPlayer" src="${firstAd.videoUrl}" autoplay muted playsinline></video>`
       : isYoutubeEmbed
-      ? `<iframe class="player-video-ad" id="mainIframePlayer" src="${streamUrl}" title="${escapeHtml(item.title)}" allow="autoplay; encrypted-media; fullscreen" allowfullscreen style="border:0; z-index:4;"></iframe>`
+      ? `<iframe class="player-video-ad" id="mainIframePlayer" src="${streamUrl}" title="${escapeHtml(displayTitle)}" allow="autoplay; encrypted-media; fullscreen" allowfullscreen style="border:0; z-index:4;"></iframe>`
       : streamUrl
       ? `<video class="player-video-ad" id="mainVideoPlayer" src="${streamUrl}" autoplay playsinline loop></video>`
       : '';
@@ -2480,7 +2583,7 @@
           <div class="player-overlay-ui" style="z-index: 2;">
             <div style="display:flex; align-items:center; justify-content:space-between; padding-right: 3rem; flex-wrap:wrap; gap:0.5rem;">
               <div>
-                <div style="font-family:var(--font-display); font-weight:700; font-size:1.15rem;">${escapeHtml(item.title)}</div>
+                <div style="font-family:var(--font-display); font-weight:700; font-size:1.15rem;">${escapeHtml(displayTitle)}</div>
                 <div style="font-size:0.82rem; color:var(--text-secondary);">${escapeHtml(item.typeLabel)} • ${escapeHtml(qualityLabel)}</div>
               </div>
               ${adBanner}
@@ -2508,7 +2611,8 @@
                   </div>
                   <span id="playerStatusText">${adsActive ? `Annonce ${firstAd.brand} (${currentAdIndex}/${totalAds})` : 'Lecture en cours'}</span>
                 </div>
-                <div style="display:flex; align-items:center; gap:0.75rem;">
+                <div style="display:flex; align-items:center; gap:0.6rem; flex-wrap:wrap; justify-content:flex-end;">
+                  <div id="playerSourcesBar" style="display:flex; align-items:center; gap:0.35rem; flex-wrap:wrap;"></div>
                   <button type="button" class="btn btn-secondary btn-sm" id="playerLangSwitchBtn" style="padding:0.22rem 0.65rem; font-size:0.74rem;" title="Changer de langue (VF / VO)">${currentLang}</button>
                   <span id="playerAudioQualityText">${escapeHtml(audioLabel)} • ${escapeHtml(qualityLabel)}</span>
                 </div>
@@ -2553,33 +2657,15 @@
     function updateVolumeUI(val) {
       const pct = Math.max(0, Math.min(100, Number(val)));
       if (pct > 0) lastNonZeroVol = pct;
-      const langSwitchBtn = document.getElementById('playerLangSwitchBtn');
-    const audioQualityText = document.getElementById('playerAudioQualityText');
-    const iframePlayer = document.getElementById('mainIframePlayer');
-    if (langSwitchBtn) {
-      langSwitchBtn.addEventListener('click', () => {
-        currentLang = currentLang === 'VF' ? 'VO' : 'VF';
-        langSwitchBtn.textContent = currentLang;
-        if (audioQualityText) audioQualityText.textContent = `${getAudioLabel()} • ${qualityLabel}`;
-        const nextUrl = currentLang === 'VO' ? streamUrlVo : streamUrlVf;
-        if (iframePlayer && nextUrl) iframePlayer.src = nextUrl;
-        else if (mainVideo && nextUrl) {
-          const t = mainVideo.currentTime || 0;
-          mainVideo.src = nextUrl;
-          mainVideo.currentTime = t;
-          if (state.isPlaying) mainVideo.play().catch(() => {});
-        }
-      });
-    }
-
-    if (volSlider) {
+      if (volSlider) {
         volSlider.value = pct;
         volSlider.style.setProperty('--vol', `${pct}%`);
       }
       if (volPct) volPct.textContent = `${pct}%`;
-      if (activeMediaEl) {
-        activeMediaEl.muted = pct === 0;
-        activeMediaEl.volume = pct / 100;
+      const media = document.getElementById('adVideoPlayer') || document.getElementById('mainVideoPlayer');
+      if (media) {
+        media.muted = pct === 0;
+        media.volume = pct / 100;
       }
       if (volIcon) {
         volIcon.innerHTML =
@@ -2593,19 +2679,126 @@
 
     const langSwitchBtn = document.getElementById('playerLangSwitchBtn');
     const audioQualityText = document.getElementById('playerAudioQualityText');
-    const iframePlayer = document.getElementById('mainIframePlayer');
+    const playerStage = document.getElementById('playerStage');
+    const sourcesBar = document.getElementById('playerSourcesBar');
+
+    function mountStreamElement(url) {
+      if (!playerStage || !url || adsActive) return;
+      const oldIframe = document.getElementById('mainIframePlayer');
+      const oldVideo = document.getElementById('mainVideoPlayer');
+      const useYoutube = /youtube\.com\/embed\//i.test(url);
+
+      if (useYoutube) {
+        if (oldVideo) oldVideo.remove();
+        if (oldIframe) {
+          oldIframe.src = url;
+        } else {
+          const iframe = document.createElement('iframe');
+          iframe.className = 'player-video-ad';
+          iframe.id = 'mainIframePlayer';
+          iframe.src = url;
+          iframe.title = displayTitle;
+          iframe.allow = 'autoplay; encrypted-media; fullscreen';
+          iframe.allowFullscreen = true;
+          iframe.style.cssText = 'border:0; z-index:4;';
+          playerStage.insertBefore(iframe, playerStage.querySelector('.player-overlay-ui'));
+        }
+      } else {
+        if (oldIframe) oldIframe.remove();
+        if (oldVideo) {
+          const t = oldVideo.currentTime || 0;
+          oldVideo.src = url;
+          oldVideo.currentTime = t;
+          if (state.isPlaying) oldVideo.play().catch(() => {});
+        } else {
+          const video = document.createElement('video');
+          video.className = 'player-video-ad';
+          video.id = 'mainVideoPlayer';
+          video.src = url;
+          video.autoplay = true;
+          video.playsInline = true;
+          video.loop = true;
+          playerStage.insertBefore(video, playerStage.querySelector('.player-overlay-ui'));
+          if (!isFree) applyAudioProfile(video, false);
+          attachVideoFallback(video);
+        }
+      }
+    }
+
+    function switchToSource(srcObj) {
+      if (!srcObj || !srcObj.url) return;
+      activeSourceId = srcObj.id;
+      if (srcObj.lang && srcObj.lang !== currentLang) {
+        currentLang = srcObj.lang;
+        if (langSwitchBtn) langSwitchBtn.textContent = currentLang;
+        if (audioQualityText) audioQualityText.textContent = `${getAudioLabel()} • ${qualityLabel}`;
+      }
+      mountStreamElement(srcObj.url);
+      if (statusText && !adsActive) {
+        statusText.textContent = `Lecture • ${srcObj.label}`;
+      }
+      renderSourcesBar();
+    }
+
+    function attachVideoFallback(videoEl) {
+      if (!videoEl || videoEl.dataset.fallbackBound) return;
+      videoEl.dataset.fallbackBound = '1';
+      videoEl.addEventListener('error', () => {
+        const curIdx = availableSources.findIndex((s) => s.id === activeSourceId);
+        const nextSrc = availableSources[curIdx + 1];
+        if (nextSrc) {
+          if (statusText) statusText.textContent = `Source indisponible — bascule vers ${nextSrc.label}…`;
+          switchToSource(nextSrc);
+        }
+      });
+    }
+
+    if (mainVideo) attachVideoFallback(mainVideo);
+
+    function renderSourcesBar() {
+      if (!sourcesBar) return;
+      if (!availableSources.length) {
+        sourcesBar.innerHTML = '';
+        return;
+      }
+      sourcesBar.innerHTML = availableSources
+        .map(
+          (src) => `
+          <button type="button" class="btn ${src.id === activeSourceId ? 'btn-primary' : 'btn-secondary'} btn-sm" data-source-id="${escapeHtml(src.id)}" style="padding:0.2rem 0.55rem; font-size:0.72rem;" title="Basculer sur ${escapeHtml(src.label)}">${escapeHtml(src.label)}</button>
+        `
+        )
+        .join('');
+      sourcesBar.querySelectorAll('[data-source-id]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = btn.getAttribute('data-source-id');
+          const found = availableSources.find((s) => s.id === id);
+          if (found) switchToSource(found);
+        });
+      });
+    }
+
+    renderSourcesBar();
+
+    // Recherche asynchrone des sources disponibles (TMDB officiel / secours)
+    resolveAvailableSources(item, episodeObj).then((resolved) => {
+      if (!document.getElementById('playerSourcesBar')) return;
+      availableSources = resolved;
+      const hasOnlyDemoBefore = initialSources.length === 1 && initialSources[0].id === 'demo';
+      if (hasOnlyDemoBefore && resolved.length > 1 && resolved[0].id !== 'demo') {
+        switchToSource(resolved[0]);
+      } else {
+        renderSourcesBar();
+      }
+    });
+
     if (langSwitchBtn) {
       langSwitchBtn.addEventListener('click', () => {
         currentLang = currentLang === 'VF' ? 'VO' : 'VF';
         langSwitchBtn.textContent = currentLang;
         if (audioQualityText) audioQualityText.textContent = `${getAudioLabel()} • ${qualityLabel}`;
-        const nextUrl = currentLang === 'VO' ? streamUrlVo : streamUrlVf;
-        if (iframePlayer && nextUrl) iframePlayer.src = nextUrl;
-        else if (mainVideo && nextUrl) {
-          const t = mainVideo.currentTime || 0;
-          mainVideo.src = nextUrl;
-          mainVideo.currentTime = t;
-          if (state.isPlaying) mainVideo.play().catch(() => {});
+        const langSource = availableSources.find((s) => s.lang === currentLang);
+        if (langSource) {
+          switchToSource(langSource);
         }
       });
     }
