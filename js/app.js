@@ -4,7 +4,40 @@
  */
 
 (function () {
-  const CATALOG = window.NOCTURNE_CATALOG || [];
+  const CUSTOM_CATALOG_KEY = 'cinevo_custom_catalog_v1';
+
+  function loadCustomCatalog() {
+    try {
+      const raw = localStorage.getItem(CUSTOM_CATALOG_KEY);
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function saveCustomCatalog(items) {
+    try {
+      localStorage.setItem(CUSTOM_CATALOG_KEY, JSON.stringify(items));
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  const CATALOG = [...loadCustomCatalog(), ...(window.NOCTURNE_CATALOG || [])];
+
+  async function hashPassword(pwd) {
+    try {
+      if (window.crypto?.subtle) {
+        const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(pwd));
+        return Array.from(new Uint8Array(buf))
+          .map((b) => b.toString(16).padStart(2, '0'))
+          .join('');
+      }
+    } catch {
+      // Fallback if subtle crypto unavailable
+    }
+    return `h_${btoa(pwd)}`;
+  }
 
   const STORAGE_KEY = 'nocturne_user_v1';
   const ACCOUNTS_KEY = 'nocturne_accounts_v1';
@@ -14,6 +47,7 @@
     name: 'Lucas',
     email: 'premium@nocturne.fr',
     password: 'nocturne2026',
+    role: 'admin',
     plan: 'premium',
     screens: ['Cet appareil (Navigateur actif)'],
     profiles: [
@@ -31,6 +65,9 @@
     } catch {
       list = [];
     }
+    list = list.map((a) =>
+      a.email.toLowerCase() === DEFAULT_PREMIUM_ACCOUNT.email ? { ...a, role: 'admin' } : a
+    );
     if (!list.some((a) => a.email.toLowerCase() === DEFAULT_PREMIUM_ACCOUNT.email)) {
       list = [DEFAULT_PREMIUM_ACCOUNT, ...list];
     }
@@ -114,7 +151,12 @@
   function loadUser() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      return raw ? JSON.parse(raw) : null;
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (parsed?.email?.toLowerCase() === DEFAULT_PREMIUM_ACCOUNT.email) {
+        parsed.role = 'admin';
+      }
+      return parsed;
     } catch {
       return null;
     }
@@ -179,12 +221,15 @@
   });
 
   function setRoute(route) {
-    const allowed = ['accueil', 'films', 'series', 'profil', 'parametres', 'abonnement'];
+    const allowed = ['accueil', 'films', 'series', 'profil', 'parametres', 'abonnement', 'admin'];
     state.route = allowed.includes(route) ? route : 'accueil';
-    if (['profil', 'parametres', 'abonnement'].includes(state.route) && !state.user) {
+    if (['profil', 'parametres', 'abonnement', 'admin'].includes(state.route) && !state.user) {
       state.route = 'accueil';
       openAuthModal('login');
       return;
+    }
+    if (state.route === 'admin' && state.user?.role !== 'admin') {
+      state.route = 'accueil';
     }
     trackEvent('page');
     if (state.route === 'films') state.discoverKind = 'film';
@@ -332,6 +377,16 @@
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
               <span>Abonnement</span>
             </button>
+            ${
+              state.user.role === 'admin'
+                ? `
+            <button class="user-dropdown-item" data-dd-route="admin" style="color:#ffd984;">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+              <span>Studio Admin (Ajouter)</span>
+            </button>
+            `
+                : ''
+            }
             <div class="user-dropdown-divider"></div>
             <button class="user-dropdown-item" id="ddLogoutBtn" style="color:#ff8596;">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
@@ -482,6 +537,8 @@
       renderSettingsPage();
     } else if (state.route === 'abonnement') {
       renderSubscriptionPage();
+    } else if (state.route === 'admin') {
+      renderAdminPage();
     } else if (state.route === 'accueil') {
       renderHomePage();
     } else {
@@ -1006,19 +1063,19 @@
             <button class="auth-tab ${defaultTab === 'login' ? 'active' : ''}" data-auth-tab="login">Se connecter</button>
           </div>
 
-          <form id="authForm">
+          <form id="authForm" autocomplete="on">
             <div class="form-group" id="nameGroup" style="${defaultTab === 'login' ? 'display:none;' : ''}">
               <label class="form-label" for="authName">Nom complet</label>
-              <input class="form-input" id="authName" type="text" placeholder="Ex. Camille Laurent" />
+              <input class="form-input" id="authName" name="name" type="text" autocomplete="name" placeholder="Ex. Camille Laurent" />
             </div>
             <div class="form-group">
               <label class="form-label" for="authEmail">Adresse e-mail</label>
-              <input class="form-input" id="authEmail" type="email" placeholder="camille@exemple.fr" required />
+              <input class="form-input" id="authEmail" name="email" type="email" autocomplete="username" placeholder="camille@exemple.fr" required />
             </div>
             <div class="form-group">
               <label class="form-label" for="authPassword">Mot de passe</label>
               <div style="position:relative; display:flex; align-items:center;">
-                <input class="form-input" id="authPassword" type="password" placeholder="••••••••" required minlength="6" style="padding-right: 2.7rem;" />
+                <input class="form-input" id="authPassword" name="password" type="password" autocomplete="current-password" placeholder="••••••••" required minlength="6" style="padding-right: 2.7rem;" />
                 <button type="button" id="togglePwdBtn" aria-label="Afficher / masquer le mot de passe" style="position:absolute; right:0.65rem; background:none; border:none; color:var(--text-secondary); cursor:pointer; font-size:0.85rem;">👁</button>
               </div>
             </div>
@@ -1055,7 +1112,7 @@
       });
     });
 
-    document.getElementById('authForm').addEventListener('submit', (e) => {
+    document.getElementById('authForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const email = document.getElementById('authEmail').value.trim().toLowerCase();
       const password = pwdInput.value;
@@ -1067,6 +1124,7 @@
         return;
       }
 
+      const pwdHash = await hashPassword(password);
       const accounts = loadAccounts();
       const existing = accounts.find((a) => a.email.toLowerCase() === email);
 
@@ -1079,7 +1137,8 @@
         saveUser({
           name: name || email.split('@')[0],
           email,
-          password,
+          passwordHash: pwdHash,
+          role: 'member',
           plan: null,
           screens: ['Cet appareil (Navigateur actif)']
         });
@@ -1091,7 +1150,10 @@
           errorEl.hidden = false;
           return;
         }
-        if (existing.password && existing.password !== password) {
+        const isMatch = existing.passwordHash
+          ? existing.passwordHash === pwdHash
+          : existing.password === password;
+        if (!isMatch) {
           errorEl.textContent = 'Mot de passe incorrect.';
           errorEl.hidden = false;
           return;
@@ -1242,6 +1304,151 @@
     { id: 'opera', label: 'Opéra Nocturne', src: 'assets/posters/poster-opera.jpg' },
     { id: 'neige', label: 'Neige Écarlate', src: 'assets/posters/poster-neige.jpg' }
   ];
+
+  function renderAdminPage() {
+    if (!state.user || state.user.role !== 'admin') {
+      setRoute('accueil');
+      return;
+    }
+    const customItems = loadCustomCatalog();
+
+    appRoot.innerHTML = `
+      <section class="profile-page">
+        <div class="profile-hero-banner">
+          <div>
+            <div style="font-size:0.75rem; font-weight:700; letter-spacing:0.12em; text-transform:uppercase; color:#ffd984;">Espace Administrateur Privé</div>
+            <h1 style="font-family:var(--font-display); font-size:clamp(1.6rem, 3vw, 2.2rem); font-weight:800;">Studio Catalogue Cinevo</h1>
+            <div style="font-size:0.86rem; color:var(--text-secondary);">Ajoutez vos propres films et séries avec lien vidéo MP4/HLS et affiche.</div>
+          </div>
+          <button class="btn btn-secondary btn-sm" id="backFromAdminBtn">← Retour à l'accueil</button>
+        </div>
+
+        <div class="profile-dashboard-grid">
+          <div class="profile-box full-width">
+            <div class="profile-box-title"><span>Ajouter un Film ou une Série</span></div>
+            <form id="adminAddMediaForm" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem;">
+              <div class="form-group">
+                <label class="form-label" for="admTitle">Titre *</label>
+                <input class="form-input" id="admTitle" type="text" placeholder="Ex. Le Dernier Acte" required />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="admType">Type</label>
+                <select class="form-input" id="admType">
+                  <option value="film">Film</option>
+                  <option value="serie">Série</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="admYear">Année</label>
+                <input class="form-input" id="admYear" type="number" value="2026" min="1950" max="2030" required />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="admDuration">Durée / Saisons</label>
+                <input class="form-input" id="admDuration" type="text" placeholder="Ex. 2h 05 ou 1 Saison • 8 Épisodes" value="2h 05" required />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="admGenre">Genre principal</label>
+                <select class="form-input" id="admGenre">
+                  <option value="Thriller">Thriller</option>
+                  <option value="Science-Fiction">Science-Fiction</option>
+                  <option value="Drame">Drame</option>
+                  <option value="Policier">Policier</option>
+                  <option value="Action">Action</option>
+                  <option value="Historique">Historique</option>
+                  <option value="Fantastique">Fantastique</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="admQuality">Qualité source</label>
+                <select class="form-input" id="admQuality">
+                  <option value="4K HDR • Dolby Atmos">4K HDR • Dolby Atmos</option>
+                  <option value="1080p Full HD">1080p Full HD</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="admPoster">URL de l'affiche (ou par défaut)</label>
+                <input class="form-input" id="admPoster" type="text" value="assets/posters/hero-eclipse.jpg" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="admStream">URL du flux vidéo (MP4)</label>
+                <input class="form-input" id="admStream" type="url" placeholder="https://.../video.mp4" />
+              </div>
+              <div class="form-group" style="grid-column: 1 / -1;">
+                <label class="form-label" for="admSynopsis">Synopsis</label>
+                <input class="form-input" id="admSynopsis" type="text" placeholder="Résumé du programme..." required />
+              </div>
+              <div style="grid-column: 1 / -1; display:flex; align-items:center; gap:1rem;">
+                <button type="submit" class="btn btn-primary">Publier dans le catalogue</button>
+                <span id="admSuccessMsg" style="font-size:0.84rem; color:#7ce8a6;" hidden>Programme ajouté au catalogue !</span>
+              </div>
+            </form>
+          </div>
+
+          <div class="profile-box full-width">
+            <div class="profile-box-title">
+              <span>Programmes ajoutés (${customItems.length})</span>
+            </div>
+            ${
+              customItems.length
+                ? customItems
+                    .map(
+                      (c) => `
+                  <div class="setting-row">
+                    <span><strong>${escapeHtml(c.title)}</strong> (${c.type === 'film' ? 'Film' : 'Série'} • ${c.year})</span>
+                    <button class="btn btn-ghost btn-sm" data-adm-del="${c.id}" style="color:#ff8596;">Supprimer</button>
+                  </div>
+                `
+                    )
+                    .join('')
+                : `<p style="font-size:0.86rem; color:var(--text-muted);">Aucun programme personnalisé ajouté pour le moment.</p>`
+            }
+          </div>
+        </div>
+      </section>
+    `;
+
+    document.getElementById('backFromAdminBtn').addEventListener('click', () => setRoute('accueil'));
+
+    document.getElementById('adminAddMediaForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const type = document.getElementById('admType').value;
+      const newItem = {
+        id: `custom-${Date.now()}`,
+        title: document.getElementById('admTitle').value.trim(),
+        type,
+        typeLabel: type === 'film' ? 'Film' : 'Série',
+        year: Number(document.getElementById('admYear').value) || 2026,
+        duration: document.getElementById('admDuration').value.trim(),
+        rating: '16+',
+        quality: document.getElementById('admQuality').value,
+        genres: [document.getElementById('admGenre').value],
+        isNew: true,
+        isTrending: true,
+        director: 'Ajout Studio Cinevo',
+        cast: ['Distribution originale'],
+        poster: document.getElementById('admPoster').value.trim() || 'assets/posters/hero-eclipse.jpg',
+        backdrop: document.getElementById('admPoster').value.trim() || 'assets/posters/hero-eclipse.jpg',
+        streamUrl: document.getElementById('admStream').value.trim(),
+        synopsis: document.getElementById('admSynopsis').value.trim()
+      };
+      const updatedCustom = [newItem, ...customItems];
+      saveCustomCatalog(updatedCustom);
+      CATALOG.unshift(newItem);
+      document.getElementById('admSuccessMsg').hidden = false;
+      renderAdminPage();
+    });
+
+    appRoot.querySelectorAll('[data-adm-del]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.getAttribute('data-adm-del');
+        const updatedCustom = customItems.filter((c) => c.id !== id);
+        saveCustomCatalog(updatedCustom);
+        const idx = CATALOG.findIndex((c) => c.id === id);
+        if (idx >= 0) CATALOG.splice(idx, 1);
+        renderAdminPage();
+      });
+    });
+  }
 
   function renderProfilePage() {
     if (!state.user) {

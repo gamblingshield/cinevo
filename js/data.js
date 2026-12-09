@@ -20,6 +20,13 @@ window.NOCTURNE_TMDB_CONFIG = {
   language: 'fr-FR'
 };
 
+window.NOCTURNE_DB_CONFIG = {
+  // Pour une vraie base de données sécurisée (PostgreSQL + Auth + RLS) :
+  // Créez un projet gratuit sur supabase.com et renseignez votre URL et clé publique (anon)
+  supabaseUrl: '',
+  supabaseAnonKey: ''
+};
+
 window.NOCTURNE_CATALOG = [
   /* ==================== FILMS RÉELS ==================== */
   {
