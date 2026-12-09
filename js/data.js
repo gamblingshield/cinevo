@@ -23,8 +23,8 @@ window.NOCTURNE_TMDB_CONFIG = {
 window.NOCTURNE_DB_CONFIG = {
   // Pour une vraie base de données sécurisée (PostgreSQL + Auth + RLS) :
   // Créez un projet gratuit sur supabase.com et renseignez votre URL et clé publique (anon)
-  supabaseUrl: '',
-  supabaseAnonKey: ''
+  supabaseUrl: 'https://ubsvtzoitmlwdxtxenvn.supabase.co',
+  supabaseAnonKey: 'sb_publishable_3FYWB64qv_PIRBcBWusr7g_YOk1Pr2A'
 };
 
 window.NOCTURNE_PAYMENT_CONFIG = {

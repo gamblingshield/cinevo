@@ -36,16 +36,21 @@
   async function supabaseRequest(path, options = {}) {
     const sb = getSupabaseConfig();
     if (!sb) return null;
+    const headers = {
+      apikey: sb.key,
+      'Content-Type': 'application/json',
+      Prefer: 'return=representation',
+      ...(options.headers || {})
+    };
+    if (state.user?.accessToken) {
+      headers.Authorization = `Bearer ${state.user.accessToken}`;
+    } else if (sb.key.startsWith('eyJ')) {
+      headers.Authorization = `Bearer ${sb.key}`;
+    }
     try {
       const res = await fetch(`${sb.url}/rest/v1/${path}`, {
         ...options,
-        headers: {
-          apikey: sb.key,
-          Authorization: `Bearer ${sb.key}`,
-          'Content-Type': 'application/json',
-          Prefer: 'return=representation',
-          ...(options.headers || {})
-        }
+        headers
       });
       if (!res.ok) return null;
       return await res.json();
