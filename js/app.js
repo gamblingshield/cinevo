@@ -1407,12 +1407,15 @@
     { id: 'neige', label: 'Neige Écarlate', src: 'assets/posters/poster-neige.jpg' }
   ];
 
+  let adminListFilter = 'all'; // 'all' | 'film' | 'serie'
+
   function renderAdminPage() {
     if (!state.user || state.user.role !== 'admin') {
       setRoute('accueil');
       return;
     }
     const customItems = loadCustomCatalog();
+    const filteredCustom = customItems.filter((c) => adminListFilter === 'all' || c.type === adminListFilter);
 
     appRoot.innerHTML = `
       <section class="profile-page">
@@ -1504,13 +1507,18 @@
           </div>
 
           <div class="profile-box full-width">
-            <div class="profile-box-title">
-              <span>Programmes ajoutés (${customItems.length})</span>
-              ${customItems.length ? `<button type="button" class="btn btn-ghost btn-sm" id="admClearAllBtn" style="color:#ff8596;">Tout remettre à zéro</button>` : ''}
+            <div class="profile-box-title" style="flex-wrap:wrap; gap:0.75rem;">
+              <span>Base de données — Programmes ajoutés (${filteredCustom.length})</span>
+              <div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
+                <button type="button" class="filter-pill ${adminListFilter === 'all' ? 'active' : ''}" data-adm-filter="all">Tous</button>
+                <button type="button" class="filter-pill ${adminListFilter === 'film' ? 'active' : ''}" data-adm-filter="film">Films</button>
+                <button type="button" class="filter-pill ${adminListFilter === 'serie' ? 'active' : ''}" data-adm-filter="serie">Séries</button>
+                ${filteredCustom.length ? `<button type="button" class="btn btn-ghost btn-sm" id="admClearAllBtn" style="color:#ff8596;">Supprimer (${adminListFilter === 'all' ? 'Tout' : adminListFilter === 'film' ? 'Films' : 'Séries'})</button>` : ''}
+              </div>
             </div>
             ${
-              customItems.length
-                ? customItems
+              filteredCustom.length
+                ? filteredCustom
                     .map(
                       (c) => `
                   <div class="setting-row">
@@ -1520,7 +1528,7 @@
                 `
                     )
                     .join('')
-                : `<p style="font-size:0.86rem; color:var(--text-muted);">Aucun programme personnalisé ajouté pour le moment.</p>`
+                : `<p style="font-size:0.86rem; color:var(--text-muted);">Aucun programme enregistré dans cette catégorie.</p>`
             }
           </div>
         </div>
@@ -1543,15 +1551,28 @@
       });
     }
 
+    appRoot.querySelectorAll('[data-adm-filter]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        adminListFilter = btn.getAttribute('data-adm-filter');
+        renderAdminPage();
+      });
+    });
+
     const admClearAllBtn = document.getElementById('admClearAllBtn');
     if (admClearAllBtn) {
       admClearAllBtn.addEventListener('click', async () => {
-        customItems.forEach((c) => {
-          const idx = CATALOG.findIndex((item) => item.id === c.id);
+        const toDelete = filteredCustom.map((c) => c.id);
+        toDelete.forEach((id) => {
+          const idx = CATALOG.findIndex((item) => item.id === id);
           if (idx >= 0) CATALOG.splice(idx, 1);
         });
-        saveCustomCatalog([]);
-        await supabaseRequest('cinevo_catalog?id=neq.__none__', { method: 'DELETE' });
+        const remaining = customItems.filter((c) => !toDelete.includes(c.id));
+        saveCustomCatalog(remaining);
+        if (adminListFilter === 'all') {
+          await supabaseRequest('cinevo_catalog?id=neq.__none__', { method: 'DELETE' });
+        } else {
+          await supabaseRequest(`cinevo_catalog?type=eq.${adminListFilter}`, { method: 'DELETE' });
+        }
         renderAdminPage();
       });
     }
@@ -1684,12 +1705,13 @@
     });
 
     appRoot.querySelectorAll('[data-adm-del]').forEach((btn) => {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', async () => {
         const id = btn.getAttribute('data-adm-del');
         const updatedCustom = customItems.filter((c) => c.id !== id);
         saveCustomCatalog(updatedCustom);
         const idx = CATALOG.findIndex((c) => c.id === id);
         if (idx >= 0) CATALOG.splice(idx, 1);
+        await supabaseRequest(`cinevo_catalog?id=eq.${encodeURIComponent(id)}`, { method: 'DELETE' });
         renderAdminPage();
       });
     });
