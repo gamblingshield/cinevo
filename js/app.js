@@ -1104,6 +1104,10 @@
               <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
               Regarder
             </button>
+            <button class="btn btn-secondary btn-lg" id="detailTrailerBtn">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+              Bande-annonce
+            </button>
           </div>
 
           <div class="detail-grid">
@@ -1121,6 +1125,10 @@
     `);
 
     document.getElementById('detailWatchBtn').addEventListener('click', () => handleWatchRequest(item, item.episodes?.[0] || null));
+    const trailerBtn = document.getElementById('detailTrailerBtn');
+    if (trailerBtn) {
+      trailerBtn.addEventListener('click', () => handleTrailerRequest(item, trailerBtn));
+    }
     modalRoot.querySelectorAll('[data-ep-watch]').forEach((el) => {
       el.addEventListener('click', () => {
         const epIdx = Number(el.getAttribute('data-ep-idx'));
@@ -1128,6 +1136,60 @@
         handleWatchRequest(item, epObj);
       });
     });
+  }
+
+  async function handleTrailerRequest(item, btnEl) {
+    if (btnEl) {
+      btnEl.disabled = true;
+      btnEl.textContent = 'Recherche…';
+    }
+    let vfUrl = item.trailerUrl || '';
+    let voUrl = item.trailerUrlVo || '';
+
+    const tmdbKey = window.NOCTURNE_TMDB_CONFIG?.apiKey;
+    if (!vfUrl && tmdbKey) {
+      try {
+        const mediaType = item.type === 'serie' ? 'tv' : 'movie';
+        const searchRes = await fetch(
+          `https://api.themoviedb.org/3/search/${mediaType}?api_key=${encodeURIComponent(tmdbKey)}&language=fr-FR&query=${encodeURIComponent(item.title)}`
+        );
+        const searchData = await searchRes.json();
+        const topHit = (searchData.results || [])[0];
+        if (topHit?.id) {
+          const [frRes, enRes] = await Promise.all([
+            fetch(`https://api.themoviedb.org/3/${mediaType}/${topHit.id}/videos?api_key=${encodeURIComponent(tmdbKey)}&language=fr-FR`),
+            fetch(`https://api.themoviedb.org/3/${mediaType}/${topHit.id}/videos?api_key=${encodeURIComponent(tmdbKey)}&language=en-US`)
+          ]);
+          const [frData, enData] = await Promise.all([frRes.json(), enRes.json()]);
+          const pickTrailer = (results) =>
+            (results || []).find((v) => v.site === 'YouTube' && v.type === 'Trailer') ||
+            (results || []).find((v) => v.site === 'YouTube');
+          const ytFr = pickTrailer(frData.results);
+          const ytEn = pickTrailer(enData.results);
+          if (ytFr?.key) vfUrl = `https://www.youtube.com/embed/${ytFr.key}?autoplay=1&rel=0`;
+          if (ytEn?.key) voUrl = `https://www.youtube.com/embed/${ytEn.key}?autoplay=1&rel=0`;
+          if (!vfUrl && voUrl) vfUrl = voUrl;
+        }
+      } catch {
+        // Fallback géré plus bas
+      }
+    }
+
+    if (btnEl) {
+      btnEl.disabled = false;
+      btnEl.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg> Bande-annonce';
+    }
+
+    const fallbackDemo = window.NOCTURNE_AD_CONFIG?.demoStreamUrl || '';
+    const trailerItem = {
+      ...item,
+      title: `${item.title} — Bande-annonce`,
+      streamUrl: vfUrl || fallbackDemo,
+      streamUrlVo: voUrl || vfUrl || fallbackDemo,
+      streamBackup: ''
+    };
+    state.pendingWatchEpisode = null;
+    openPlayerModal(trailerItem, null);
   }
 
   /* ========================================================================
