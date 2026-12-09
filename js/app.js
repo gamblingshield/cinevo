@@ -160,18 +160,41 @@ FROM auth.users
 ON CONFLICT (email) DO NOTHING;`;
 
   async function upsertMemberToSupabase(account) {
-    if (!account?.email || !supabaseMembersTableReady) return;
+    if (!account?.email || !supabaseMembersTableReady) return false;
+    const sb = getSupabaseConfig();
+    if (!sb) return false;
+    const emailKey = String(account.email).trim().toLowerCase();
     const payload = {
-      email: String(account.email).trim().toLowerCase(),
-      name: account.name || String(account.email).split('@')[0],
+      email: emailKey,
+      name: account.name || emailKey.split('@')[0],
       role: account.role || 'member',
       plan: account.plan || 'free'
     };
-    await supabaseRequest('cinevo_members', {
-      method: 'POST',
-      headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
-      body: JSON.stringify(payload)
-    });
+    const hdrs = {
+      apikey: sb.key,
+      Authorization: `Bearer ${sb.key}`,
+      'Content-Type': 'application/json',
+      Prefer: 'return=representation'
+    };
+    try {
+      const patchRes = await fetch(`${sb.url}/rest/v1/cinevo_members?email=eq.${encodeURIComponent(emailKey)}`, {
+        method: 'PATCH',
+        headers: hdrs,
+        body: JSON.stringify({ name: payload.name, role: payload.role, plan: payload.plan })
+      });
+      if (patchRes.ok) {
+        const patched = await patchRes.json().catch(() => []);
+        if (Array.isArray(patched) && patched.length > 0) return true;
+      }
+      const postRes = await fetch(`${sb.url}/rest/v1/cinevo_members`, {
+        method: 'POST',
+        headers: { ...hdrs, Prefer: 'resolution=merge-duplicates,return=representation' },
+        body: JSON.stringify(payload)
+      });
+      return postRes.ok;
+    } catch {
+      return false;
+    }
   }
 
   async function syncMembersFromSupabase() {
@@ -210,6 +233,19 @@ ON CONFLICT (email) DO NOTHING;`;
         });
       });
       localStorage.setItem(ACCOUNTS_KEY, JSON.stringify([...map.values()]));
+      if (state.user?.email) {
+        const syncedSelf = map.get(String(state.user.email).trim().toLowerCase());
+        if (syncedSelf && (syncedSelf.plan !== state.user.plan || syncedSelf.role !== state.user.role)) {
+          state.user = ensureUserProfiles({ ...state.user, plan: syncedSelf.plan, role: syncedSelf.role });
+          try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(state.user));
+          } catch {
+            // Ignore storage errors
+          }
+          renderAuthHeader();
+          if (state.route !== 'comptes') renderPage();
+        }
+      }
       if (state.route === 'comptes') renderAccountsAdminPage();
     } catch {
       // Ignore network errors
@@ -2031,13 +2067,16 @@ ON CONFLICT (email) DO NOTHING;`;
               return;
             }
           } else {
-            const userName = sbRes?.data?.user?.user_metadata?.name || existing?.name || email.split('@')[0];
+            await syncMembersFromSupabase();
+            const syncedAcc = loadAccounts().find((a) => a.email.toLowerCase() === email);
+            const userName = sbRes?.data?.user?.user_metadata?.name || syncedAcc?.name || existing?.name || email.split('@')[0];
             saveUser({
               ...(existing || {}),
+              ...(syncedAcc || {}),
               name: userName,
               email,
-              role: existing?.role || (email === DEFAULT_PREMIUM_ACCOUNT.email ? 'admin' : 'member'),
-              plan: existing?.plan || null
+              role: syncedAcc?.role || existing?.role || (email === DEFAULT_PREMIUM_ACCOUNT.email ? 'admin' : 'member'),
+              plan: syncedAcc?.plan || existing?.plan || null
             });
           }
         } else {
@@ -3590,18 +3629,28 @@ ON CONFLICT (email) DO NOTHING;`;
     });
 
     appRoot.querySelectorAll('[data-set-plan-idx]').forEach((btn) => {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', async () => {
         const idx = Number(btn.getAttribute('data-set-plan-idx'));
         const nextPlan = btn.getAttribute('data-plan-val') === 'premium' ? 'premium' : 'free';
         const list = loadAccounts();
         const target = list[idx];
         if (!target) return;
+        btn.disabled = true;
         const updatedAcc = { ...target, plan: nextPlan };
         saveAccountRecord(updatedAcc);
+        const okSb = await upsertMemberToSupabase(updatedAcc);
         if (state.user && String(state.user.email || '').toLowerCase() === String(target.email || '').toLowerCase()) {
           saveUser({ ...state.user, plan: nextPlan });
         }
         renderAccountsAdminPage();
+        const st = document.getElementById('accSyncStatus');
+        if (st) {
+          st.hidden = false;
+          st.style.color = okSb ? '#7ce8a6' : '#ff8596';
+          st.textContent = okSb
+            ? `${updatedAcc.name || updatedAcc.email} passé en ${nextPlan === 'premium' ? 'Premium' : 'Gratuit'} ✓`
+            : 'Mis à jour localement (erreur Supabase)';
+        }
       });
     });
   }
