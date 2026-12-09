@@ -91,16 +91,21 @@
 
   async function syncCatalogFromSupabase() {
     const cleanedLocal = loadCustomCatalog().filter((c) => !LEGACY_TEST_IDS.has(c.id));
-    saveCustomCatalog(cleanedLocal);
     for (let i = CATALOG.length - 1; i >= 0; i -= 1) {
       if (LEGACY_TEST_IDS.has(CATALOG[i].id)) CATALOG.splice(i, 1);
     }
     const rows = await supabaseRequest('cinevo_catalog?select=*&order=created_at.desc');
-    if (Array.isArray(rows) && rows.length) {
+    if (Array.isArray(rows)) {
+      let mergedLocal = [...cleanedLocal];
       rows.forEach((r) => {
-        if (!LEGACY_TEST_IDS.has(r.id) && !CATALOG.some((c) => c.id === r.id)) CATALOG.unshift(r);
+        if (LEGACY_TEST_IDS.has(r.id)) return;
+        if (!CATALOG.some((c) => c.id === r.id)) CATALOG.unshift(r);
+        if (!mergedLocal.some((c) => c.id === r.id)) mergedLocal.push(r);
       });
+      saveCustomCatalog(mergedLocal);
       renderPage();
+    } else {
+      saveCustomCatalog(cleanedLocal);
     }
   }
 
@@ -1718,7 +1723,7 @@
       setRoute('accueil');
       return;
     }
-    const customItems = loadCustomCatalog();
+    const customItems = CATALOG.filter((c) => !LEGACY_TEST_IDS.has(c.id));
     const filteredCustom = customItems.filter((c) => adminListFilter === 'all' || c.type === adminListFilter);
 
     let editingItemId = null;
