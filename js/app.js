@@ -545,7 +545,7 @@
     const filmsItems = CATALOG.filter((i) => i.type === 'film');
 
     appRoot.innerHTML = `
-      ${renderHeroSection(heroItem, 'NOCTURNE ORIGINAL', '8.6')}
+      ${renderHeroSection(heroItem, 'CINEVO ORIGINAL', '8.6')}
 
       <div class="catalog-container">
         <!-- Continue Watching (overlapping bottom of hero like reference photo) -->
@@ -693,8 +693,8 @@
     });
 
     const heroByRoute = {
-      films: { item: CATALOG.find((i) => i.id === 'dune-deuxieme-partie') || CATALOG[0], label: 'NOCTURNE CINÉMA • SÉLECTION OFFICIELLE', score: '8.8', topSub: 'FILMS' },
-      series: { item: CATALOG.find((i) => i.id === 'severance') || CATALOG[10], label: 'NOCTURNE SÉRIES • ACCLAMÉ PAR LA CRITIQUE', score: '8.9', topSub: 'SÉRIES' }
+      films: { item: CATALOG.find((i) => i.id === 'dune-deuxieme-partie') || CATALOG[0], label: 'CINEVO CINÉMA • SÉLECTION OFFICIELLE', score: '8.8', topSub: 'FILMS' },
+      series: { item: CATALOG.find((i) => i.id === 'severance') || CATALOG[10], label: 'CINEVO SÉRIES • ACCLAMÉ PAR LA CRITIQUE', score: '8.9', topSub: 'SÉRIES' }
     };
 
     const routeCfg = heroByRoute[state.route] || heroByRoute.decouverte;
@@ -1122,7 +1122,7 @@
           <div class="plans-header">
             <div class="hero-eyebrow" style="margin-bottom: 0.8rem;">
               <span class="hero-dot"></span>
-              <span>Abonnements Nocturne</span>
+              <span>Abonnements Cinevo</span>
             </div>
             <h2>Choisissez votre offre</h2>
             <p style="color: var(--text-secondary);">${subtitle}</p>
@@ -1609,7 +1609,7 @@
       <div class="modal-card wide" style="max-width: 680px;">
         <button class="modal-close" data-close-modal aria-label="Fermer">✕</button>
         <div class="auth-panel" style="text-align: center;">
-          <h2 style="font-family: var(--font-display); font-size: 1.75rem; font-weight: 800; margin-bottom: 0.35rem;">Qui regarde Nocturne ?</h2>
+          <h2 style="font-family: var(--font-display); font-size: 1.75rem; font-weight: 800; margin-bottom: 0.35rem;">Qui regarde Cinevo ?</h2>
           <p style="color: var(--text-secondary); font-size: 0.9rem;">
             ${profiles.length} / ${maxScreens} profil${maxScreens > 1 ? 's' : ''} utilisé${profiles.length > 1 ? 's' : ''} (${state.user.plan === 'premium' ? 'Offre Premium • 5 écrans' : 'Offre Gratuite • 1 écran'})
           </p>
@@ -1709,7 +1709,7 @@
       <div class="modal-card narrow">
         <button class="modal-close" data-close-modal aria-label="Fermer">✕</button>
         <div class="auth-panel">
-          <h2 style="font-family: var(--font-display); font-size: 1.55rem; margin-bottom: 0.35rem;">Mon compte Nocturne</h2>
+          <h2 style="font-family: var(--font-display); font-size: 1.55rem; margin-bottom: 0.35rem;">Mon compte Cinevo</h2>
           <p style="color: var(--text-secondary); font-size: 0.92rem; margin-bottom: 1.25rem;">${escapeHtml(state.user.email)}</p>
           <div class="auth-context-banner" style="margin-bottom: 1rem;">
             <div>
