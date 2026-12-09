@@ -4117,6 +4117,7 @@ ON CONFLICT (email) DO NOTHING;`;
         u.searchParams.set('watchlater', '0');
         u.searchParams.set('share', '0');
         u.searchParams.set('transcript', '0');
+        u.searchParams.set('api', '1');
         if (!hasPremiumFeatures()) {
           u.searchParams.set('max_quality', '1080p');
         } else {
@@ -4481,6 +4482,49 @@ ON CONFLICT (email) DO NOTHING;`;
     const fullscreenBtn = document.getElementById('playerFullscreenBtn');
     const savedWatch = !item.isTrailer ? getWatchHistoryEntry(item.id, episodeObj?.num || null) : null;
 
+    let vimeoCurrentTime = 0;
+    let vimeoDuration = 0;
+    let isScrubbingTimeline = false;
+
+    const vimeoCmd = (method, value) => {
+      const iframe = document.getElementById('mainIframePlayer');
+      if (!iframe || !iframe.contentWindow) return;
+      const msg = value !== undefined ? { method, value } : { method };
+      iframe.contentWindow.postMessage(JSON.stringify(msg), '*');
+    };
+
+    const onVimeoMessage = (e) => {
+      if (!String(e.origin || '').includes('vimeo.com')) return;
+      let data = e.data;
+      if (typeof data === 'string') {
+        try {
+          data = JSON.parse(data);
+        } catch {
+          return;
+        }
+      }
+      if (!data || typeof data !== 'object') return;
+      if (data.event === 'ready') {
+        vimeoCmd('addEventListener', 'playProgress');
+        vimeoCmd('addEventListener', 'play');
+        vimeoCmd('addEventListener', 'pause');
+      } else if (data.event === 'playProgress' && data.data) {
+        vimeoCurrentTime = Number(data.data.seconds) || 0;
+        vimeoDuration = Number(data.data.duration) || vimeoDuration;
+        if (!isScrubbingTimeline && vimeoDuration > 0) {
+          if (timelineFill) timelineFill.style.width = `${Math.min(100, (vimeoCurrentTime / vimeoDuration) * 100)}%`;
+          if (timeReadout) timeReadout.textContent = `${formatClock(vimeoCurrentTime)} / ${formatClock(vimeoDuration)}`;
+        }
+      } else if (data.event === 'play') {
+        state.isPlaying = true;
+        syncPlayPauseIcons(true);
+      } else if (data.event === 'pause') {
+        state.isPlaying = false;
+        syncPlayPauseIcons(false);
+      }
+    };
+    window.addEventListener('message', onVimeoMessage);
+
     const formatClock = (sec) => {
       if (!Number.isFinite(sec) || sec < 0) return '00:00';
       const s = Math.floor(sec);
@@ -4510,7 +4554,7 @@ ON CONFLICT (email) DO NOTHING;`;
       videoEl.dataset.watchBound = '1';
       let lastSavedAt = 0;
       const updateTimerUI = () => {
-        if (videoEl.duration > 0) {
+        if (!isScrubbingTimeline && videoEl.duration > 0) {
           if (timelineFill) timelineFill.style.width = `${Math.min(100, (videoEl.currentTime / videoEl.duration) * 100)}%`;
           if (timeReadout) timeReadout.textContent = `${formatClock(videoEl.currentTime)} / ${formatClock(videoEl.duration)}`;
         }
@@ -4545,10 +4589,13 @@ ON CONFLICT (email) DO NOTHING;`;
 
     const handleTogglePlay = () => {
       const vid = document.getElementById('mainVideoPlayer');
+      const iframe = document.getElementById('mainIframePlayer');
       state.isPlaying = !state.isPlaying;
       if (vid) {
         if (state.isPlaying) vid.play().catch(() => {});
         else vid.pause();
+      } else if (iframe) {
+        vimeoCmd(state.isPlaying ? 'play' : 'pause');
       }
       syncPlayPauseIcons(state.isPlaying);
     };
@@ -4558,21 +4605,84 @@ ON CONFLICT (email) DO NOTHING;`;
 
     document.getElementById('playerSeekBackBtn')?.addEventListener('click', () => {
       const vid = document.getElementById('mainVideoPlayer');
-      if (vid) vid.currentTime = Math.max(0, vid.currentTime - 10);
+      const iframe = document.getElementById('mainIframePlayer');
+      if (vid) {
+        vid.currentTime = Math.max(0, vid.currentTime - 10);
+      } else if (iframe) {
+        vimeoCurrentTime = Math.max(0, vimeoCurrentTime - 10);
+        vimeoCmd('setCurrentTime', vimeoCurrentTime);
+      }
     });
 
     document.getElementById('playerSeekFwdBtn')?.addEventListener('click', () => {
       const vid = document.getElementById('mainVideoPlayer');
-      if (vid && vid.duration > 0) vid.currentTime = Math.min(vid.duration, vid.currentTime + 10);
+      const iframe = document.getElementById('mainIframePlayer');
+      if (vid && vid.duration > 0) {
+        vid.currentTime = Math.min(vid.duration, vid.currentTime + 10);
+      } else if (iframe) {
+        const target = vimeoDuration > 0 ? Math.min(vimeoDuration, vimeoCurrentTime + 10) : vimeoCurrentTime + 10;
+        vimeoCurrentTime = target;
+        vimeoCmd('setCurrentTime', target);
+      }
     });
 
     if (timelineBar) {
-      timelineBar.addEventListener('click', (e) => {
-        const vid = document.getElementById('mainVideoPlayer');
-        if (!vid || !vid.duration) return;
+      const scrubToClientX = (clientX, commitSeek = true) => {
         const rect = timelineBar.getBoundingClientRect();
-        const pct = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-        vid.currentTime = pct * vid.duration;
+        if (!rect.width) return;
+        const pct = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+        if (timelineFill) timelineFill.style.width = `${(pct * 100).toFixed(2)}%`;
+        const vid = document.getElementById('mainVideoPlayer');
+        const iframe = document.getElementById('mainIframePlayer');
+        const totalDur = vid?.duration || vimeoDuration || 0;
+        if (totalDur > 0 && timeReadout) {
+          timeReadout.textContent = `${formatClock(pct * totalDur)} / ${formatClock(totalDur)}`;
+        }
+        if (commitSeek) {
+          if (vid && vid.duration > 0) {
+            vid.currentTime = pct * vid.duration;
+          } else if (iframe && vimeoDuration > 0) {
+            vimeoCurrentTime = pct * vimeoDuration;
+            vimeoCmd('setCurrentTime', vimeoCurrentTime);
+          }
+        }
+      };
+
+      timelineBar.addEventListener('mousedown', (e) => {
+        isScrubbingTimeline = true;
+        scrubToClientX(e.clientX, false);
+      });
+      const onWinMove = (e) => {
+        if (!isScrubbingTimeline) return;
+        scrubToClientX(e.clientX, false);
+      };
+      const onWinUp = (e) => {
+        if (!isScrubbingTimeline) return;
+        isScrubbingTimeline = false;
+        scrubToClientX(e.clientX, true);
+      };
+      window.addEventListener('mousemove', onWinMove);
+      window.addEventListener('mouseup', onWinUp);
+
+      timelineBar.addEventListener('touchstart', (e) => {
+        isScrubbingTimeline = true;
+        if (e.touches[0]) scrubToClientX(e.touches[0].clientX, false);
+      }, { passive: true });
+      timelineBar.addEventListener('touchmove', (e) => {
+        if (!isScrubbingTimeline || !e.touches[0]) return;
+        scrubToClientX(e.touches[0].clientX, false);
+      }, { passive: true });
+      timelineBar.addEventListener('touchend', (e) => {
+        if (!isScrubbingTimeline) return;
+        isScrubbingTimeline = false;
+        const t = e.changedTouches[0];
+        if (t) scrubToClientX(t.clientX, true);
+      });
+
+      modalRoot.querySelector('[data-close-modal]')?.addEventListener('click', () => {
+        window.removeEventListener('message', onVimeoMessage);
+        window.removeEventListener('mousemove', onWinMove);
+        window.removeEventListener('mouseup', onWinUp);
       });
     }
 
@@ -4651,6 +4761,8 @@ ON CONFLICT (email) DO NOTHING;`;
       if (media) {
         media.muted = pct === 0;
         media.volume = pct / 100;
+      } else {
+        vimeoCmd('setVolume', pct / 100);
       }
       if (volIcon) {
         volIcon.innerHTML =
