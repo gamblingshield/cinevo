@@ -1521,8 +1521,13 @@
                 <input class="form-input" id="admYear" type="number" value="2026" min="1950" max="2030" required />
               </div>
               <div class="form-group">
-                <label class="form-label" for="admDuration">Durée / Saisons</label>
-                <input class="form-input" id="admDuration" type="text" placeholder="Ex. 2h 05 ou 1 Saison • 8 Épisodes" value="2h 05" required />
+                <label class="form-label" for="admDurationHours">Durée (Heures &amp; Minutes)</label>
+                <div style="display:flex; gap:0.45rem; align-items:center;">
+                  <input class="form-input" id="admDurationHours" type="number" min="0" max="24" value="2" aria-label="Heures" style="width:76px;" required />
+                  <span style="color:var(--text-muted); font-size:0.86rem;">h</span>
+                  <input class="form-input" id="admDurationMinutes" type="number" min="0" max="59" value="5" aria-label="Minutes" style="width:76px;" required />
+                  <span style="color:var(--text-muted); font-size:0.86rem;">min</span>
+                </div>
               </div>
               <div class="form-group">
                 <label class="form-label" for="admGenre">Genre principal</label>
@@ -1646,6 +1651,8 @@
         if (document.getElementById('admFormHeading')) document.getElementById('admFormHeading').textContent = 'Ajouter un Film ou un Épisode de Série';
         if (document.getElementById('admSubmitBtn')) document.getElementById('admSubmitBtn').textContent = 'Publier dans le catalogue';
         document.getElementById('admTitle').value = '';
+        if (document.getElementById('admDurationHours')) document.getElementById('admDurationHours').value = 2;
+        if (document.getElementById('admDurationMinutes')) document.getElementById('admDurationMinutes').value = 5;
         document.getElementById('admPoster').value = 'assets/posters/hero-eclipse.jpg';
         if (document.getElementById('admStream')) document.getElementById('admStream').value = '';
         if (document.getElementById('admStreamVo')) document.getElementById('admStreamVo').value = '';
@@ -1746,7 +1753,8 @@
               document.getElementById('admType').dispatchEvent(new Event('change'));
               document.getElementById('admYear').value = info.year;
               document.getElementById('admGenre').value = info.genre;
-              document.getElementById('admDuration').value = info.type === 'serie' ? '1 Saison • 8 Épisodes' : '2h 05';
+              if (document.getElementById('admDurationHours')) document.getElementById('admDurationHours').value = info.type === 'serie' ? 0 : 2;
+              if (document.getElementById('admDurationMinutes')) document.getElementById('admDurationMinutes').value = info.type === 'serie' ? 45 : 5;
               document.getElementById('admPoster').value = info.poster;
               document.getElementById('admSynopsis').value = info.synopsis;
               document.getElementById('adminAddMediaForm')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -1813,7 +1821,9 @@
       const streamVf = normalizePlayableUrl(document.getElementById('admStream')?.value.trim() || '');
       const streamVo = normalizePlayableUrl(document.getElementById('admStreamVo')?.value.trim() || '');
       const streamBackup = normalizePlayableUrl(document.getElementById('admStreamBackup')?.value.trim() || '');
-      const durationVal = document.getElementById('admDuration').value.trim();
+      const dHours = Math.max(0, Number(document.getElementById('admDurationHours')?.value || 0));
+      const dMinutes = Math.max(0, Math.min(59, Number(document.getElementById('admDurationMinutes')?.value || 0)));
+      const durationVal = dHours > 0 ? `${dHours}h ${String(dMinutes).padStart(2, '0')}` : `${dMinutes} min`;
 
       let episodeObj = null;
       if (type === 'serie') {
@@ -1952,7 +1962,11 @@
         document.getElementById('admType').value = item.type || 'film';
         syncEpisodeFields();
         document.getElementById('admYear').value = item.year || 2026;
-        document.getElementById('admDuration').value = item.duration || '';
+        const durStr = String(item.duration || '');
+        const hmMatch = durStr.match(/(\d+)\s*h\s*(\d+)?/i);
+        const minMatch = durStr.match(/(\d+)\s*min/i);
+        if (document.getElementById('admDurationHours')) document.getElementById('admDurationHours').value = hmMatch ? Number(hmMatch[1]) : 0;
+        if (document.getElementById('admDurationMinutes')) document.getElementById('admDurationMinutes').value = hmMatch ? Number(hmMatch[2] || 0) : (minMatch ? Number(minMatch[1]) : 45);
         document.getElementById('admGenre').value = item.genres?.[0] || 'Thriller';
         document.getElementById('admQuality').value = item.quality || '4K HDR • Dolby Atmos';
         document.getElementById('admPoster').value = item.poster || 'assets/posters/hero-eclipse.jpg';
