@@ -141,6 +141,80 @@
     }
   }
 
+  let supabaseMembersTableReady = true;
+  const MEMBERS_SQL_SETUP = `CREATE TABLE IF NOT EXISTS public.cinevo_members (
+  email TEXT PRIMARY KEY,
+  name TEXT,
+  role TEXT DEFAULT 'member',
+  plan TEXT DEFAULT 'free',
+  created_at TIMESTAMPTZ DEFAULT now()
+);
+ALTER TABLE public.cinevo_members ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Allow anon read members" ON public.cinevo_members FOR SELECT USING (true);
+CREATE POLICY "Allow anon insert members" ON public.cinevo_members FOR INSERT WITH CHECK (true);
+CREATE POLICY "Allow anon update members" ON public.cinevo_members FOR UPDATE USING (true);
+INSERT INTO public.cinevo_members (email, name, role, plan, created_at)
+SELECT email, COALESCE(raw_user_meta_data->>'name', split_part(email, '@', 1)), 'member', 'free', created_at
+FROM auth.users
+ON CONFLICT (email) DO NOTHING;`;
+
+  async function upsertMemberToSupabase(account) {
+    if (!account?.email || !supabaseMembersTableReady) return;
+    const payload = {
+      email: String(account.email).trim().toLowerCase(),
+      name: account.name || String(account.email).split('@')[0],
+      role: account.role || 'member',
+      plan: account.plan || 'free'
+    };
+    await supabaseRequest('cinevo_members', {
+      method: 'POST',
+      headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+      body: JSON.stringify(payload)
+    });
+  }
+
+  async function syncMembersFromSupabase() {
+    const sb = getSupabaseConfig();
+    if (!sb) return;
+    try {
+      const res = await fetch(`${sb.url}/rest/v1/cinevo_members?select=*&order=created_at.desc`, {
+        headers: {
+          apikey: sb.anonKey,
+          Authorization: `Bearer ${sb.anonKey}`
+        }
+      });
+      if (res.status === 404) {
+        supabaseMembersTableReady = false;
+        return;
+      }
+      if (!res.ok) return;
+      supabaseMembersTableReady = true;
+      const rows = await res.json();
+      if (!Array.isArray(rows)) return;
+      const local = loadAccounts();
+      const map = new Map();
+      local.forEach((a) => {
+        if (a?.email) map.set(a.email.toLowerCase(), a);
+      });
+      rows.forEach((r) => {
+        if (!r?.email) return;
+        const key = String(r.email).trim().toLowerCase();
+        const prev = map.get(key) || {};
+        map.set(key, {
+          ...prev,
+          email: key,
+          name: r.name || prev.name || key.split('@')[0],
+          role: key === DEFAULT_PREMIUM_ACCOUNT.email ? 'admin' : (r.role || prev.role || 'member'),
+          plan: key === DEFAULT_PREMIUM_ACCOUNT.email ? 'premium' : (r.plan || prev.plan || 'free')
+        });
+      });
+      localStorage.setItem(ACCOUNTS_KEY, JSON.stringify([...map.values()]));
+      if (state.route === 'admin') renderAdminPage();
+    } catch {
+      // Ignore network errors
+    }
+  }
+
   async function hashPassword(pwd) {
     try {
       if (window.crypto?.subtle) {
@@ -202,6 +276,7 @@
     } catch {
       // Ignore storage errors
     }
+    upsertMemberToSupabase(account);
   }
 
   function loadTracker() {
@@ -441,8 +516,31 @@
       return;
     }
 
+    const favBtn = e.target.closest('[data-toggle-fav]');
+    if (favBtn) {
+      e.stopPropagation();
+      const itemId = favBtn.getAttribute('data-toggle-fav');
+      if (itemId) {
+        toggleFavorite(itemId);
+        renderPage();
+      }
+      return;
+    }
+
+    const removeCwBtn = e.target.closest('[data-remove-cw]');
+    if (removeCwBtn) {
+      e.stopPropagation();
+      const itemId = removeCwBtn.getAttribute('data-remove-cw');
+      const epNum = removeCwBtn.getAttribute('data-remove-cw-ep') || null;
+      if (itemId) {
+        removeWatchHistoryEntry(itemId, epNum);
+        renderPage();
+      }
+      return;
+    }
+
     const cardEl = e.target.closest('[data-item-id]');
-    if (cardEl && !e.target.closest('[data-quick-watch]')) {
+    if (cardEl && !e.target.closest('[data-quick-watch]') && !e.target.closest('[data-toggle-fav]')) {
       const item = CATALOG.find((i) => i.id === cardEl.getAttribute('data-item-id'));
       if (item) openDetailModal(item);
       return;
@@ -476,14 +574,12 @@
      ======================================================================== */
 
   function getProfileAvatarStyle(profile) {
-    if (hasPremiumFeatures()) {
-      if (profile?.customPhoto) {
-        return `background-image: url('${profile.customPhoto}'); background-size: cover; background-position: center;`;
-      }
-      if (profile?.wallpaper) {
-        const wp = PROFILE_WALLPAPERS.find((w) => w.id === profile.wallpaper);
-        if (wp) return `background-image: url('${wp.src}'); background-size: cover; background-position: center;`;
-      }
+    if (profile?.customPhoto) {
+      return `background-image: url('${profile.customPhoto}'); background-size: cover; background-position: center;`;
+    }
+    if (profile?.wallpaper) {
+      const wp = PROFILE_WALLPAPERS.find((w) => w.id === profile.wallpaper);
+      if (wp) return `background-image: url('${wp.src}'); background-size: cover; background-position: center;`;
     }
     return `background: ${profile?.color || 'var(--crimson)'};`;
   }
@@ -493,7 +589,7 @@
   }
 
   function hasProfileImage(profile) {
-    return hasPremiumFeatures() && Boolean(profile?.customPhoto || profile?.wallpaper);
+    return Boolean(profile?.customPhoto || profile?.wallpaper);
   }
 
   function renderAuthHeader() {
@@ -778,6 +874,45 @@
   }
 
   const WATCH_HISTORY_KEY = 'cinevo_watch_history_v1';
+  const FAVORITES_KEY = 'cinevo_favorites_v1';
+
+  function loadFavorites() {
+    try {
+      const raw = localStorage.getItem(FAVORITES_KEY);
+      const list = raw ? JSON.parse(raw) : [];
+      return Array.isArray(list) ? list : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function isFavorite(itemId) {
+    return loadFavorites().includes(itemId);
+  }
+
+  function toggleFavorite(itemId) {
+    const list = loadFavorites();
+    const idx = list.indexOf(itemId);
+    if (idx >= 0) list.splice(idx, 1);
+    else list.unshift(itemId);
+    try {
+      localStorage.setItem(FAVORITES_KEY, JSON.stringify(list));
+    } catch {
+      // Ignore storage errors
+    }
+    return idx < 0;
+  }
+
+  function removeWatchHistoryEntry(itemId, episodeNum = null) {
+    const list = loadWatchHistory().filter(
+      (h) => !(h.id === itemId && (!episodeNum || (h.episodeNum || null) === episodeNum))
+    );
+    try {
+      localStorage.setItem(WATCH_HISTORY_KEY, JSON.stringify(list));
+    } catch {
+      // Ignore storage errors
+    }
+  }
 
   function loadWatchHistory() {
     try {
@@ -923,6 +1058,7 @@
               <article class="cw-card" data-quick-watch="${item.id}" ${entry.episodeNum ? `data-resume-ep="${escapeHtml(entry.episodeNum)}"` : ''}>
                 <div class="cw-thumb">
                   <img src="${item.backdrop}" alt="${escapeHtml(item.title)}" loading="lazy" />
+                  <button type="button" class="cw-remove-btn" data-remove-cw="${item.id}" data-remove-cw-ep="${escapeHtml(entry.episodeNum || '')}" title="Retirer de Reprendre la lecture" aria-label="Retirer">✕</button>
                   <span class="cw-time-pill">${escapeHtml(entry.remainingLabel)}</span>
                   <div class="cw-play-badge">
                     <div class="cw-play-circle">
@@ -1011,11 +1147,18 @@
         </section>
       `;
 
+    const favIds = loadFavorites();
+    const favItems = favIds.map((id) => CATALOG.find((c) => c.id === id)).filter(Boolean);
+    const favRowHtml = favItems.length
+      ? renderPosterRow('Mes Favoris ♥', favItems, 'films')
+      : '';
+
     appRoot.innerHTML = `
       ${renderHeroSection(heroItem, 'CINEVO ORIGINAL', '8.6')}
 
       <div class="catalog-container">
         ${continueHtml}
+        ${favRowHtml}
         ${top10Html}
         ${renderPlatformHubHtml(selectedPlat)}
         ${platformGroupsHtml}
@@ -1050,6 +1193,7 @@
 
   function renderPosterCard(item) {
     const badgeHtml = '';
+    const favActive = isFavorite(item.id);
     const plat = getItemPlatform(item);
     const platBadgeHtml = plat && plat !== 'Cinevo Original'
       ? `<span class="poster-platform-badge" title="${escapeHtml(plat)}">${renderPlatformMark(plat)}</span>`
@@ -1061,6 +1205,9 @@
           <img src="${item.poster}" alt="${escapeHtml(item.title)}" loading="lazy" />
           ${platBadgeHtml}
           ${badgeHtml}
+          <button type="button" class="poster-fav-btn ${favActive ? 'is-fav' : ''}" data-toggle-fav="${item.id}" title="${favActive ? 'Retirer des favoris' : 'Ajouter aux favoris'}" aria-label="${favActive ? 'Retirer des favoris' : 'Ajouter aux favoris'}">
+            ${favActive ? '♥' : '♡'}
+          </button>
           <div class="poster-hover-overlay">
             <button class="btn btn-primary btn-sm btn-block" data-quick-watch="${item.id}">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
@@ -1376,6 +1523,9 @@
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
               Bande-annonce
             </button>
+            <button class="btn ${isFavorite(item.id) ? 'btn-primary' : 'btn-ghost'} btn-lg" id="detailFavBtn">
+              ${isFavorite(item.id) ? '♥ Dans mes favoris' : '♡ Ajouter aux favoris'}
+            </button>
           </div>
 
           <div class="detail-grid">
@@ -1401,6 +1551,15 @@
     const trailerBtn = document.getElementById('detailTrailerBtn');
     if (trailerBtn) {
       trailerBtn.addEventListener('click', () => handleTrailerRequest(item, trailerBtn));
+    }
+    const detailFavBtn = document.getElementById('detailFavBtn');
+    if (detailFavBtn) {
+      detailFavBtn.addEventListener('click', () => {
+        const nowFav = toggleFavorite(item.id);
+        detailFavBtn.className = `btn ${nowFav ? 'btn-primary' : 'btn-ghost'} btn-lg`;
+        detailFavBtn.textContent = nowFav ? '♥ Dans mes favoris' : '♡ Ajouter aux favoris';
+        renderPage();
+      });
     }
     modalRoot.querySelectorAll('[data-ep-watch]').forEach((el) => {
       el.addEventListener('click', () => {
@@ -1926,14 +2085,16 @@
             <!-- Offre Gratuite -->
             <div class="plan-card">
               <div>
-                <h3 class="plan-name">Offre gratuite</h3>
-                <p style="font-size: 0.88rem; color: var(--text-muted);">Regardez tout le catalogue gratuitement.</p>
+                <div style="font-size:0.72rem; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:var(--text-muted); margin-bottom:0.25rem;">ESSENTIEL</div>
+                <h3 class="plan-name">Offre Gratuite</h3>
+                <p style="font-size: 0.88rem; color: var(--text-muted);">Regardez tout le catalogue gratuitement avec publicités.</p>
                 <div class="plan-price">0 € <span>/ mois</span></div>
-                <ul class="plan-features">
-                  <li><span class="plan-check">✓</span><span>4 publicités (déverrouillage en 4 clics)</span></li>
-                  <li><span class="plan-check">✓</span><span>1 écran par compte</span></li>
-                  <li><span class="plan-check">✓</span><span>Qualité 1080p normal</span></li>
-                </ul>
+                <div class="sub-spec-list">
+                  <div class="sub-spec-row"><span>Publicités</span><strong>4 publicités (déverrouillage 4 clics)</strong></div>
+                  <div class="sub-spec-row"><span>Qualité vidéo</span><strong>1080p normal</strong></div>
+                  <div class="sub-spec-row"><span>Écrans simultanés</span><strong>1 écran par compte</strong></div>
+                  <div class="sub-spec-row"><span>Avatars de profil</span><strong>Inclus</strong></div>
+                </div>
               </div>
               <button class="btn btn-secondary btn-lg btn-block" id="chooseFreePlanBtn">
                 Choisir l'offre gratuite
@@ -1944,16 +2105,17 @@
             <div class="plan-card premium">
               <span class="plan-ribbon">${window.NOCTURNE_PAYMENT_CONFIG?.premiumAvailable ? 'Recommandé' : 'Bientôt disponible'}</span>
               <div>
+                <div style="font-size:0.72rem; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:#ff8596; margin-bottom:0.25rem;">CINÉMA ULTRA HD</div>
                 <h3 class="plan-name">Offre Premium</h3>
-                <p style="font-size: 0.88rem; color: #e2cfd4;">La meilleure qualité d'image, sans aucune interruption.</p>
+                <p style="font-size: 0.88rem; color: #e2cfd4;">L'expérience streaming ultime, sans aucune interruption.</p>
                 <div class="plan-price">19,99 € <span>/ mois</span></div>
-                <ul class="plan-features">
-                  <li><span class="plan-check">✓</span><span>Aucune publicité pendant la lecture</span></li>
-                  <li><span class="plan-check">✓</span><span>Qualité maximale (4K Ultra HD &amp; Dolby Atmos)</span></li>
-                  <li><span class="plan-check">✓</span><span>HDR automatique selon votre appareil (HDR10, HDR10+, Dolby Vision, HLG)</span></li>
-                  <li><span class="plan-check">✓</span><span>Droit à 5 écrans simultanés</span></li>
-                  <li><span class="plan-check">✓</span><span>Abonnement payant résiliable à tout moment</span></li>
-                </ul>
+                <div class="sub-spec-list">
+                  <div class="sub-spec-row"><span>Publicités</span><strong>Aucune publicité</strong></div>
+                  <div class="sub-spec-row"><span>Qualité maximale</span><strong>4K Ultra HD &amp; Dolby Atmos</strong></div>
+                  <div class="sub-spec-row"><span>HDR automatique</span><strong>HDR10, HDR10+, Dolby Vision, HLG</strong></div>
+                  <div class="sub-spec-row"><span>Écrans simultanés</span><strong>5 écrans simultanés</strong></div>
+                  <div class="sub-spec-row"><span>Engagement</span><strong>Résiliable à tout moment</strong></div>
+                </div>
               </div>
               ${
                 window.NOCTURNE_PAYMENT_CONFIG?.premiumAvailable
@@ -2041,14 +2203,14 @@
   }
 
   const PROFILE_WALLPAPERS = [
-    { id: 'girl-1', label: 'Luna (Fille)', src: 'assets/avatars/girl-1.svg' },
-    { id: 'girl-2', label: 'Chloé (Fille)', src: 'assets/avatars/girl-2.svg' },
-    { id: 'girl-3', label: 'Maya (Fille)', src: 'assets/avatars/girl-3.svg' },
-    { id: 'girl-4', label: 'Léa (Fille)', src: 'assets/avatars/girl-4.svg' },
-    { id: 'boy-1', label: 'Lucas (Garçon)', src: 'assets/avatars/boy-1.svg' },
-    { id: 'boy-2', label: 'Léo (Garçon)', src: 'assets/avatars/boy-2.svg' },
-    { id: 'boy-3', label: 'Théo (Garçon)', src: 'assets/avatars/boy-3.svg' },
-    { id: 'boy-4', label: 'Max (Garçon)', src: 'assets/avatars/boy-4.svg' }
+    { id: 'avatar-f1', src: 'assets/avatars/avatar-f1.jpg' },
+    { id: 'avatar-f2', src: 'assets/avatars/avatar-f2.jpg' },
+    { id: 'avatar-f3', src: 'assets/avatars/avatar-f3.jpg' },
+    { id: 'avatar-f4', src: 'assets/avatars/avatar-f4.jpg' },
+    { id: 'avatar-m1', src: 'assets/avatars/avatar-m1.jpg' },
+    { id: 'avatar-m2', src: 'assets/avatars/avatar-m2.jpg' },
+    { id: 'avatar-m3', src: 'assets/avatars/avatar-m3.jpg' },
+    { id: 'avatar-m4', src: 'assets/avatars/avatar-m4.jpg' }
   ];
 
   let adminListFilter = 'all'; // 'all' | 'film' | 'serie'
@@ -2269,18 +2431,31 @@
             }
           </div>
           <div class="profile-box full-width">
-            <div class="profile-box-title">
-              <span>Comptes inscrits (Vue anonymisée — Sans e-mail ni mot de passe)</span>
-              <span class="meta-badge">${loadAccounts().length} compte(s)</span>
+            <div class="profile-box-title" style="flex-wrap:wrap; gap:0.75rem;">
+              <span>Comptes inscrits</span>
+              <div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
+                <span class="meta-badge">${loadAccounts().length} compte(s)</span>
+                <button type="button" class="btn btn-secondary btn-sm" id="admSyncMembersBtn">Actualiser Supabase</button>
+              </div>
             </div>
-            <p style="font-size:0.82rem; color:var(--text-muted); margin-bottom:0.85rem;">
-              Par confidentialité, aucune adresse e-mail ni aucun mot de passe n'est affiché. Vous pouvez passer n'importe quel membre en Premium manuellement sans paiement.
-            </p>
+            ${
+              !supabaseMembersTableReady
+                ? `
+              <div style="padding:0.85rem 1rem; margin-bottom:0.9rem; border-radius:var(--radius-sm); background:rgba(245,185,66,0.08); border:1px solid rgba(245,185,66,0.35); font-size:0.82rem; color:#f4e3b8; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.65rem;">
+                <span>Pour importer automatiquement tous les anciens comptes créés dans Supabase Auth (sur d'autres appareils ou au début du projet), exécutez le script SQL dans votre éditeur Supabase :</span>
+                <button type="button" class="btn btn-secondary btn-sm" id="admCopyMembersSqlBtn">Copier le SQL Supabase</button>
+              </div>
+            `
+                : ''
+            }
             ${loadAccounts()
               .map(
                 (acc, idx) => `
               <div class="setting-row" style="gap:0.75rem; flex-wrap:wrap;">
-                <span><strong>Membre #${idx + 1} — ${escapeHtml(acc.name || 'Utilisateur')}</strong></span>
+                <div style="display:flex; flex-direction:column; gap:0.15rem;">
+                  <span><strong>Membre #${idx + 1} — ${escapeHtml(acc.name || 'Utilisateur')}</strong></span>
+                  <span style="font-size:0.82rem; color:var(--text-secondary);">${escapeHtml(acc.email || 'E-mail non renseigné')}</span>
+                </div>
                 <span style="display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap;">
                   <span class="meta-badge">${acc.role === 'admin' ? 'Administrateur' : 'Membre'}</span>
                   <span class="meta-badge accent">${acc.plan === 'premium' ? 'Premium' : 'Gratuit'}</span>
@@ -2311,6 +2486,21 @@
         </div>
       </section>
     `;
+
+    document.getElementById('admSyncMembersBtn')?.addEventListener('click', async () => {
+      await syncMembersFromSupabase();
+      renderAdminPage();
+    });
+
+    document.getElementById('admCopyMembersSqlBtn')?.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(MEMBERS_SQL_SETUP);
+        const b = document.getElementById('admCopyMembersSqlBtn');
+        if (b) b.textContent = 'SQL copié ✓';
+      } catch {
+        // Ignore clipboard errors
+      }
+    });
 
     appRoot.querySelectorAll('[data-toggle-plan-idx]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -2835,10 +3025,17 @@
               ${profiles
                 .map(
                   (p) => `
-                <button class="profile-card ${p.id === activeProfile.id ? 'active' : ''}" data-page-select-profile="${p.id}">
-                  <div class="profile-avatar-box" style="width:76px; height:76px; border-radius:6px; font-size:1.75rem; ${getProfileAvatarStyle(p)}">${hasProfileImage(p) ? '' : escapeHtml(p.name.charAt(0).toUpperCase())}</div>
-                  <span class="profile-card-name">${escapeHtml(p.name)}</span>
-                </button>
+                <div class="profile-card-wrap">
+                  <button class="profile-card ${p.id === activeProfile.id ? 'active' : ''}" data-page-select-profile="${p.id}">
+                    <div class="profile-avatar-box" style="width:76px; height:76px; border-radius:6px; font-size:1.75rem; ${getProfileAvatarStyle(p)}">${hasProfileImage(p) ? '' : escapeHtml(p.name.charAt(0).toUpperCase())}</div>
+                    <span class="profile-card-name">${escapeHtml(p.name)}</span>
+                  </button>
+                  ${
+                    profiles.length > 1
+                      ? `<button type="button" class="profile-del-btn" data-page-delete-profile="${p.id}" title="Supprimer ${escapeHtml(p.name)}" aria-label="Supprimer ${escapeHtml(p.name)}">✕</button>`
+                      : ''
+                  }
+                </div>
               `
                 )
                 .join('')}
@@ -2879,31 +3076,20 @@
               </div>
             </div>
             <div class="form-label" style="margin-bottom:0.55rem;">Image carrée du profil</div>
-            ${
-              isPremium
-                ? `
-              <div class="wallpaper-grid" style="max-width:560px;">
-                ${PROFILE_WALLPAPERS.map(
-                  (wp) => `
-                  <button class="wallpaper-option ${activeWallpaper.id === wp.id && !activeProfile.customPhoto ? 'active' : ''}" data-wp-id="${wp.id}">
-                    <img src="${wp.src}" alt="${escapeHtml(wp.label)}" />
-                    <span class="wallpaper-option-label">${escapeHtml(wp.label)}</span>
-                  </button>
-                `
-                ).join('')}
-              </div>
-              <div style="margin-top:0.85rem; display:flex; align-items:center; gap:0.65rem;">
-                <input type="file" id="customPhotoInput" accept="image/*" hidden />
-                <button type="button" class="btn btn-secondary btn-sm" id="uploadPhotoBtn">+ Importer ma photo</button>
-                ${activeProfile.customPhoto ? `<button type="button" class="btn btn-ghost btn-sm" id="clearPhotoBtn">Retirer la photo</button>` : ''}
-              </div>
-            `
-                : `
-              <div style="padding:1rem; border-radius:var(--radius-md); background:rgba(255,255,255,0.03); border:1px solid var(--border-subtle); font-size:0.86rem; color:var(--text-secondary);">
-                Les photos de profil du site et l'importation de votre propre photo sont réservées à l'<strong>Offre Premium</strong>.
-              </div>
-            `
-            }
+            <div class="wallpaper-grid" style="max-width:560px;">
+              ${PROFILE_WALLPAPERS.map(
+                (wp) => `
+                <button class="wallpaper-option ${activeWallpaper.id === wp.id && !activeProfile.customPhoto ? 'active' : ''}" data-wp-id="${wp.id}">
+                  <img src="${wp.src}" alt="Avatar" />
+                </button>
+              `
+              ).join('')}
+            </div>
+            <div style="margin-top:0.85rem; display:flex; align-items:center; gap:0.65rem;">
+              <input type="file" id="customPhotoInput" accept="image/*" hidden />
+              <button type="button" class="btn btn-secondary btn-sm" id="uploadPhotoBtn">+ Importer ma photo</button>
+              ${activeProfile.customPhoto ? `<button type="button" class="btn btn-ghost btn-sm" id="clearPhotoBtn">Retirer la photo</button>` : ''}
+            </div>
           </div>
         </div>
       </section>
@@ -2914,6 +3100,18 @@
     appRoot.querySelectorAll('[data-page-select-profile]').forEach((btn) => {
       btn.addEventListener('click', () => {
         saveUser({ ...state.user, activeProfileId: btn.getAttribute('data-page-select-profile') });
+        renderProfilePage();
+      });
+    });
+
+    appRoot.querySelectorAll('[data-page-delete-profile]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (profiles.length <= 1) return;
+        const targetId = btn.getAttribute('data-page-delete-profile');
+        const remaining = profiles.filter((p) => p.id !== targetId);
+        const nextActive = activeProfile.id === targetId ? remaining[0].id : activeProfile.id;
+        saveUser({ ...state.user, profiles: remaining, activeProfileId: nextActive });
         renderProfilePage();
       });
     });
@@ -3096,43 +3294,138 @@
     ensureUserProfiles(state.user);
     const isPremium = hasPremiumFeatures();
     const maxScreens = getMaxScreens();
+    const premiumAvailable = Boolean(window.NOCTURNE_PAYMENT_CONFIG?.premiumAvailable);
 
     appRoot.innerHTML = `
       <section class="profile-page">
         <div class="profile-hero-banner">
           <div>
-            <div style="font-size:0.75rem; font-weight:700; letter-spacing:0.12em; text-transform:uppercase; color:#f3c4cc;">Facturation &amp; Formule</div>
+            <div style="font-size:0.75rem; font-weight:700; letter-spacing:0.12em; text-transform:uppercase; color:#f3c4cc;">Gestion de l'adhésion</div>
             <h1 style="font-family:var(--font-display); font-size:clamp(1.6rem, 3vw, 2.2rem); font-weight:800;">Mon Abonnement</h1>
             <div style="font-size:0.86rem; color:var(--text-secondary);">${escapeHtml(state.user.email)}</div>
           </div>
           <button class="btn btn-secondary btn-sm" id="backFromSubBtn">← Retour à l'accueil</button>
         </div>
 
-        <div class="profile-dashboard-grid">
-          <div class="profile-box full-width">
-            <div class="profile-box-title">
-              <span>${isPremium ? 'Offre Premium' : 'Offre Gratuite'}</span>
-              <span class="meta-badge accent">${isPremium ? '19,99 € / mois' : '0 € / mois'}</span>
+        <div class="sub-pro-banner">
+          <div>
+            <div style="display:flex; align-items:center; gap:0.65rem; flex-wrap:wrap; margin-bottom:0.35rem;">
+              <span class="meta-badge accent">${isPremium ? 'OFFRE PREMIUM ACTIVE' : 'OFFRE GRATUITE ACTIVE'}</span>
+              <span style="font-size:0.85rem; color:var(--text-secondary);">Écrans : <strong style="color:#fff;">${state.user.profiles.length} / ${maxScreens}</strong></span>
             </div>
-            <p style="color:var(--text-secondary); margin-bottom:1.25rem; line-height:1.65;">
+            <div style="font-family:var(--font-display); font-size:1.35rem; font-weight:800;">
+              ${isPremium ? '19,99 € / mois — Sans engagement' : '0 € / mois — Financé par 4 publicités'}
+            </div>
+            <div style="font-size:0.86rem; color:var(--text-secondary); margin-top:0.2rem;">
               ${
                 isPremium
-                  ? 'Aucune publicité pendant la lecture • Qualité maximale (4K Ultra HD, HDR automatique & Dolby Atmos) • Droit à 5 écrans / profils simultanés.'
-                  : '4 publicités pendant la lecture • Qualité 1080p normal • 1 écran par compte.'
-              }
-            </p>
-            <div style="margin-bottom:1.25rem; font-size:0.88rem; color:var(--text-secondary);">
-              Écrans autorisés : <strong style="color:#fff;">${state.user.profiles.length} / ${maxScreens} écran${maxScreens > 1 ? 's' : ''}</strong>
-            </div>
-            <div style="display:flex; flex-wrap:wrap; gap:0.75rem;">
-              <button class="btn btn-primary" id="subChangePlanBtn">${isPremium ? 'Changer d’offre' : 'Passer à l’offre Premium (19,99 €/mois)'}</button>
-              ${
-                isPremium
-                  ? `<button class="btn btn-ghost" id="subCancelBtn" style="color:#ff8596; border-color:rgba(224,27,36,0.35);">Annuler l'abonnement Premium</button>`
-                  : ''
+                  ? 'Aucune publicité • Qualité 4K Ultra HD & HDR automatique • 5 écrans simultanés'
+                  : '4 publicités au lancement • Qualité 1080p normal • 1 écran par compte'
               }
             </div>
           </div>
+          <div style="display:flex; flex-wrap:wrap; gap:0.75rem;">
+            <button class="btn btn-primary" id="subChangePlanBtn">${isPremium ? 'Changer d’offre' : 'Passer à Premium'}</button>
+            ${
+              isPremium
+                ? `<button class="btn btn-ghost" id="subCancelBtn" style="color:#ff8596; border-color:rgba(224,27,36,0.35);">Annuler l'abonnement Premium</button>`
+                : ''
+            }
+          </div>
+        </div>
+
+        <div class="plans-grid" style="margin-bottom:2rem;">
+          <div class="plan-card">
+            ${!isPremium ? `<span class="plan-ribbon">Formule actuelle</span>` : ''}
+            <div>
+              <div style="font-size:0.72rem; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:var(--text-muted); margin-bottom:0.25rem;">ESSENTIEL</div>
+              <h3 class="plan-name">Offre Gratuite</h3>
+              <p style="font-size:0.88rem; color:var(--text-muted);">Tout le catalogue Cinevo avec déverrouillage publicitaire.</p>
+              <div class="plan-price">0 € <span>/ mois</span></div>
+              <div class="sub-spec-list">
+                <div class="sub-spec-row"><span>Publicités</span><strong>4 publicités</strong></div>
+                <div class="sub-spec-row"><span>Résolution vidéo</span><strong>1080p normal</strong></div>
+                <div class="sub-spec-row"><span>HDR</span><strong>Non inclus</strong></div>
+                <div class="sub-spec-row"><span>Écrans simultanés</span><strong>1 écran par compte</strong></div>
+                <div class="sub-spec-row"><span>Avatars de profil</span><strong>Inclus</strong></div>
+              </div>
+            </div>
+            <button class="btn ${!isPremium ? 'btn-ghost' : 'btn-secondary'} btn-block" id="subChooseFreeDirectBtn" ${!isPremium ? 'disabled' : ''}>
+              ${!isPremium ? 'Offre actuelle' : 'Passer à l’offre Gratuite'}
+            </button>
+          </div>
+
+          <div class="plan-card premium">
+            <span class="plan-ribbon">${isPremium ? 'Formule actuelle' : 'Recommandé'}</span>
+            <div>
+              <div style="font-size:0.72rem; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:#ff8596; margin-bottom:0.25rem;">CINÉMA ULTRA HD</div>
+              <h3 class="plan-name">Offre Premium</h3>
+              <p style="font-size:0.88rem; color:#e2cfd4;">Qualité cinéma 4K HDR, son spatial et zéro publicité.</p>
+              <div class="plan-price">19,99 € <span>/ mois</span></div>
+              <div class="sub-spec-list">
+                <div class="sub-spec-row"><span>Publicités</span><strong>Aucune publicité</strong></div>
+                <div class="sub-spec-row"><span>Résolution vidéo</span><strong>4K Ultra HD + Dolby Atmos</strong></div>
+                <div class="sub-spec-row"><span>HDR automatique</span><strong>HDR10, HDR10+, Dolby Vision, HLG</strong></div>
+                <div class="sub-spec-row"><span>Écrans simultanés</span><strong>5 écrans simultanés</strong></div>
+                <div class="sub-spec-row"><span>Résiliation</span><strong>À tout moment en 1 clic</strong></div>
+              </div>
+            </div>
+            <button class="btn ${isPremium ? 'btn-ghost' : 'btn-primary'} btn-block" id="subChoosePremiumDirectBtn" ${isPremium || !premiumAvailable ? 'disabled' : ''}>
+              ${isPremium ? 'Offre actuelle' : premiumAvailable ? 'Passer à l’offre Premium' : 'Bientôt disponible'}
+            </button>
+          </div>
+        </div>
+
+        <div class="profile-box full-width" style="overflow-x:auto;">
+          <div class="profile-box-title">
+            <span>Comparatif complet des offres</span>
+          </div>
+          <table class="sub-compare-table">
+            <thead>
+              <tr>
+                <th>Avantage</th>
+                <th>Offre Gratuite</th>
+                <th class="sub-compare-premium-col">Offre Premium</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Tarif mensuel</td>
+                <td>0 € / mois</td>
+                <td class="sub-compare-premium-col">19,99 € / mois</td>
+              </tr>
+              <tr>
+                <td>Publicités</td>
+                <td>4 publicités</td>
+                <td class="sub-compare-premium-col">Aucune publicité</td>
+              </tr>
+              <tr>
+                <td>Qualité vidéo maximale</td>
+                <td>1080p normal</td>
+                <td class="sub-compare-premium-col">4K Ultra HD</td>
+              </tr>
+              <tr>
+                <td>HDR (HDR10, HDR10+, Dolby Vision, HLG)</td>
+                <td>—</td>
+                <td class="sub-compare-premium-col">✓ Automatique selon appareil</td>
+              </tr>
+              <tr>
+                <td>Écrans simultanés</td>
+                <td>1 écran</td>
+                <td class="sub-compare-premium-col">5 écrans</td>
+              </tr>
+              <tr>
+                <td>Avatars &amp; photo personnalisée</td>
+                <td>✓ Inclus</td>
+                <td class="sub-compare-premium-col">✓ Inclus</td>
+              </tr>
+              <tr>
+                <td>PC, Mobile, Tablette &amp; Smart TV</td>
+                <td>✓ Inclus</td>
+                <td class="sub-compare-premium-col">✓ Inclus</td>
+              </tr>
+            </tbody>
+          </table>
         </div>
       </section>
     `;
@@ -3140,6 +3433,16 @@
     document.getElementById('backFromSubBtn').addEventListener('click', () => setRoute('accueil'));
     document.getElementById('subChangePlanBtn').addEventListener('click', () => {
       state.pendingWatchItem = null;
+      openPlansModal();
+    });
+
+    document.getElementById('subChooseFreeDirectBtn')?.addEventListener('click', () => {
+      if (!isPremium) return;
+      openCancelSubscriptionModal();
+    });
+
+    document.getElementById('subChoosePremiumDirectBtn')?.addEventListener('click', () => {
+      if (isPremium || !premiumAvailable) return;
       openPlansModal();
     });
 
@@ -3526,6 +3829,11 @@
         u.searchParams.set('watchlater', '0');
         u.searchParams.set('share', '0');
         u.searchParams.set('transcript', '0');
+        if (!hasPremiumFeatures()) {
+          u.searchParams.set('max_quality', '1080p');
+        } else {
+          u.searchParams.delete('max_quality');
+        }
         return u.toString();
       } catch {
         return urlStr;
@@ -3991,9 +4299,12 @@
           if (!hlsControlsEl) return;
           const parts = [];
           if (hls.levels && hls.levels.length > 1) {
+            const allowedLevels = hls.levels
+              .map((lvl, idx) => ({ lvl, idx }))
+              .filter(({ lvl }) => perksUnlocked || !lvl.height || lvl.height <= 1080);
             const opts = [
-              `<option value="-1">Qualité : Auto (max 4K)</option>`,
-              ...hls.levels.map((lvl, idx) => {
+              `<option value="-1">Qualité : Auto (${perksUnlocked ? 'max 4K' : 'max 1080p'})</option>`,
+              ...allowedLevels.map(({ lvl, idx }) => {
                 const label = lvl.height ? `${lvl.height}p${lvl.height >= 2160 ? ' 4K' : ''}` : `Niveau ${idx + 1}`;
                 return `<option value="${idx}" ${hls.currentLevel === idx ? 'selected' : ''}>${label}</option>`;
               })
@@ -4026,6 +4337,13 @@
         };
 
         hls.on(window.Hls.Events.MANIFEST_PARSED, () => {
+          if (!perksUnlocked && Array.isArray(hls.levels)) {
+            let maxIdx = -1;
+            hls.levels.forEach((lvl, i) => {
+              if (!lvl.height || lvl.height <= 1080) maxIdx = i;
+            });
+            if (maxIdx >= 0) hls.autoLevelCapping = maxIdx;
+          }
           showPlayerError('');
           renderHlsSelectors();
           if (state.isPlaying) videoEl.play().catch(() => {});
@@ -4328,4 +4646,5 @@
   renderAuthHeader();
   renderPage();
   syncCatalogFromSupabase();
+  syncMembersFromSupabase();
 })();
