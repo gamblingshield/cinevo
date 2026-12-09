@@ -1543,33 +1543,51 @@
             tmdbResultsBox.innerHTML = `<p style="font-size:0.82rem; color:var(--text-muted);">Aucun résultat TMDB.</p>`;
             return;
           }
-          tmdbResultsBox.innerHTML = hits
-            .map((h) => {
-              const title = h.title || h.name;
-              const year = (h.release_date || h.first_air_date || '2025').slice(0, 4);
-              const poster = h.poster_path ? `https://image.tmdb.org/t/p/w500${h.poster_path}` : 'assets/posters/hero-eclipse.jpg';
-              const isTv = h.media_type === 'tv';
-              return `
+          const TMDB_GENRE_MAP = {
+            53: 'Thriller',
+            878: 'Science-Fiction',
+            18: 'Drame',
+            80: 'Policier',
+            28: 'Action',
+            36: 'Historique',
+            14: 'Fantastique'
+          };
+          const tmdbCache = hits.map((h) => {
+            const mappedGenre = (h.genre_ids || []).map((id) => TMDB_GENRE_MAP[id]).find(Boolean) || 'Drame';
+            return {
+              title: h.title || h.name,
+              year: (h.release_date || h.first_air_date || '2025').slice(0, 4),
+              poster: h.poster_path ? `https://image.tmdb.org/t/p/w500${h.poster_path}` : 'assets/posters/hero-eclipse.jpg',
+              type: h.media_type === 'tv' ? 'serie' : 'film',
+              genre: mappedGenre,
+              synopsis: h.overview || 'Résumé importé depuis TMDB.'
+            };
+          });
+          tmdbResultsBox.innerHTML = tmdbCache
+            .map((info, idx) => `
                 <div style="display:flex; gap:0.65rem; padding:0.6rem; border-radius:var(--radius-sm); background:rgba(255,255,255,0.04); border:1px solid var(--border-subtle); align-items:center;">
-                  <img src="${poster}" alt="${escapeHtml(title)}" style="width:42px; height:62px; object-fit:cover; border-radius:3px;" />
+                  <img src="${info.poster}" alt="${escapeHtml(info.title)}" style="width:42px; height:62px; object-fit:cover; border-radius:3px;" />
                   <div style="flex:1; min-width:0;">
-                    <div style="font-weight:700; font-size:0.84rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(title)}</div>
-                    <div style="font-size:0.74rem; color:var(--text-muted);">${isTv ? 'Série' : 'Film'} • ${year}</div>
-                    <button type="button" class="btn btn-primary btn-sm" style="margin-top:0.35rem; padding:0.2rem 0.55rem; font-size:0.72rem;" data-tmdb-fill='${escapeHtml(JSON.stringify({ title, year, poster, type: isTv ? 'serie' : 'film', synopsis: h.overview || '' }))}'>Pré-remplir</button>
+                    <div style="font-weight:700; font-size:0.84rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(info.title)}</div>
+                    <div style="font-size:0.74rem; color:var(--text-muted);">${info.type === 'serie' ? 'Série' : 'Film'} • ${info.year}</div>
+                    <button type="button" class="btn btn-primary btn-sm" style="margin-top:0.35rem; padding:0.2rem 0.55rem; font-size:0.72rem;" data-tmdb-idx="${idx}">Pré-remplir</button>
                   </div>
                 </div>
-              `;
-            })
+              `)
             .join('');
 
-          tmdbResultsBox.querySelectorAll('[data-tmdb-fill]').forEach((btn) => {
+          tmdbResultsBox.querySelectorAll('[data-tmdb-idx]').forEach((btn) => {
             btn.addEventListener('click', () => {
-              const info = JSON.parse(btn.getAttribute('data-tmdb-fill'));
+              const info = tmdbCache[Number(btn.getAttribute('data-tmdb-idx'))];
+              if (!info) return;
               document.getElementById('admTitle').value = info.title;
               document.getElementById('admType').value = info.type;
               document.getElementById('admYear').value = info.year;
+              document.getElementById('admGenre').value = info.genre;
+              document.getElementById('admDuration').value = info.type === 'serie' ? '1 Saison • 8 Épisodes' : '2h 05';
               document.getElementById('admPoster').value = info.poster;
-              document.getElementById('admSynopsis').value = info.synopsis || 'Résumé importé depuis TMDB.';
+              document.getElementById('admSynopsis').value = info.synopsis;
+              document.getElementById('adminAddMediaForm')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
             });
           });
         } catch {
