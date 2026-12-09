@@ -3978,6 +3978,10 @@ ON CONFLICT (email) DO NOTHING;`;
     return slots;
   }
 
+  function isSmartTvDevice() {
+    return /smart-tv|smarttv|tizen|webos|netcast|googletv|android tv|bravia|viera|hisense|vidaa|aft/i.test(navigator.userAgent || '');
+  }
+
   function detectDeviceHdrProfile(item, isPremium = false) {
     if (!isPremium) {
       return { supported: false, label: 'SDR (Offre Gratuite)', detail: 'HDR réservé à l’Offre Premium' };
@@ -4744,7 +4748,7 @@ ON CONFLICT (email) DO NOTHING;`;
     }
 
     if (fullscreenBtn) {
-      fullscreenBtn.addEventListener('click', () => {
+      const toggleFs = () => {
         const stage = document.getElementById('playerStage');
         const vid = document.getElementById('mainVideoPlayer');
         if (!stage) return;
@@ -4761,7 +4765,34 @@ ON CONFLICT (email) DO NOTHING;`;
         } else if (vid && typeof vid.webkitEnterFullscreen === 'function') {
           vid.webkitEnterFullscreen();
         }
+      };
+      fullscreenBtn.addEventListener('click', toggleFs);
+
+      const onFsChange = () => {
+        const isFsNow = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+        const stage = document.getElementById('playerStage');
+        if (stage && perksUnlocked) {
+          const updatedHdr = detectDeviceHdrProfile(item, perksUnlocked);
+          hdrEnabled = updatedHdr.supported && (isFsNow || !isSmartTvDevice());
+          stage.classList.toggle('hdr-active', hdrEnabled);
+          if (qualitySubEl) {
+            qualitySubEl.textContent = `${resolutionText}${hdrEnabled ? ` • ${updatedHdr.label}` : ''}`;
+          }
+        }
+      };
+      document.addEventListener('fullscreenchange', onFsChange);
+      document.addEventListener('webkitfullscreenchange', onFsChange);
+      modalRoot.querySelector('[data-close-modal]')?.addEventListener('click', () => {
+        document.removeEventListener('fullscreenchange', onFsChange);
+        document.removeEventListener('webkitfullscreenchange', onFsChange);
       });
+
+      // Sur Smart TV uniquement : passage automatique en plein écran à l'ouverture pour activer le HDR TV
+      if (isSmartTvDevice() && !adsActive) {
+        setTimeout(() => {
+          if (!document.fullscreenElement && !document.webkitFullscreenElement) toggleFs();
+        }, 120);
+      }
     }
 
     modalRoot.querySelector('[data-close-modal]')?.addEventListener('click', () => {
