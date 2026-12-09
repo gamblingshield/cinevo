@@ -54,6 +54,25 @@
     }
   }
 
+  async function supabaseAuth(endpoint, payload) {
+    const sb = getSupabaseConfig();
+    if (!sb) return null;
+    try {
+      const res = await fetch(`${sb.url}/auth/v1/${endpoint}`, {
+        method: 'POST',
+        headers: {
+          apikey: sb.key,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      return { ok: res.ok, data };
+    } catch {
+      return null;
+    }
+  }
+
   async function syncCatalogFromSupabase() {
     const rows = await supabaseRequest('cinevo_catalog?select=*&order=created_at.desc');
     if (Array.isArray(rows) && rows.length) {
@@ -1164,11 +1183,23 @@
       }
 
       const pwdHash = await hashPassword(password);
+      const sb = getSupabaseConfig();
       const accounts = loadAccounts();
       const existing = accounts.find((a) => a.email.toLowerCase() === email);
 
       if (currentTab === 'register') {
-        if (existing) {
+        if (sb) {
+          const sbRes = await supabaseAuth('signup', {
+            email,
+            password,
+            data: { name: name || email.split('@')[0] }
+          });
+          if (sbRes && !sbRes.ok) {
+            errorEl.textContent = sbRes.data?.msg || sbRes.data?.error_description || 'Erreur lors de la création du compte.';
+            errorEl.hidden = false;
+            return;
+          }
+        } else if (existing) {
           errorEl.textContent = 'Un compte existe déjà avec cette adresse e-mail. Connectez-vous.';
           errorEl.hidden = false;
           return;
@@ -1184,21 +1215,38 @@
         // Étape 4 : Choix de l'offre immédiatement après l'inscription
         openPlansModal(state.pendingWatchItem);
       } else {
-        if (!existing) {
-          errorEl.textContent = 'Aucun compte trouvé pour cette adresse e-mail.';
-          errorEl.hidden = false;
-          return;
+        if (sb) {
+          const sbRes = await supabaseAuth('token?grant_type=password', { email, password });
+          if (sbRes && !sbRes.ok) {
+            errorEl.textContent = 'Identifiants incorrects ou compte inexistant.';
+            errorEl.hidden = false;
+            return;
+          }
+          const userName = sbRes?.data?.user?.user_metadata?.name || existing?.name || email.split('@')[0];
+          saveUser({
+            ...(existing || {}),
+            name: userName,
+            email,
+            role: existing?.role || (email === DEFAULT_PREMIUM_ACCOUNT.email ? 'admin' : 'member'),
+            plan: existing?.plan || null
+          });
+        } else {
+          if (!existing) {
+            errorEl.textContent = 'Aucun compte trouvé pour cette adresse e-mail.';
+            errorEl.hidden = false;
+            return;
+          }
+          const isMatch = existing.passwordHash
+            ? existing.passwordHash === pwdHash
+            : existing.password === password;
+          if (!isMatch) {
+            errorEl.textContent = 'Mot de passe incorrect.';
+            errorEl.hidden = false;
+            return;
+          }
+          saveUser(existing);
         }
-        const isMatch = existing.passwordHash
-          ? existing.passwordHash === pwdHash
-          : existing.password === password;
-        if (!isMatch) {
-          errorEl.textContent = 'Mot de passe incorrect.';
-          errorEl.hidden = false;
-          return;
-        }
-        saveUser(existing);
-        if (!existing.plan) {
+        if (!state.user.plan) {
           openPlansModal(state.pendingWatchItem);
         } else {
           openProfilesModal(state.pendingWatchItem);
