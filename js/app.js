@@ -797,7 +797,12 @@
       { id: 'trending', label: 'Tendances' }
     ];
 
-    const genres = ['Tous', 'Thriller', 'Science-Fiction', 'Drame', 'Policier', 'Action', 'Historique', 'Fantastique'];
+    const genres = [
+      'Tous', 'Action', 'Animation', 'Aventure', 'Biopic', 'Comédie',
+      'Documentaire', 'Drame', 'Espionnage', 'Famille', 'Fantastique',
+      'Guerre', 'Historique', 'Horreur', 'Musical', 'Mystère',
+      'Policier', 'Romance', 'Science-Fiction', 'Sport', 'Thriller', 'Western'
+    ];
 
     const filtered = CATALOG.filter((item) => {
       if (state.discoverKind === 'film' && item.type !== 'film') return false;
@@ -1466,20 +1471,42 @@
               <div class="form-group">
                 <label class="form-label" for="admGenre">Genre principal</label>
                 <select class="form-input" id="admGenre">
-                  <option value="Thriller">Thriller</option>
-                  <option value="Science-Fiction">Science-Fiction</option>
-                  <option value="Drame">Drame</option>
-                  <option value="Policier">Policier</option>
                   <option value="Action">Action</option>
-                  <option value="Historique">Historique</option>
+                  <option value="Animation">Animation</option>
+                  <option value="Aventure">Aventure</option>
+                  <option value="Biopic">Biopic</option>
+                  <option value="Comédie">Comédie</option>
+                  <option value="Documentaire">Documentaire</option>
+                  <option value="Drame">Drame</option>
+                  <option value="Espionnage">Espionnage</option>
+                  <option value="Famille">Famille</option>
                   <option value="Fantastique">Fantastique</option>
+                  <option value="Guerre">Guerre</option>
+                  <option value="Historique">Historique</option>
+                  <option value="Horreur">Horreur</option>
+                  <option value="Musical">Musical</option>
+                  <option value="Mystère">Mystère</option>
+                  <option value="Policier">Policier</option>
+                  <option value="Romance">Romance</option>
+                  <option value="Science-Fiction">Science-Fiction</option>
+                  <option value="Sport">Sport</option>
+                  <option value="Thriller" selected>Thriller</option>
+                  <option value="Western">Western</option>
                 </select>
               </div>
               <div class="form-group">
                 <label class="form-label" for="admQuality">Qualité source</label>
                 <select class="form-input" id="admQuality">
-                  <option value="4K HDR • Dolby Atmos">4K HDR • Dolby Atmos</option>
+                  <option value="8K UHD • Dolby Vision & Atmos">8K UHD • Dolby Vision &amp; Atmos</option>
+                  <option value="4K UHD • Dolby Vision & Atmos">4K UHD • Dolby Vision &amp; Atmos</option>
+                  <option value="4K UHD • HDR10+">4K UHD • HDR10+</option>
+                  <option value="4K HDR • Dolby Atmos" selected>4K HDR • Dolby Atmos</option>
+                  <option value="4K IMAX • HDR">4K IMAX • HDR</option>
+                  <option value="4K UHD (SDR)">4K UHD (SDR)</option>
+                  <option value="1080p Full HD • Dolby Atmos">1080p Full HD • Dolby Atmos</option>
                   <option value="1080p Full HD">1080p Full HD</option>
+                  <option value="720p HD">720p HD</option>
+                  <option value="480p SD">480p SD</option>
                 </select>
               </div>
               <div class="form-group">
