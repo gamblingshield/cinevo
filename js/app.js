@@ -969,6 +969,8 @@ ON CONFLICT (email) DO NOTHING;`;
       window._top10GlideRaf = null;
     }
     if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) return;
+    if (window.innerWidth >= 1600) return;
     const tracks = Array.from(appRoot.querySelectorAll('[data-top10-marquee]'));
     if (!tracks.length) return;
 
@@ -4335,8 +4337,8 @@ ON CONFLICT (email) DO NOTHING;`;
 
     const qualityLabel = !perksUnlocked ? '1080p normal' : `${resolutionText}${hdrEnabled ? ` • ${hdrProfile.label}` : ''}`;
     const adBanner = isFree
-      ? `<div class="player-ad-banner"><span style="color:#f5b942; font-weight:700;">OFFRE GRATUITE</span> • Avec publicités • 1080p normal • Écran ${activeScreens.length}/${maxScreens}</div>`
-      : '';
+      ? `<div class="player-ad-banner"><span style="color:#f5b942; font-weight:700;">INTERFACE GRATUITE</span> • Avec publicités • Max 1080p • Écran ${activeScreens.length}/${maxScreens}</div>`
+      : `<div class="player-ad-banner" style="border-color:rgba(224,27,36,0.5); background:rgba(224,27,36,0.16);"><span style="color:#ff8596; font-weight:700;">INTERFACE PREMIUM</span> • Sans publicité • 4K HDR • Écran ${activeScreens.length}/${maxScreens}</div>`;
 
     const adMarkersHtml = adsActive
       ? adSlots.map((pct, i) => `<span class="player-ad-marker" style="left:${pct}%" title="Publicité ${i + 1}/${totalAds}"></span>`).join('')
@@ -4356,9 +4358,9 @@ ON CONFLICT (email) DO NOTHING;`;
     const videoStageHtml = adsActive
       ? `<video class="player-video-ad" id="adVideoPlayer" src="${firstAd.videoUrl}" autoplay muted playsinline></video>`
       : isEmbedSource
-      ? `<iframe class="player-video-ad" id="mainIframePlayer" src="${streamUrl}" title="${escapeHtml(displayTitle)}" allow="autoplay; encrypted-media; fullscreen; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen style="border:0; z-index:4;"></iframe>`
+      ? `<iframe class="player-video-ad" id="mainIframePlayer" src="${streamUrl}" title="${escapeHtml(displayTitle)}" allow="autoplay; encrypted-media; fullscreen; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen style="border:0; z-index:1;"></iframe>`
       : streamUrl
-      ? `<video class="player-video-ad" id="mainVideoPlayer" ${isHlsSource ? '' : `src="${streamUrl}"`} ${isTouchDevice ? 'controls' : ''} autoplay playsinline webkit-playsinline loop></video>`
+      ? `<video class="player-video-ad" id="mainVideoPlayer" ${isHlsSource ? '' : `src="${streamUrl}"`} preload="auto" autoplay playsinline webkit-playsinline loop style="z-index:1;"></video>`
       : '';
 
     const centerStageHtml = adsActive
@@ -4392,18 +4394,34 @@ ON CONFLICT (email) DO NOTHING;`;
         </button>
       `;
 
+    const resolutionOptionsHtml = perksUnlocked
+      ? `
+        <option value="auto">Qualité : Auto (4K HDR)</option>
+        <option value="2160p">4K UHD (2160p)</option>
+        <option value="1440p">2K QHD (1440p)</option>
+        <option value="1080p">1080p Full HD</option>
+        <option value="720p">720p HD</option>
+        <option value="480p">480p</option>
+      `
+      : `
+        <option value="auto">Qualité : Auto (max 1080p)</option>
+        <option value="1080p">1080p Full HD</option>
+        <option value="720p">720p HD</option>
+        <option value="480p">480p</option>
+      `;
+
     openModal(`
       <div class="modal-card player-modal">
-        <button class="modal-close" data-close-modal aria-label="Fermer le lecteur">✕</button>
-        <div class="player-stage ${hdrEnabled ? 'hdr-active' : ''} ${upscale4K.active ? 'upscale-4k-active' : ''}" id="playerStage">
+        <button class="modal-close" data-close-modal aria-label="Fermer le lecteur" style="z-index:10;">✕</button>
+        <div class="player-stage ${perksUnlocked ? 'player-mode-premium' : 'player-mode-free'} ${hdrEnabled ? 'hdr-active' : ''} ${upscale4K.active ? 'upscale-4k-active' : ''}" id="playerStage">
           <img src="${item.backdrop}" alt="${escapeHtml(item.title)}" />
           ${videoStageHtml}
-          <div id="playerErrorBanner" hidden style="position:absolute; top:3.2rem; left:50%; transform:translateX(-50%); z-index:8; background:rgba(160,18,32,0.92); color:#fff; padding:0.5rem 0.95rem; border-radius:6px; font-size:0.82rem; border:1px solid rgba(255,255,255,0.2); max-width:90%; text-align:center;"></div>
-          <div class="player-overlay-ui" style="z-index: 2;">
+          <div id="playerErrorBanner" hidden style="position:absolute; top:3.2rem; left:50%; transform:translateX(-50%); z-index:9; background:rgba(160,18,32,0.92); color:#fff; padding:0.5rem 0.95rem; border-radius:6px; font-size:0.82rem; border:1px solid rgba(255,255,255,0.2); max-width:90%; text-align:center;"></div>
+          <div class="player-overlay-ui" style="z-index: 6;">
             <div style="display:flex; align-items:center; justify-content:space-between; padding-right: 3rem; flex-wrap:wrap; gap:0.5rem;">
               <div>
                 <div style="font-family:var(--font-display); font-weight:700; font-size:1.15rem;">${escapeHtml(displayTitle)}</div>
-                <div style="font-size:0.82rem; color:var(--text-secondary);">${escapeHtml(item.typeLabel)} • ${escapeHtml(qualityLabel)}</div>
+                <div style="font-size:0.82rem; color:var(--text-secondary);">${escapeHtml(item.typeLabel)} • <span id="playerQualitySubtitle">${escapeHtml(qualityLabel)}</span></div>
               </div>
               ${adBanner}
             </div>
@@ -4411,12 +4429,15 @@ ON CONFLICT (email) DO NOTHING;`;
             ${centerStageHtml}
 
             <div>
-              <div class="player-timeline">
+              <div class="player-timeline" id="playerTimelineBar" title="Cliquer pour avancer ou reculer dans la lecture">
                 <div class="player-timeline-fill" id="playerTimelineFill" style="width: ${(!item.isTrailer && getWatchHistoryEntry(item.id, episodeObj?.num || null)?.progressPct) || 12}%"></div>
                 ${adMarkersHtml}
               </div>
               <div class="player-controls-row">
                 <div class="player-controls-left">
+                  <button type="button" class="player-bar-btn" id="playerBarPlayBtn" title="Lecture / Pause" aria-label="Lecture / Pause">❚❚</button>
+                  <button type="button" class="player-bar-btn" id="playerSeekBackBtn" title="-10 secondes">-10s</button>
+                  <button type="button" class="player-bar-btn" id="playerSeekFwdBtn" title="+10 secondes">+10s</button>
                   <div class="player-volume-control" aria-label="Contrôle du volume">
                     <button class="player-vol-btn" id="playerVolBtn" aria-label="Couper / rétablir le son" title="Son">
                       <svg id="playerVolIcon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -4428,13 +4449,17 @@ ON CONFLICT (email) DO NOTHING;`;
                     <input type="range" class="player-vol-slider" id="playerVolSlider" min="0" max="100" value="${adsActive ? 0 : 80}" style="--vol: ${adsActive ? 0 : 80}%" aria-label="Volume" />
                     <span class="player-vol-pct" id="playerVolPct">${adsActive ? '0%' : '80%'}</span>
                   </div>
+                  <span class="player-time-readout" id="playerTimeReadout">00:00 / --:--</span>
                   <span id="playerStatusText">${adsActive ? `Annonce ${firstAd.brand} (${currentAdIndex}/${totalAds})` : 'Lecture en cours'}</span>
                 </div>
-                <div style="display:flex; align-items:center; gap:0.6rem; flex-wrap:wrap; justify-content:flex-end;">
+                <div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap; justify-content:flex-end;">
                   <div id="playerSourcesBar" style="display:flex; align-items:center; gap:0.35rem; flex-wrap:wrap;"></div>
                   <div id="playerHlsControls" style="display:flex; align-items:center; gap:0.35rem; flex-wrap:wrap;"></div>
+                  <select id="playerResolutionSel" class="player-res-select" aria-label="Choisir la résolution" title="Choisir la résolution">
+                    ${resolutionOptionsHtml}
+                  </select>
                   <button type="button" class="btn btn-secondary btn-sm" id="playerLangSwitchBtn" style="padding:0.22rem 0.65rem; font-size:0.74rem;" title="Changer de langue (VF / VO)">${currentLang}</button>
-                  <span id="playerAudioQualityText">${escapeHtml(audioLabel)} • ${escapeHtml(qualityLabel)}</span>
+                  <button type="button" class="player-bar-btn" id="playerFullscreenBtn" title="Plein écran" aria-label="Plein écran">⛶</button>
                 </div>
               </div>
             </div>
@@ -4444,29 +4469,61 @@ ON CONFLICT (email) DO NOTHING;`;
     `);
 
     const toggleBtn = document.getElementById('playerPlayToggle');
+    const barPlayBtn = document.getElementById('playerBarPlayBtn');
     const icon = document.getElementById('playerPlayIcon');
     const statusText = document.getElementById('playerStatusText');
     const mainVideo = document.getElementById('mainVideoPlayer');
+    const timelineBar = document.getElementById('playerTimelineBar');
     const timelineFill = document.getElementById('playerTimelineFill');
+    const timeReadout = document.getElementById('playerTimeReadout');
+    const resSelect = document.getElementById('playerResolutionSel');
+    const qualitySubEl = document.getElementById('playerQualitySubtitle');
+    const fullscreenBtn = document.getElementById('playerFullscreenBtn');
     const savedWatch = !item.isTrailer ? getWatchHistoryEntry(item.id, episodeObj?.num || null) : null;
+
+    const formatClock = (sec) => {
+      if (!Number.isFinite(sec) || sec < 0) return '00:00';
+      const s = Math.floor(sec);
+      const h = Math.floor(s / 3600);
+      const m = Math.floor((s % 3600) / 60);
+      const r = s % 60;
+      const pad = (n) => String(n).padStart(2, '0');
+      return h > 0 ? `${h}:${pad(m)}:${pad(r)}` : `${pad(m)}:${pad(r)}`;
+    };
+
+    const syncPlayPauseIcons = (playing) => {
+      if (barPlayBtn) barPlayBtn.textContent = playing ? '❚❚' : '▶';
+      if (icon) {
+        icon.innerHTML = playing
+          ? '<rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect>'
+          : '<path d="M8 5v14l11-7z"/>';
+      }
+      if (statusText && !adsActive) statusText.textContent = playing ? 'Lecture en cours' : 'En pause';
+    };
 
     if (!item.isTrailer) {
       saveWatchProgress(item, episodeObj, savedWatch?.currentTime || 0, savedWatch?.duration || 0);
     }
 
     function bindWatchHistory(videoEl) {
-      if (!videoEl || item.isTrailer || videoEl.dataset.watchBound) return;
+      if (!videoEl || videoEl.dataset.watchBound) return;
       videoEl.dataset.watchBound = '1';
       let lastSavedAt = 0;
+      const updateTimerUI = () => {
+        if (videoEl.duration > 0) {
+          if (timelineFill) timelineFill.style.width = `${Math.min(100, (videoEl.currentTime / videoEl.duration) * 100)}%`;
+          if (timeReadout) timeReadout.textContent = `${formatClock(videoEl.currentTime)} / ${formatClock(videoEl.duration)}`;
+        }
+      };
       videoEl.addEventListener('loadedmetadata', () => {
-        if (savedWatch?.currentTime > 3 && videoEl.duration > savedWatch.currentTime + 5) {
+        if (!item.isTrailer && savedWatch?.currentTime > 3 && videoEl.duration > savedWatch.currentTime + 5) {
           videoEl.currentTime = savedWatch.currentTime;
         }
+        updateTimerUI();
       });
       videoEl.addEventListener('timeupdate', () => {
-        if (videoEl.duration > 0 && timelineFill) {
-          timelineFill.style.width = `${Math.min(100, Math.round((videoEl.currentTime / videoEl.duration) * 100))}%`;
-        }
+        updateTimerUI();
+        if (item.isTrailer) return;
         const now = Date.now();
         if (now - lastSavedAt > 4000) {
           lastSavedAt = now;
@@ -4474,11 +4531,77 @@ ON CONFLICT (email) DO NOTHING;`;
         }
       });
       videoEl.addEventListener('pause', () => {
-        saveWatchProgress(item, episodeObj, videoEl.currentTime, videoEl.duration);
+        syncPlayPauseIcons(false);
+        if (!item.isTrailer) saveWatchProgress(item, episodeObj, videoEl.currentTime, videoEl.duration);
+      });
+      videoEl.addEventListener('play', () => syncPlayPauseIcons(true));
+      videoEl.addEventListener('playing', () => {
+        const bgImg = playerStage?.querySelector(':scope > img');
+        if (bgImg) bgImg.style.display = 'none';
       });
     }
 
     if (mainVideo) bindWatchHistory(mainVideo);
+
+    const handleTogglePlay = () => {
+      const vid = document.getElementById('mainVideoPlayer');
+      state.isPlaying = !state.isPlaying;
+      if (vid) {
+        if (state.isPlaying) vid.play().catch(() => {});
+        else vid.pause();
+      }
+      syncPlayPauseIcons(state.isPlaying);
+    };
+
+    if (toggleBtn) toggleBtn.addEventListener('click', handleTogglePlay);
+    if (barPlayBtn) barPlayBtn.addEventListener('click', handleTogglePlay);
+
+    document.getElementById('playerSeekBackBtn')?.addEventListener('click', () => {
+      const vid = document.getElementById('mainVideoPlayer');
+      if (vid) vid.currentTime = Math.max(0, vid.currentTime - 10);
+    });
+
+    document.getElementById('playerSeekFwdBtn')?.addEventListener('click', () => {
+      const vid = document.getElementById('mainVideoPlayer');
+      if (vid && vid.duration > 0) vid.currentTime = Math.min(vid.duration, vid.currentTime + 10);
+    });
+
+    if (timelineBar) {
+      timelineBar.addEventListener('click', (e) => {
+        const vid = document.getElementById('mainVideoPlayer');
+        if (!vid || !vid.duration) return;
+        const rect = timelineBar.getBoundingClientRect();
+        const pct = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+        vid.currentTime = pct * vid.duration;
+      });
+    }
+
+    if (resSelect) {
+      resSelect.addEventListener('change', (e) => {
+        const chosen = e.target.value;
+        if (window._cinevoHls && Array.isArray(window._cinevoHls.levels)) {
+          if (chosen === 'auto') {
+            window._cinevoHls.currentLevel = -1;
+          } else {
+            const targetH = parseInt(chosen, 10);
+            const idx = window._cinevoHls.levels.findIndex((l) => l.height === targetH);
+            if (idx >= 0) window._cinevoHls.currentLevel = idx;
+          }
+        }
+        if (qualitySubEl) {
+          qualitySubEl.textContent = chosen === 'auto' ? qualityLabel : `${chosen}${perksUnlocked && hdrEnabled ? ` • ${hdrProfile.label}` : ''}`;
+        }
+      });
+    }
+
+    if (fullscreenBtn) {
+      fullscreenBtn.addEventListener('click', () => {
+        const stage = document.getElementById('playerStage');
+        if (!stage) return;
+        if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+        else stage.requestFullscreen?.().catch(() => {});
+      });
+    }
 
     modalRoot.querySelector('[data-close-modal]')?.addEventListener('click', () => {
       const activeVid = document.getElementById('mainVideoPlayer');

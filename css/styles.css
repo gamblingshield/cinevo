@@ -3180,3 +3180,90 @@ html {
   font-weight: 700;
   background: rgba(224, 27, 36, 0.08);
 }
+
+/* Interfaces Lecteur Video : Offre Gratuite vs Offre Premium */
+.player-stage.player-mode-free {
+  border-bottom: 2px solid rgba(245, 185, 66, 0.45);
+}
+
+.player-stage.player-mode-premium {
+  border-bottom: 2px solid rgba(224, 27, 36, 0.85);
+  box-shadow: inset 0 0 42px rgba(224, 27, 36, 0.14);
+}
+
+.player-overlay-ui {
+  z-index: 6 !important;
+  pointer-events: none;
+}
+
+.player-overlay-ui > div,
+.player-overlay-ui > button {
+  pointer-events: auto;
+}
+
+.player-timeline {
+  cursor: pointer;
+  height: 7px !important;
+  transition: height 0.15s ease;
+}
+
+.player-timeline:hover {
+  height: 10px !important;
+}
+
+.player-bar-btn {
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #fff;
+  border-radius: 6px;
+  padding: 0.25rem 0.55rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.18s ease, border-color 0.18s ease;
+}
+
+.player-bar-btn:hover {
+  background: rgba(224, 27, 36, 0.8);
+  border-color: var(--crimson-border);
+}
+
+.player-res-select {
+  background: rgba(15, 14, 20, 0.9);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 6px;
+  padding: 0.22rem 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.player-time-readout {
+  font-size: 0.76rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+}
+
+/* Optimisations de fluidite Mobile, Tablette & Smart TV */
+.poster-card,
+.cw-card {
+  content-visibility: auto;
+  contain-intrinsic-size: 210px 315px;
+}
+
+.modal-backdrop:has(.player-modal) {
+  backdrop-filter: none !important;
+  background: rgba(4, 4, 6, 0.96);
+}
+
+@media (pointer: coarse), (max-width: 1024px), (min-width: 1600px) {
+  .poster-fav-btn,
+  .carousel-arrow-btn,
+  .site-header.scrolled {
+    backdrop-filter: none !important;
+  }
+}
