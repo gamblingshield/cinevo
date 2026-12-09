@@ -28,8 +28,9 @@ window.NOCTURNE_DB_CONFIG = {
 };
 
 window.NOCTURNE_PAYMENT_CONFIG = {
-  // Créez un lien de paiement récurrent (19,99 €/mois) sur stripe.com et collez son URL ici :
-  stripePremiumLink: 'https://buy.stripe.com/test_28E00l5R9792a1q5Y7gfu00'
+  // Passez premiumAvailable à true et renseignez votre lien Stripe/PayPal en production le moment venu
+  premiumAvailable: false,
+  stripePremiumLink: ''
 };
 
 window.NOCTURNE_CATALOG = [

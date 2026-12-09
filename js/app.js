@@ -1302,7 +1302,7 @@
 
             <!-- Offre Premium -->
             <div class="plan-card premium">
-              <span class="plan-ribbon">Recommandé</span>
+              <span class="plan-ribbon">${window.NOCTURNE_PAYMENT_CONFIG?.premiumAvailable ? 'Recommandé' : 'Bientôt disponible'}</span>
               <div>
                 <h3 class="plan-name">Offre Premium</h3>
                 <p style="font-size: 0.88rem; color: #e2cfd4;">La meilleure qualité d'image, sans aucune interruption.</p>
@@ -1315,9 +1315,11 @@
                   <li><span class="plan-check">✓</span><span>Abonnement payant résiliable à tout moment</span></li>
                 </ul>
               </div>
-              <button class="btn btn-primary btn-lg btn-block" id="choosePremiumPlanBtn">
-                Passer à l'offre Premium
-              </button>
+              ${
+                window.NOCTURNE_PAYMENT_CONFIG?.premiumAvailable
+                  ? `<button class="btn btn-primary btn-lg btn-block" id="choosePremiumPlanBtn">Passer à l'offre Premium</button>`
+                  : `<button class="btn btn-secondary btn-lg btn-block" id="choosePremiumPlanBtn" disabled style="opacity:0.65; cursor:not-allowed;">Bientôt disponible (en cours de développement)</button>`
+              }
             </div>
           </div>
         </div>
@@ -1338,6 +1340,7 @@
     });
 
     document.getElementById('choosePremiumPlanBtn').addEventListener('click', () => {
+      if (!window.NOCTURNE_PAYMENT_CONFIG?.premiumAvailable) return;
       if (!state.user) {
         openAuthModal('register', contextItem);
         return;
