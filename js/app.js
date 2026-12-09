@@ -2813,6 +2813,14 @@
 
   function applyAudioProfile(mediaEl, isFree) {
     if (!mediaEl || isFree) return null;
+    // Sur mobile/tactile ou flux cross-origin, AudioContext peut bloquer ou couper le son HTML5
+    if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) return null;
+    try {
+      const src = mediaEl.currentSrc || mediaEl.src || '';
+      if (src && !src.startsWith(window.location.origin) && !src.startsWith('blob:')) return null;
+    } catch {
+      return null;
+    }
     try {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (!AudioCtx) return null;
@@ -2901,12 +2909,14 @@
 
     // Conversion automatique des liens Vimeo (vimeo.com/ID, vimeo.com/ID/HASH, channels/.../ID) en lecteur intégré
     const vimeoPlayerMatch = clean.match(/^https?:\/\/player\.vimeo\.com\/video\/(\d+)/i);
-    if (vimeoPlayerMatch) return clean;
+    if (vimeoPlayerMatch) {
+      return /playsinline=/i.test(clean) ? clean : `${clean}${clean.includes('?') ? '&' : '?'}playsinline=1`;
+    }
     const vimeoMatch = clean.match(/^https?:\/\/(?:www\.)?vimeo\.com\/(?:.*\/)?(\d+)(?:\/([a-zA-Z0-9]+))?(?:[?#].*)?$/i);
     if (vimeoMatch) {
       const id = vimeoMatch[1];
       const hash = vimeoMatch[2];
-      return `https://player.vimeo.com/video/${id}?autoplay=1&title=0&byline=0&portrait=0${hash ? `&h=${encodeURIComponent(hash)}` : ''}`;
+      return `https://player.vimeo.com/video/${id}?autoplay=1&playsinline=1&title=0&byline=0&portrait=0${hash ? `&h=${encodeURIComponent(hash)}` : ''}`;
     }
 
     const parsed = parseHovodUrl(clean);
@@ -3127,12 +3137,13 @@
     const displayTitle = episodeObj
       ? `${item.title} — ${episodeObj.num} : ${episodeObj.title}`
       : item.title;
+    const isTouchDevice = Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
     const videoStageHtml = adsActive
       ? `<video class="player-video-ad" id="adVideoPlayer" src="${firstAd.videoUrl}" autoplay muted playsinline></video>`
       : isEmbedSource
-      ? `<iframe class="player-video-ad" id="mainIframePlayer" src="${streamUrl}" title="${escapeHtml(displayTitle)}" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen style="border:0; z-index:4;"></iframe>`
+      ? `<iframe class="player-video-ad" id="mainIframePlayer" src="${streamUrl}" title="${escapeHtml(displayTitle)}" allow="autoplay; encrypted-media; fullscreen; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen style="border:0; z-index:4;"></iframe>`
       : streamUrl
-      ? `<video class="player-video-ad" id="mainVideoPlayer" ${isHlsSource ? '' : `src="${streamUrl}"`} autoplay playsinline loop></video>`
+      ? `<video class="player-video-ad" id="mainVideoPlayer" ${isHlsSource ? '' : `src="${streamUrl}"`} ${isTouchDevice ? 'controls' : ''} autoplay playsinline webkit-playsinline loop></video>`
       : '';
 
     const centerStageHtml = adsActive
@@ -3440,7 +3451,8 @@
           iframe.id = 'mainIframePlayer';
           iframe.src = playUrl;
           iframe.title = displayTitle;
-          iframe.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture';
+          iframe.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture; web-share';
+          iframe.referrerPolicy = 'strict-origin-when-cross-origin';
           iframe.allowFullscreen = true;
           iframe.style.cssText = 'border:0; z-index:4;';
           iframe.addEventListener('error', () => showPlayerError('Impossible de charger le lecteur intégré Hovod.'));
@@ -3455,6 +3467,8 @@
           targetVideo.id = 'mainVideoPlayer';
           targetVideo.autoplay = true;
           targetVideo.playsInline = true;
+          targetVideo.setAttribute('webkit-playsinline', 'true');
+          if (isTouchDevice) targetVideo.controls = true;
           targetVideo.loop = !useHls;
           playerStage.insertBefore(targetVideo, playerStage.querySelector('.player-overlay-ui'));
           if (perksUnlocked) applyAudioProfile(targetVideo, false);
