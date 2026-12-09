@@ -16,7 +16,7 @@ window.NOCTURNE_AD_CONFIG = {
 
 window.NOCTURNE_TMDB_CONFIG = {
   // Renseignez une clé API TMDB (themoviedb.org) pour charger dynamiquement des milliers de films et séries réels
-  apiKey: '',
+  apiKey: 'fb7f554719d35d6aaa90d0ff9259e0e0',
   language: 'fr-FR'
 };
 
