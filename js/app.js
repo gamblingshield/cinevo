@@ -251,11 +251,71 @@
     route: 'accueil', // 'accueil' | 'films' | 'series' | 'decouverte'
     discoverKind: 'all', // 'all' | 'film' | 'serie' | 'new' | 'trending'
     discoverGenre: 'Tous',
+    discoverPlatform: 'Toutes',
     discoverSort: 'recent', // 'recent' | 'rating' | 'alpha'
     user: loadUser(),
     pendingWatchItem: null,
     isPlaying: false
   };
+
+  const STREAMING_PLATFORMS = [
+    { id: 'Netflix', label: 'Netflix', abbr: 'N', bg: '#E50914', fg: '#ffffff' },
+    { id: 'Prime Video', label: 'Prime Video', abbr: 'PV', bg: '#00A8E1', fg: '#ffffff' },
+    { id: 'Disney+', label: 'Disney+', abbr: 'D+', bg: 'linear-gradient(135deg, #016CF9, #09B6D4)', fg: '#ffffff' },
+    { id: 'Apple TV+', label: 'Apple TV+', abbr: 'tv+', bg: '#1d1d22', fg: '#ffffff' },
+    { id: 'Max (HBO)', label: 'Max', abbr: 'MAX', bg: '#002BE7', fg: '#ffffff' },
+    { id: 'Paramount+', label: 'Paramount+', abbr: 'P+', bg: '#0064FF', fg: '#ffffff' },
+    { id: 'Canal+', label: 'Canal+', abbr: 'C+', bg: '#111114', fg: '#ffffff' },
+    { id: 'OCS', label: 'OCS', abbr: 'OCS', bg: '#F58220', fg: '#111114' },
+    { id: 'TF1+', label: 'TF1+', abbr: 'TF1+', bg: 'linear-gradient(135deg, #7C3AED, #EC4899)', fg: '#ffffff' },
+    { id: 'M6+', label: 'M6+', abbr: 'M6+', bg: '#00E096', fg: '#0a0b0d' },
+    { id: 'France.tv', label: 'France.tv', abbr: 'ftv', bg: 'linear-gradient(135deg, #002395, #ED2939)', fg: '#ffffff' },
+    { id: 'Arte', label: 'Arte', abbr: 'arte', bg: '#FA481C', fg: '#ffffff' },
+    { id: 'Crunchyroll', label: 'Crunchyroll', abbr: 'CR', bg: '#F47521', fg: '#ffffff' },
+    { id: 'Anime Digital Network', label: 'ADN', abbr: 'ADN', bg: '#0099FF', fg: '#ffffff' },
+    { id: 'MUBI', label: 'MUBI', abbr: 'M', bg: '#001489', fg: '#ffffff' },
+    { id: 'Rakuten TV', label: 'Rakuten TV', abbr: 'R', bg: '#FFE500', fg: '#111114' },
+    { id: 'Cinevo Original', label: 'Cinevo', abbr: 'C', bg: '#E01B24', fg: '#ffffff' }
+  ];
+
+  function getItemPlatform(item) {
+    return String(item?.typeLabel || '').split('•')[1]?.trim() || 'Cinevo Original';
+  }
+
+  function renderPlatformMark(platformName) {
+    const p = STREAMING_PLATFORMS.find((x) => x.id.toLowerCase() === String(platformName || '').toLowerCase()) || {
+      label: platformName || 'Cinevo',
+      abbr: (platformName || 'C').slice(0, 2).toUpperCase(),
+      bg: '#E01B24',
+      fg: '#ffffff'
+    };
+    return `<span class="platform-mark" style="background:${p.bg}; color:${p.fg};">${escapeHtml(p.abbr)}</span>`;
+  }
+
+  function renderPlatformHubHtml(activePlatform) {
+    return `
+      <section class="platform-hub-section">
+        <div class="row-header" style="margin-bottom:0.65rem;">
+          <h2 class="row-title" style="font-size:1.05rem;"><span class="row-title-accent"></span>Plateformes de streaming</h2>
+          ${activePlatform !== 'Toutes' ? `<button type="button" class="btn btn-ghost btn-sm" data-platform-pick="Toutes" style="font-size:0.78rem;">Tout afficher</button>` : ''}
+        </div>
+        <div class="platform-hub-track">
+          <button type="button" class="platform-logo-pill ${activePlatform === 'Toutes' ? 'active' : ''}" data-platform-pick="Toutes">
+            <span class="platform-mark" style="background:rgba(224,27,36,0.28); color:#fff;">★</span>
+            <span>Toutes</span>
+          </button>
+          ${STREAMING_PLATFORMS.map(
+            (p) => `
+            <button type="button" class="platform-logo-pill ${activePlatform === p.id ? 'active' : ''}" data-platform-pick="${escapeHtml(p.id)}">
+              <span class="platform-mark" style="background:${p.bg}; color:${p.fg};">${escapeHtml(p.abbr)}</span>
+              <span>${escapeHtml(p.label)}</span>
+            </button>
+          `
+          ).join('')}
+        </div>
+      </section>
+    `;
+  }
 
   function loadUser() {
     try {
@@ -894,18 +954,60 @@
       `
       : '';
 
+    const selectedPlat = state.discoverPlatform || 'Toutes';
+    const platformItems = selectedPlat === 'Toutes'
+      ? []
+      : CATALOG.filter((i) => getItemPlatform(i).toLowerCase() === selectedPlat.toLowerCase());
+
+    const platformGroupsHtml = selectedPlat === 'Toutes'
+      ? STREAMING_PLATFORMS.map((p) => {
+          const items = CATALOG.filter((i) => getItemPlatform(i).toLowerCase() === p.id.toLowerCase());
+          if (!items.length) return '';
+          return `
+            <section class="row-section">
+              <div class="row-header">
+                <h2 class="row-title">${renderPlatformMark(p.id)} <span>${escapeHtml(p.label)}</span></h2>
+              </div>
+              <div class="carousel-track">
+                ${items.map((item) => renderPosterCard(item)).join('')}
+              </div>
+            </section>
+          `;
+        }).join('')
+      : `
+        <section class="row-section">
+          <div class="row-header">
+            <h2 class="row-title">${renderPlatformMark(selectedPlat)} <span>Catalogue ${escapeHtml(selectedPlat)} (${platformItems.length})</span></h2>
+          </div>
+          ${
+            platformItems.length
+              ? `<div class="discover-grid">${platformItems.map((item) => renderPosterCard(item)).join('')}</div>`
+              : `<p style="color:var(--text-muted); padding:1rem 0;">Aucun film ou série enregistré sur ${escapeHtml(selectedPlat)} pour le moment.</p>`
+          }
+        </section>
+      `;
+
     appRoot.innerHTML = `
       ${renderHeroSection(heroItem, 'CINEVO ORIGINAL', '8.6')}
 
       <div class="catalog-container">
         ${continueHtml}
         ${top10Html}
-        ${trendingItems.length ? renderPosterRow('Tendances du moment', trendingItems, 'films') : ''}
-        ${newItems.length ? renderPosterRow('Nouveautés à l’affiche', newItems, 'films') : ''}
-        ${seriesItems.length ? renderPosterRow('Séries Originales & Acclamées', seriesItems, 'series') : ''}
-        ${filmsItems.length ? renderPosterRow('Films', filmsItems, 'films') : ''}
+        ${renderPlatformHubHtml(selectedPlat)}
+        ${platformGroupsHtml}
+        ${selectedPlat === 'Toutes' && trendingItems.length ? renderPosterRow('Tendances du moment', trendingItems, 'films') : ''}
+        ${selectedPlat === 'Toutes' && newItems.length ? renderPosterRow('Nouveautés à l’affiche', newItems, 'films') : ''}
+        ${selectedPlat === 'Toutes' && seriesItems.length ? renderPosterRow('Séries Originales & Acclamées', seriesItems, 'series') : ''}
+        ${selectedPlat === 'Toutes' && filmsItems.length ? renderPosterRow('Films', filmsItems, 'films') : ''}
       </div>
     `;
+
+    appRoot.querySelectorAll('[data-platform-pick]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.discoverPlatform = btn.getAttribute('data-platform-pick') || 'Toutes';
+        renderHomePage();
+      });
+    });
   }
 
   function renderPosterRow(title, items, targetNav) {
@@ -973,6 +1075,7 @@
       if (state.discoverKind === 'new' && !item.isNew) return false;
       if (state.discoverKind === 'trending' && !item.isTrending) return false;
       if (state.discoverGenre !== 'Tous' && !item.genres.includes(state.discoverGenre)) return false;
+      if (state.discoverPlatform !== 'Toutes' && getItemPlatform(item).toLowerCase() !== state.discoverPlatform.toLowerCase()) return false;
       return true;
     }).sort((a, b) => {
       if (state.discoverSort === 'alpha') return a.title.localeCompare(b.title, 'fr');
@@ -1028,6 +1131,7 @@
       ${renderHeroSection(routeCfg.item, routeCfg.label, routeCfg.score)}
 
       <div class="catalog-container">
+        ${renderPlatformHubHtml(state.discoverPlatform || 'Toutes')}
         ${
           rankedSubset.length
             ? `
@@ -1077,7 +1181,7 @@
         }
 
         ${
-          state.discoverGenre === 'Tous' && state.discoverSort === 'recent' && (state.route !== 'decouverte' || state.discoverKind === 'all')
+          state.discoverGenre === 'Tous' && state.discoverPlatform === 'Toutes' && state.discoverSort === 'recent' && (state.route !== 'decouverte' || state.discoverKind === 'all')
             ? `
           ${recentItems.length ? renderPosterRow(state.route === 'films' ? 'Sorties Récentes' : 'Saisons Récentes', recentItems, state.route) : ''}
           ${state.route === 'decouverte' ? renderPosterRow('Tendances du moment', CATALOG.filter((i) => i.isTrending), 'decouverte') : ''}
@@ -1154,11 +1258,19 @@
       });
     });
 
+    appRoot.querySelectorAll('[data-platform-pick]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.discoverPlatform = btn.getAttribute('data-platform-pick') || 'Toutes';
+        renderDiscoverPage();
+      });
+    });
+
     const resetDiscoverBtn = document.getElementById('resetDiscoverFilterBtn');
     if (resetDiscoverBtn) {
       resetDiscoverBtn.addEventListener('click', () => {
         state.discoverKind = 'all';
         state.discoverGenre = 'Tous';
+        state.discoverPlatform = 'Toutes';
         state.discoverSort = 'recent';
         renderDiscoverPage();
       });
@@ -1244,7 +1356,7 @@
             <div class="detail-specs">
               <div><strong>Réalisation :</strong> ${escapeHtml(item.director)}</div>
               <div><strong>Acteurs :</strong> ${escapeHtml((Array.isArray(item.cast) ? item.cast : []).join(', '))}</div>
-              <div><strong>Distribution :</strong> ${escapeHtml(String(item.typeLabel || '').split('•')[1]?.trim() || 'Cinevo Original')}</div>
+              <div><strong>Distribution :</strong> <span class="platform-badge-inline">${renderPlatformMark(getItemPlatform(item))} ${escapeHtml(getItemPlatform(item))}</span></div>
               <div><strong>Genres :</strong> ${escapeHtml((Array.isArray(item.genres) ? item.genres : []).join(' • '))}</div>
             </div>
           </div>

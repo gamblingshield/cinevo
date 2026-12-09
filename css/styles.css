@@ -2731,3 +2731,78 @@ footer {
     max-width: 2040px;
   }
 }
+
+/* Plateformes de streaming — Logos officiels intégrés au thème Cinevo */
+.platform-hub-section {
+  margin-bottom: 2rem;
+}
+
+.platform-hub-track {
+  display: flex;
+  gap: 0.7rem;
+  overflow-x: auto;
+  padding: 0.35rem 0.15rem 0.65rem;
+  scrollbar-width: none;
+}
+
+.platform-hub-track::-webkit-scrollbar {
+  display: none;
+}
+
+.platform-logo-pill {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.55rem 0.95rem;
+  border-radius: var(--radius-md);
+  background: rgba(16, 15, 20, 0.88);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+  font-family: var(--font-display);
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform var(--transition), border-color var(--transition), box-shadow var(--transition), background-color var(--transition);
+  white-space: nowrap;
+}
+
+.platform-logo-pill:hover {
+  transform: translateY(-2px);
+  border-color: var(--crimson-border);
+  background: rgba(28, 12, 18, 0.95);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55);
+}
+
+.platform-logo-pill.active {
+  border-color: var(--crimson);
+  background: linear-gradient(135deg, rgba(224, 27, 36, 0.22), rgba(40, 10, 18, 0.94));
+  box-shadow: 0 0 18px rgba(224, 27, 36, 0.28);
+}
+
+.platform-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: 0.72rem;
+  letter-spacing: -0.02em;
+  flex-shrink: 0;
+}
+
+.platform-badge-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.16rem 0.55rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--border-subtle);
+  font-size: 0.82rem;
+  font-weight: 600;
+  vertical-align: middle;
+}
