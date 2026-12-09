@@ -2490,7 +2490,7 @@
         updateVolumeUI(current === 0 ? lastNonZeroVol : 0);
       });
     }
-    updateVolumeUI(isFree ? 0 : 80);
+    updateVolumeUI(adsActive ? 0 : 80);
     const adMuteBtn = document.getElementById('adMuteBtn');
     const nextAdBtn = document.getElementById('nextAdBtn');
     const skipToStreamBtn = document.getElementById('skipToStreamBtn');
@@ -2521,7 +2521,7 @@
       }, 1000);
     }
 
-    if (isFree) startAdCountdown();
+    if (adsActive) startAdCountdown();
 
     const hdrToggleBtn = document.getElementById('hdrToggleBtn');
     const playerStageEl = document.getElementById('playerStage');
