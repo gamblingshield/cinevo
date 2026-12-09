@@ -1570,16 +1570,16 @@
                 <input class="form-input" id="admPoster" type="text" value="assets/posters/hero-eclipse.jpg" />
               </div>
               <div class="form-group">
-                <label class="form-label" for="admStream">URL vidéo Vimeo</label>
-                <input class="form-input" id="admStream" type="url" placeholder="https://vimeo.com/123456789" />
+                <label class="form-label" for="admStream">URL vidéo Vimeo / MP4 officielle</label>
+                <input class="form-input" id="admStream" type="url" placeholder="https://vimeo.com/... ou https://.../video.mp4" />
               </div>
               <div id="admEpisodeFields" style="grid-column: 1 / -1; display:none; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; padding: 0.85rem; border-radius: var(--radius-sm); background: rgba(255,255,255,0.03); border: 1px solid var(--border-subtle);">
                 <div class="form-group">
-                  <label class="form-label" for="admSeasonNum">Saison n°</label>
+                  <label class="form-label" for="admSeasonNum">Saison n° *</label>
                   <input class="form-input" id="admSeasonNum" type="number" min="1" value="1" />
                 </div>
                 <div class="form-group">
-                  <label class="form-label" for="admEpisodeNum">Épisode n°</label>
+                  <label class="form-label" for="admEpisodeNum">Épisode n° *</label>
                   <input class="form-input" id="admEpisodeNum" type="number" min="1" value="1" />
                 </div>
                 <div class="form-group">
@@ -1779,9 +1779,14 @@
     const admTypeSelect = document.getElementById('admType');
     const admEpisodeFields = document.getElementById('admEpisodeFields');
     const syncEpisodeFields = () => {
+      const isSerie = admTypeSelect?.value === 'serie';
       if (admEpisodeFields) {
-        admEpisodeFields.style.display = admTypeSelect?.value === 'serie' ? 'grid' : 'none';
+        admEpisodeFields.style.display = isSerie ? 'grid' : 'none';
       }
+      const sInput = document.getElementById('admSeasonNum');
+      const eInput = document.getElementById('admEpisodeNum');
+      if (sInput) sInput.required = isSerie;
+      if (eInput) eInput.required = isSerie;
     };
     if (admTypeSelect) {
       admTypeSelect.addEventListener('change', syncEpisodeFields);
