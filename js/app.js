@@ -78,11 +78,27 @@
     }
   }
 
+  const LEGACY_TEST_IDS = new Set([
+    'custom-1796822585789',
+    'custom-1796823414297',
+    'custom-1796824268555',
+    'custom-1796824782062',
+    'custom-1796825236983',
+    'custom-1796825288825',
+    'custom-1796825456185',
+    'custom-1796825564611'
+  ]);
+
   async function syncCatalogFromSupabase() {
+    const cleanedLocal = loadCustomCatalog().filter((c) => !LEGACY_TEST_IDS.has(c.id));
+    saveCustomCatalog(cleanedLocal);
+    for (let i = CATALOG.length - 1; i >= 0; i -= 1) {
+      if (LEGACY_TEST_IDS.has(CATALOG[i].id)) CATALOG.splice(i, 1);
+    }
     const rows = await supabaseRequest('cinevo_catalog?select=*&order=created_at.desc');
     if (Array.isArray(rows) && rows.length) {
       rows.forEach((r) => {
-        if (!CATALOG.some((c) => c.id === r.id)) CATALOG.unshift(r);
+        if (!LEGACY_TEST_IDS.has(r.id) && !CATALOG.some((c) => c.id === r.id)) CATALOG.unshift(r);
       });
       renderPage();
     }
@@ -2102,7 +2118,7 @@
         saveCustomCatalog(customItems);
         const catIdx = CATALOG.findIndex((c) => c.id === editingItemId);
         if (catIdx >= 0) CATALOG[catIdx] = updatedItem;
-        const { streamBackup: _omitB, episodes: _omitE, ...supabasePatch } = updatedItem;
+        const { streamBackup: _omitB, episodes: _omitE, streamUrlVo: _omitVo, ...supabasePatch } = updatedItem;
         await supabaseRequest(`cinevo_catalog?id=eq.${encodeURIComponent(editingItemId)}`, {
           method: 'PATCH',
           body: JSON.stringify(supabasePatch)
@@ -2158,7 +2174,7 @@
       const updatedCustom = [newItem, ...customItems];
       saveCustomCatalog(updatedCustom);
       CATALOG.unshift(newItem);
-      const { streamBackup: _omitBackup, episodes: _omitEpisodes, ...supabaseItem } = newItem;
+      const { streamBackup: _omitBackup, episodes: _omitEpisodes, streamUrlVo: _omitVo, ...supabaseItem } = newItem;
       await supabaseRequest('cinevo_catalog', {
         method: 'POST',
         body: JSON.stringify(supabaseItem)
