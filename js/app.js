@@ -1360,12 +1360,14 @@
           <div class="detail-grid">
             <p style="color: #d6d3de; line-height: 1.7;">${escapeHtml(item.synopsis)}</p>
             <div class="detail-specs">
-              <div><strong>Réalisation :</strong> ${escapeHtml(item.director)}</div>
-              <div><strong>Acteurs :</strong> ${escapeHtml((Array.isArray(item.cast) ? item.cast : []).join(', '))}</div>
+              <div><strong>Réalisation :</strong> <span id="detailDirectorText">${escapeHtml(item.director)}</span></div>
+              <div><strong>Acteurs :</strong> <span id="detailActorsText">${escapeHtml((Array.isArray(item.cast) ? item.cast : []).join(', '))}</span></div>
               <div><strong>Distribution :</strong> <span class="platform-badge-inline">${renderPlatformMark(getItemPlatform(item))} ${escapeHtml(getItemPlatform(item))}</span></div>
               <div><strong>Genres :</strong> ${escapeHtml((Array.isArray(item.genres) ? item.genres : []).join(' • '))}</div>
             </div>
           </div>
+
+          <div id="detailPeopleSection"></div>
 
           ${episodesHtml}
         </div>
@@ -1384,6 +1386,92 @@
         handleWatchRequest(item, epObj);
       });
     });
+
+    loadTmdbPeoplePhotos(item);
+  }
+
+  async function loadTmdbPeoplePhotos(item) {
+    const container = document.getElementById('detailPeopleSection');
+    const tmdbKey = window.NOCTURNE_TMDB_CONFIG?.apiKey;
+    if (!container || !tmdbKey) return;
+
+    try {
+      const mediaType = item.type === 'serie' ? 'tv' : 'movie';
+      const searchRes = await fetch(
+        `https://api.themoviedb.org/3/search/${mediaType}?api_key=${encodeURIComponent(tmdbKey)}&language=fr-FR&query=${encodeURIComponent(item.title)}`
+      );
+      const searchData = await searchRes.json();
+      const hit = (searchData.results || [])[0];
+      if (!hit?.id) return;
+
+      const credRes = await fetch(
+        `https://api.themoviedb.org/3/${mediaType}/${hit.id}/credits?api_key=${encodeURIComponent(tmdbKey)}&language=fr-FR`
+      );
+      const credData = await credRes.json();
+      if (!document.getElementById('detailPeopleSection')) return;
+
+      const directors = (credData.crew || [])
+        .filter((c) => c.job === 'Director' || c.department === 'Directing')
+        .slice(0, 2)
+        .map((d) => ({
+          name: d.name,
+          role: 'Réalisation',
+          photo: d.profile_path ? `https://image.tmdb.org/t/p/w185${d.profile_path}` : ''
+        }));
+
+      const actors = (credData.cast || []).slice(0, 10).map((a) => ({
+        name: a.name,
+        role: a.character || 'Acteur',
+        photo: a.profile_path ? `https://image.tmdb.org/t/p/w185${a.profile_path}` : ''
+      }));
+
+      const people = [...directors, ...actors].filter((p) => p.name);
+      if (!people.length) return;
+
+      // Mettre à jour le texte si le programme n'avait que les valeurs par défaut
+      const dirEl = document.getElementById('detailDirectorText');
+      if (dirEl && directors.length && (!item.director || item.director === 'Ajout Studio Cinevo')) {
+        dirEl.textContent = directors.map((d) => d.name).join(', ');
+      }
+      const actEl = document.getElementById('detailActorsText');
+      if (actEl && actors.length && (!Array.isArray(item.cast) || !item.cast.length || item.cast[0] === 'Distribution originale')) {
+        actEl.textContent = actors.slice(0, 6).map((a) => a.name).join(', ');
+      }
+
+      // Afficher la galerie photo uniquement s'il y a au moins une photo sur TMDB
+      if (!people.some((p) => p.photo)) return;
+
+      container.innerHTML = `
+        <div class="detail-cast-section">
+          <h3 class="detail-cast-title">Réalisation &amp; Casting</h3>
+          <div class="detail-cast-track">
+            ${people
+              .map((p) => {
+                const initials = p.name
+                  .split(/\s+/)
+                  .slice(0, 2)
+                  .map((w) => w[0] || '')
+                  .join('')
+                  .toUpperCase();
+                return `
+                <div class="cast-person-card">
+                  ${
+                    p.photo
+                      ? `<img class="cast-person-photo" src="${p.photo}" alt="${escapeHtml(p.name)}" loading="lazy" />`
+                      : `<div class="cast-person-fallback">${escapeHtml(initials)}</div>`
+                  }
+                  <div class="cast-person-name">${escapeHtml(p.name)}</div>
+                  <div class="cast-person-role">${escapeHtml(p.role)}</div>
+                </div>
+              `;
+              })
+              .join('')}
+          </div>
+        </div>
+      `;
+    } catch {
+      // S'il n'y a pas de données/photos TMDB, on conserve l'affichage texte du site
+    }
   }
 
   async function handleTrailerRequest(item, btnEl) {
