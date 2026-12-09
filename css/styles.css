@@ -3242,6 +3242,65 @@ html {
   cursor: pointer;
 }
 
+.player-quality-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.player-quality-menu {
+  position: absolute;
+  bottom: calc(100% + 0.45rem);
+  right: 0;
+  min-width: 175px;
+  background: rgba(12, 11, 16, 0.97);
+  border: 1px solid var(--crimson-border);
+  border-radius: 8px;
+  padding: 0.35rem;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.7);
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.player-quality-menu[hidden] {
+  display: none !important;
+}
+
+.player-quality-opt {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: none;
+  color: var(--text-secondary);
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 0.42rem 0.65rem;
+  border-radius: 5px;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.player-quality-opt:hover {
+  background: rgba(224, 27, 36, 0.22);
+  color: #fff;
+}
+
+.player-quality-opt.active {
+  background: var(--crimson);
+  color: #fff;
+}
+
+.player-stage:fullscreen,
+.player-stage:-webkit-full-screen {
+  width: 100vw !important;
+  height: 100vh !important;
+  max-width: none !important;
+  aspect-ratio: auto !important;
+  background: #000;
+}
+
 .player-time-readout {
   font-size: 0.76rem;
   font-variant-numeric: tabular-nums;

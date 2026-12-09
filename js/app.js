@@ -3978,23 +3978,29 @@ ON CONFLICT (email) DO NOTHING;`;
     return slots;
   }
 
-  function detectDeviceHdrProfile(item) {
+  function detectDeviceHdrProfile(item, isPremium = false) {
+    if (!isPremium) {
+      return { supported: false, label: 'SDR (Offre Gratuite)', detail: 'HDR réservé à l’Offre Premium' };
+    }
+    const videoRequestsHdr = /hdr|dolby vision|hdr10|hlg|imax/i.test(item?.quality || '');
+    if (!videoRequestsHdr) {
+      return { supported: false, label: 'SDR (source standard)', detail: 'Cette vidéo ne possède pas de piste HDR' };
+    }
     const hasHighRange = Boolean(window.matchMedia && window.matchMedia('(dynamic-range: high)').matches);
     const hasRec2020 = Boolean(window.matchMedia && window.matchMedia('(color-gamut: rec2020)').matches);
     const hasP3 = Boolean(window.matchMedia && window.matchMedia('(color-gamut: p3)').matches);
     const isTvScreen = window.innerWidth >= 1280;
-    const videoRequestsHdr = /hdr|dolby vision|imax/i.test(item.quality || '');
 
     if (hasHighRange && hasRec2020) {
-      return { supported: true, label: 'Dolby Vision / HDR10+', detail: 'Détecté automatiquement (Rec.2020)' };
+      return { supported: true, label: 'Dolby Vision / HDR10+', detail: 'Appareil + vidéo compatibles' };
     }
     if (hasHighRange && hasP3) {
-      return { supported: true, label: 'HDR10 / HLG', detail: 'Détecté automatiquement (Display P3)' };
+      return { supported: true, label: 'HDR10 / HLG', detail: 'Appareil + vidéo compatibles' };
     }
-    if (hasHighRange || isTvScreen || videoRequestsHdr) {
-      return { supported: true, label: 'HDR10', detail: isTvScreen ? 'Activé pour écran TV' : 'Détecté automatiquement' };
+    if (hasHighRange || isTvScreen) {
+      return { supported: true, label: 'HDR10', detail: 'Appareil + vidéo compatibles' };
     }
-    return { supported: false, label: 'SDR (écran standard)', detail: 'Écran standard détecté' };
+    return { supported: false, label: 'SDR (écran non-HDR)', detail: 'Écran standard détecté' };
   }
 
   function detectUpscale4K(item, isFree) {
@@ -4277,7 +4283,7 @@ ON CONFLICT (email) DO NOTHING;`;
     const adSlots = adsActive ? computeAdSlotsForDuration(durationMin) : [];
     const totalAds = adSlots.length;
     let currentAdIndex = adsActive ? 1 : 0;
-    const hdrProfile = detectDeviceHdrProfile(item);
+    const hdrProfile = detectDeviceHdrProfile(item, perksUnlocked);
     let hdrEnabled = perksUnlocked && hdrProfile.supported;
     const upscale4K = detectUpscale4K(item, !perksUnlocked);
 
@@ -4395,21 +4401,27 @@ ON CONFLICT (email) DO NOTHING;`;
         </button>
       `;
 
-    const resolutionOptionsHtml = perksUnlocked
-      ? `
-        <option value="auto">Qualité : Auto (4K HDR)</option>
-        <option value="2160p">4K UHD (2160p)</option>
-        <option value="1440p">2K QHD (1440p)</option>
-        <option value="1080p">1080p Full HD</option>
-        <option value="720p">720p HD</option>
-        <option value="480p">480p</option>
-      `
-      : `
-        <option value="auto">Qualité : Auto (max 1080p)</option>
-        <option value="1080p">1080p Full HD</option>
-        <option value="720p">720p HD</option>
-        <option value="480p">480p</option>
-      `;
+    const resolutionChoices = perksUnlocked
+      ? [
+          { value: 'auto', label: hdrEnabled ? `Auto (${hdrProfile.label})` : 'Auto (4K UHD)' },
+          { value: '2160p', label: '4K UHD (2160p)' },
+          { value: '1440p', label: '2K QHD (1440p)' },
+          { value: '1080p', label: '1080p Full HD' },
+          { value: '720p', label: '720p HD' },
+          { value: '480p', label: '480p' }
+        ]
+      : [
+          { value: 'auto', label: 'Auto (max 1080p)' },
+          { value: '1080p', label: '1080p Full HD' },
+          { value: '720p', label: '720p HD' },
+          { value: '480p', label: '480p' }
+        ];
+    const resolutionOptionsHtml = resolutionChoices
+      .map(
+        (c, idx) =>
+          `<button type="button" class="player-quality-opt ${idx === 0 ? 'active' : ''}" data-res-val="${c.value}">${escapeHtml(c.label)}</button>`
+      )
+      .join('');
 
     openModal(`
       <div class="modal-card player-modal">
@@ -4456,9 +4468,14 @@ ON CONFLICT (email) DO NOTHING;`;
                 <div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap; justify-content:flex-end;">
                   <div id="playerSourcesBar" hidden style="display:none;"></div>
                   <div id="playerHlsControls" style="display:flex; align-items:center; gap:0.35rem; flex-wrap:wrap;"></div>
-                  <select id="playerResolutionSel" class="player-res-select" aria-label="Choisir la résolution" title="Choisir la résolution">
-                    ${resolutionOptionsHtml}
-                  </select>
+                  <div class="player-quality-wrap" id="playerQualityWrap">
+                    <button type="button" class="player-bar-btn" id="playerQualityBtn" aria-expanded="false" title="Choisir la résolution">
+                      Qualité : ${escapeHtml(resolutionChoices[0].label)} ▾
+                    </button>
+                    <div class="player-quality-menu" id="playerQualityMenu" hidden>
+                      ${resolutionOptionsHtml}
+                    </div>
+                  </div>
                   <button type="button" class="btn btn-secondary btn-sm" id="playerLangSwitchBtn" hidden style="display:none;">${currentLang}</button>
                   <button type="button" class="player-bar-btn" id="playerFullscreenBtn" title="Plein écran" aria-label="Plein écran">⛶</button>
                 </div>
@@ -4474,10 +4491,12 @@ ON CONFLICT (email) DO NOTHING;`;
     const icon = document.getElementById('playerPlayIcon');
     const statusText = document.getElementById('playerStatusText');
     const mainVideo = document.getElementById('mainVideoPlayer');
+    const playerStage = document.getElementById('playerStage');
     const timelineBar = document.getElementById('playerTimelineBar');
     const timelineFill = document.getElementById('playerTimelineFill');
     const timeReadout = document.getElementById('playerTimeReadout');
-    const resSelect = document.getElementById('playerResolutionSel');
+    const qualityBtn = document.getElementById('playerQualityBtn');
+    const qualityMenu = document.getElementById('playerQualityMenu');
     const qualitySubEl = document.getElementById('playerQualitySubtitle');
     const fullscreenBtn = document.getElementById('playerFullscreenBtn');
     const savedWatch = !item.isTrailer ? getWatchHistoryEntry(item.id, episodeObj?.num || null) : null;
@@ -4686,20 +4705,40 @@ ON CONFLICT (email) DO NOTHING;`;
       });
     }
 
-    if (resSelect) {
-      resSelect.addEventListener('change', (e) => {
-        const chosen = e.target.value;
-        if (window._cinevoHls && Array.isArray(window._cinevoHls.levels)) {
-          if (chosen === 'auto') {
-            window._cinevoHls.currentLevel = -1;
-          } else {
-            const targetH = parseInt(chosen, 10);
-            const idx = window._cinevoHls.levels.findIndex((l) => l.height === targetH);
-            if (idx >= 0) window._cinevoHls.currentLevel = idx;
+    if (qualityBtn && qualityMenu) {
+      qualityBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const isHidden = qualityMenu.hidden;
+        qualityMenu.hidden = !isHidden;
+        qualityBtn.setAttribute('aria-expanded', String(isHidden));
+      });
+      qualityMenu.querySelectorAll('[data-res-val]').forEach((optBtn) => {
+        optBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const chosen = optBtn.getAttribute('data-res-val');
+          qualityMenu.querySelectorAll('[data-res-val]').forEach((b) => b.classList.remove('active'));
+          optBtn.classList.add('active');
+          qualityBtn.textContent = `Qualité : ${optBtn.textContent.trim()} ▾`;
+          qualityMenu.hidden = true;
+          qualityBtn.setAttribute('aria-expanded', 'false');
+          if (window._cinevoHls && Array.isArray(window._cinevoHls.levels)) {
+            if (chosen === 'auto') {
+              window._cinevoHls.currentLevel = -1;
+            } else {
+              const targetH = parseInt(chosen, 10);
+              const idx = window._cinevoHls.levels.findIndex((l) => l.height === targetH);
+              if (idx >= 0) window._cinevoHls.currentLevel = idx;
+            }
           }
-        }
-        if (qualitySubEl) {
-          qualitySubEl.textContent = chosen === 'auto' ? qualityLabel : `${chosen}${perksUnlocked && hdrEnabled ? ` • ${hdrProfile.label}` : ''}`;
+          if (qualitySubEl) {
+            qualitySubEl.textContent = chosen === 'auto' ? qualityLabel : `${chosen}${perksUnlocked && hdrEnabled ? ` • ${hdrProfile.label}` : ''}`;
+          }
+        });
+      });
+      playerStage?.addEventListener('click', () => {
+        if (!qualityMenu.hidden) {
+          qualityMenu.hidden = true;
+          qualityBtn.setAttribute('aria-expanded', 'false');
         }
       });
     }
@@ -4707,9 +4746,21 @@ ON CONFLICT (email) DO NOTHING;`;
     if (fullscreenBtn) {
       fullscreenBtn.addEventListener('click', () => {
         const stage = document.getElementById('playerStage');
+        const vid = document.getElementById('mainVideoPlayer');
         if (!stage) return;
-        if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-        else stage.requestFullscreen?.().catch(() => {});
+        const fsEl = document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement;
+        if (fsEl) {
+          (document.exitFullscreen || document.webkitExitFullscreen || document.mozCancelFullScreen)?.call(document)?.catch?.(() => {});
+          return;
+        }
+        const reqFs = stage.requestFullscreen || stage.webkitRequestFullscreen || stage.mozRequestFullScreen || stage.msRequestFullscreen;
+        if (reqFs) {
+          Promise.resolve(reqFs.call(stage)).catch(() => {
+            if (vid && typeof vid.webkitEnterFullscreen === 'function') vid.webkitEnterFullscreen();
+          });
+        } else if (vid && typeof vid.webkitEnterFullscreen === 'function') {
+          vid.webkitEnterFullscreen();
+        }
       });
     }
 
@@ -4776,7 +4827,6 @@ ON CONFLICT (email) DO NOTHING;`;
 
     const langSwitchBtn = document.getElementById('playerLangSwitchBtn');
     const audioQualityText = document.getElementById('playerAudioQualityText');
-    const playerStage = document.getElementById('playerStage');
     const sourcesBar = document.getElementById('playerSourcesBar');
     const hlsControlsEl = document.getElementById('playerHlsControls');
     const playerErrorBanner = document.getElementById('playerErrorBanner');
