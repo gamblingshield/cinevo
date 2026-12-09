@@ -89,16 +89,39 @@
     'custom-1796825564611'
   ]);
 
+  const DELETED_IDS_KEY = 'cinevo_deleted_ids_v1';
+
+  function loadDeletedIds() {
+    try {
+      const raw = localStorage.getItem(DELETED_IDS_KEY);
+      const arr = raw ? JSON.parse(raw) : [];
+      return new Set(Array.isArray(arr) ? arr : []);
+    } catch {
+      return new Set();
+    }
+  }
+
+  function markDeletedId(id) {
+    const set = loadDeletedIds();
+    set.add(id);
+    try {
+      localStorage.setItem(DELETED_IDS_KEY, JSON.stringify([...set]));
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
   async function syncCatalogFromSupabase() {
-    const cleanedLocal = loadCustomCatalog().filter((c) => !LEGACY_TEST_IDS.has(c.id));
+    const deleted = loadDeletedIds();
+    const cleanedLocal = loadCustomCatalog().filter((c) => !LEGACY_TEST_IDS.has(c.id) && !deleted.has(c.id));
     for (let i = CATALOG.length - 1; i >= 0; i -= 1) {
-      if (LEGACY_TEST_IDS.has(CATALOG[i].id)) CATALOG.splice(i, 1);
+      if (LEGACY_TEST_IDS.has(CATALOG[i].id) || deleted.has(CATALOG[i].id)) CATALOG.splice(i, 1);
     }
     const rows = await supabaseRequest('cinevo_catalog?select=*&order=created_at.desc');
     if (Array.isArray(rows)) {
-      let mergedLocal = [...cleanedLocal];
+      const mergedLocal = [...cleanedLocal];
       rows.forEach((r) => {
-        if (LEGACY_TEST_IDS.has(r.id)) return;
+        if (LEGACY_TEST_IDS.has(r.id) || deleted.has(r.id)) return;
         if (!CATALOG.some((c) => c.id === r.id)) CATALOG.unshift(r);
         if (!mergedLocal.some((c) => c.id === r.id)) mergedLocal.push(r);
       });
@@ -1974,7 +1997,8 @@
               tmdbId: h.id,
               title: h.title || h.name,
               year: (h.release_date || h.first_air_date || '2025').slice(0, 4),
-              poster: h.poster_path ? `https://image.tmdb.org/t/p/w500${h.poster_path}` : 'assets/posters/hero-eclipse.jpg',
+              poster: h.poster_path ? `https://image.tmdb.org/t/p/w780${h.poster_path}` : 'assets/posters/hero-eclipse.jpg',
+              backdrop: h.backdrop_path ? `https://image.tmdb.org/t/p/w1280${h.backdrop_path}` : (h.poster_path ? `https://image.tmdb.org/t/p/w780${h.poster_path}` : 'assets/posters/hero-eclipse.jpg'),
               type: h.media_type === 'tv' ? 'serie' : 'film',
               mediaType: h.media_type,
               genre: mappedGenre,
@@ -2124,10 +2148,26 @@
         const catIdx = CATALOG.findIndex((c) => c.id === editingItemId);
         if (catIdx >= 0) CATALOG[catIdx] = updatedItem;
         const { streamBackup: _omitB, episodes: _omitE, streamUrlVo: _omitVo, ...supabasePatch } = updatedItem;
-        await supabaseRequest(`cinevo_catalog?id=eq.${encodeURIComponent(editingItemId)}`, {
+        const patchRes = await supabaseRequest(`cinevo_catalog?id=eq.${encodeURIComponent(editingItemId)}`, {
           method: 'PATCH',
+          headers: { Prefer: 'return=representation' },
           body: JSON.stringify(supabasePatch)
         });
+        if (!Array.isArray(patchRes) || !patchRes.length) {
+          const oldId = editingItemId;
+          const freshId = `custom-${Date.now()}`;
+          markDeletedId(oldId);
+          updatedItem.id = freshId;
+          const ci = customItems.findIndex((c) => c.id === oldId);
+          if (ci >= 0) customItems[ci] = updatedItem;
+          saveCustomCatalog(customItems);
+          const ki = CATALOG.findIndex((c) => c.id === oldId);
+          if (ki >= 0) CATALOG[ki] = updatedItem;
+          await supabaseRequest('cinevo_catalog', {
+            method: 'POST',
+            body: JSON.stringify({ ...supabasePatch, id: freshId })
+          });
+        }
         editingItemId = null;
         document.getElementById('admSuccessMsg').hidden = false;
         renderAdminPage();
@@ -2235,6 +2275,7 @@
     appRoot.querySelectorAll('[data-adm-del]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         const id = btn.getAttribute('data-adm-del');
+        markDeletedId(id);
         const updatedCustom = customItems.filter((c) => c.id !== id);
         saveCustomCatalog(updatedCustom);
         const idx = CATALOG.findIndex((c) => c.id === id);
@@ -2784,13 +2825,11 @@
   }
 
   function detectDeviceHdrProfile(item) {
-    const videoSupportsHdr = /hdr|dolby vision|imax/i.test(item.quality || '');
-    if (!videoSupportsHdr) {
-      return { supported: false, label: 'SDR', detail: 'Vidéo en gamme standard' };
-    }
-    const hasHighRange = window.matchMedia && window.matchMedia('(dynamic-range: high)').matches;
-    const hasRec2020 = window.matchMedia && window.matchMedia('(color-gamut: rec2020)').matches;
-    const hasP3 = window.matchMedia && window.matchMedia('(color-gamut: p3)').matches;
+    const hasHighRange = Boolean(window.matchMedia && window.matchMedia('(dynamic-range: high)').matches);
+    const hasRec2020 = Boolean(window.matchMedia && window.matchMedia('(color-gamut: rec2020)').matches);
+    const hasP3 = Boolean(window.matchMedia && window.matchMedia('(color-gamut: p3)').matches);
+    const isTvScreen = window.innerWidth >= 1280;
+    const videoRequestsHdr = /hdr|dolby vision|imax/i.test(item.quality || '');
 
     if (hasHighRange && hasRec2020) {
       return { supported: true, label: 'Dolby Vision / HDR10+', detail: 'Détecté automatiquement (Rec.2020)' };
@@ -2798,10 +2837,10 @@
     if (hasHighRange && hasP3) {
       return { supported: true, label: 'HDR10 / HLG', detail: 'Détecté automatiquement (Display P3)' };
     }
-    if (hasHighRange) {
-      return { supported: true, label: 'HDR10', detail: 'Détecté automatiquement' };
+    if (hasHighRange || isTvScreen || videoRequestsHdr) {
+      return { supported: true, label: 'HDR10', detail: isTvScreen ? 'Activé pour écran TV' : 'Détecté automatiquement' };
     }
-    return { supported: false, label: 'SDR (écran standard)', detail: 'Écran non HDR détecté' };
+    return { supported: false, label: 'SDR (écran standard)', detail: 'Écran standard détecté' };
   }
 
   function detectUpscale4K(item, isFree) {
@@ -3108,9 +3147,7 @@
     let currentLang = state.user?.settings?.audioLang === 'Version Originale' ? 'VO' : 'VF';
     const resolutionText = !perksUnlocked
       ? '720p'
-      : upscale4K.active
-      ? '4K UHD'
-      : item.quality;
+      : (item.quality || '1080p Full HD');
     const getAudioLabel = () => {
       const langTxt = currentLang === 'VO' ? 'Version Originale (VO)' : 'Français (VF)';
       if (!perksUnlocked) return `Audio : ${langTxt} (Stéréo)`;
