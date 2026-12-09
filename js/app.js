@@ -180,8 +180,8 @@ ON CONFLICT (email) DO NOTHING;`;
     try {
       const res = await fetch(`${sb.url}/rest/v1/cinevo_members?select=*&order=created_at.desc`, {
         headers: {
-          apikey: sb.anonKey,
-          Authorization: `Bearer ${sb.anonKey}`
+          apikey: sb.key,
+          Authorization: `Bearer ${sb.key}`
         }
       });
       if (res.status === 404) {
@@ -3506,6 +3506,7 @@ ON CONFLICT (email) DO NOTHING;`;
             <div class="profile-box-title" style="flex-wrap:wrap; gap:0.75rem;">
               <span>Liste des comptes (${accounts.length})</span>
               <div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
+                <span id="accSyncStatus" style="font-size:0.8rem; color:#7ce8a6;" hidden></span>
                 <button type="button" class="btn btn-secondary btn-sm" id="accSyncMembersBtn">Actualiser Supabase</button>
                 <button type="button" class="btn btn-ghost btn-sm" id="accResetLocalBtn" style="color:#ff8596;">Réinitialiser la base comptes</button>
               </div>
@@ -3549,8 +3550,22 @@ ON CONFLICT (email) DO NOTHING;`;
     document.getElementById('backFromAccountsBtn')?.addEventListener('click', () => setRoute('accueil'));
 
     document.getElementById('accSyncMembersBtn')?.addEventListener('click', async () => {
+      const btn = document.getElementById('accSyncMembersBtn');
+      const statusEl = document.getElementById('accSyncStatus');
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Actualisation…';
+      }
       await syncMembersFromSupabase();
       renderAccountsAdminPage();
+      const newStatus = document.getElementById('accSyncStatus');
+      if (newStatus) {
+        newStatus.hidden = false;
+        newStatus.style.color = supabaseMembersTableReady ? '#7ce8a6' : '#ff8596';
+        newStatus.textContent = supabaseMembersTableReady
+          ? `Synchronisé ✓ (${loadAccounts().length} compte(s))`
+          : 'Table cinevo_members introuvable dans Supabase';
+      }
     });
 
     document.getElementById('accResetLocalBtn')?.addEventListener('click', async () => {
