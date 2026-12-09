@@ -108,8 +108,8 @@
 
   const DEFAULT_PREMIUM_ACCOUNT = {
     name: 'Lucas',
-    email: 'premium@nocturne.fr',
-    password: 'nocturne2026',
+    email: 'premium@cinevo.fr',
+    password: 'cinevo2026',
     role: 'admin',
     plan: 'premium',
     screens: ['Cet appareil (Navigateur actif)'],
@@ -128,9 +128,11 @@
     } catch {
       list = [];
     }
-    list = list.map((a) =>
-      a.email.toLowerCase() === DEFAULT_PREMIUM_ACCOUNT.email ? { ...a, role: 'admin' } : a
-    );
+    list = list
+      .filter((a) => a.email.toLowerCase() !== 'premium@nocturne.fr')
+      .map((a) =>
+        a.email.toLowerCase() === DEFAULT_PREMIUM_ACCOUNT.email ? { ...a, role: 'admin' } : a
+      );
     if (!list.some((a) => a.email.toLowerCase() === DEFAULT_PREMIUM_ACCOUNT.email)) {
       list = [DEFAULT_PREMIUM_ACCOUNT, ...list];
     }
