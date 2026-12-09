@@ -2753,14 +2753,14 @@ footer {
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
-  gap: 0.72rem;
-  padding: 0.8rem 1.35rem;
-  border-radius: var(--radius-md);
-  background: rgba(16, 15, 20, 0.92);
+  gap: 0.85rem;
+  padding: 0.72rem 1.4rem;
+  border-radius: 14px;
+  background: rgba(16, 15, 20, 0.94);
   border: 1px solid var(--border-subtle);
   color: var(--text-primary);
   font-family: var(--font-display);
-  font-size: 0.96rem;
+  font-size: 1.02rem;
   font-weight: 700;
   cursor: pointer;
   transition: transform var(--transition), border-color var(--transition), box-shadow var(--transition), background-color var(--transition);
@@ -2768,31 +2768,38 @@ footer {
 }
 
 .platform-logo-pill:hover {
-  transform: translateY(-3px) scale(1.02);
+  transform: translateY(-3px) scale(1.03);
   border-color: var(--crimson-border);
-  background: rgba(28, 12, 18, 0.95);
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.6);
+  background: rgba(28, 12, 18, 0.96);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.65);
 }
 
 .platform-logo-pill.active {
   border-color: var(--crimson);
-  background: linear-gradient(135deg, rgba(224, 27, 36, 0.24), rgba(40, 10, 18, 0.95));
-  box-shadow: 0 0 22px rgba(224, 27, 36, 0.34);
+  background: linear-gradient(135deg, rgba(224, 27, 36, 0.28), rgba(40, 10, 18, 0.96));
+  box-shadow: 0 0 26px rgba(224, 27, 36, 0.38);
 }
 
 .platform-mark {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 38px;
-  height: 38px;
-  border-radius: 8px;
+  width: 52px;
+  height: 52px;
+  border-radius: 11px;
   font-family: var(--font-display);
   font-weight: 900;
-  font-size: 0.96rem;
-  letter-spacing: -0.02em;
+  font-size: 1.15rem;
+  overflow: hidden;
   flex-shrink: 0;
-  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+}
+
+.platform-mark img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 
 .platform-badge-inline {

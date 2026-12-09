@@ -259,124 +259,26 @@
   };
 
   const STREAMING_PLATFORMS = [
-    {
-      id: 'Netflix',
-      label: 'Netflix',
-      bg: '#141414',
-      fg: '#E50914',
-      svg: '<svg viewBox="0 0 24 24" width="22" height="22"><path fill="#B1060F" d="M5 2h3.8v20L5 20.5V2zm10.2 0H19v18.5L15.2 22V2z"/><path fill="#E50914" d="M5 2h3.8l6.4 20H19L12.6 2H5z"/></svg>'
-    },
-    {
-      id: 'Prime Video',
-      label: 'Prime Video',
-      bg: '#00A8E1',
-      fg: '#ffffff',
-      svg: '<svg viewBox="0 0 24 24" width="24" height="24"><text x="12" y="11.5" text-anchor="middle" fill="#fff" font-size="6.8" font-weight="800" font-family="sans-serif">prime</text><path d="M4.5 14.5c4.5 3.4 10.5 3.4 15 0" stroke="#fff" stroke-width="1.9" fill="none" stroke-linecap="round"/><path d="M17.2 13.5l2.5 1-1 2.4" stroke="#fff" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>'
-    },
-    {
-      id: 'Disney+',
-      label: 'Disney+',
-      bg: 'linear-gradient(135deg, #061844, #016CF9)',
-      fg: '#ffffff',
-      svg: '<svg viewBox="0 0 24 24" width="24" height="24"><path d="M3 15.5c4.5-6.2 12-7.8 16.5-2.5" stroke="#1CE783" stroke-width="1.6" fill="none" stroke-linecap="round"/><text x="10.5" y="16.5" text-anchor="middle" fill="#fff" font-size="7.5" font-weight="900" font-family="serif">D</text><path d="M17.5 10.5v5M15 13h5" stroke="#1CE783" stroke-width="2" stroke-linecap="round"/></svg>'
-    },
-    {
-      id: 'Apple TV+',
-      label: 'Apple TV+',
-      bg: '#1c1c1e',
-      fg: '#ffffff',
-      svg: '<svg viewBox="0 0 24 24" width="22" height="22"><path fill="#fff" d="M15.8 12.6c0-2 1.6-3 1.7-3-.9-1.4-2.4-1.6-2.9-1.6-1.2-.1-2.4.7-3 .7-.6 0-1.6-.7-2.6-.7-1.4 0-2.6.8-3.3 2-1.4 2.5-.4 6.2 1 8.2.7 1 1.5 2 2.5 2 1 0 1.4-.6 2.6-.6s1.5.6 2.6.6c1.1 0 1.8-.9 2.4-1.9.8-1.1 1.1-2.2 1.1-2.3-.1 0-2.1-.8-2.1-3.4zM13.8 6.8c.5-.7.9-1.6.8-2.6-.8 0-1.8.5-2.3 1.2-.5.6-.9 1.6-.8 2.5.9.1 1.8-.4 2.3-1.1z"/></svg>'
-    },
-    {
-      id: 'Max (HBO)',
-      label: 'Max',
-      bg: '#002BE7',
-      fg: '#ffffff',
-      svg: '<svg viewBox="0 0 24 24" width="24" height="24"><text x="12" y="14.5" text-anchor="middle" fill="#fff" font-size="7.5" font-weight="900" font-family="sans-serif" letter-spacing="-0.3">max</text></svg>'
-    },
-    {
-      id: 'Paramount+',
-      label: 'Paramount+',
-      bg: '#0064FF',
-      fg: '#ffffff',
-      svg: '<svg viewBox="0 0 24 24" width="22" height="22"><path fill="#fff" d="M12 6.5l5.5 11h-11L12 6.5z"/><circle cx="12" cy="4.2" r="1" fill="#fff"/><circle cx="8" cy="5.5" r=".8" fill="#fff"/><circle cx="16" cy="5.5" r=".8" fill="#fff"/><circle cx="5.5" cy="8.5" r=".8" fill="#fff"/><circle cx="18.5" cy="8.5" r=".8" fill="#fff"/></svg>'
-    },
-    {
-      id: 'Canal+',
-      label: 'Canal+',
-      bg: '#09090b',
-      fg: '#ffffff',
-      svg: '<svg viewBox="0 0 24 24" width="22" height="22"><rect x="2.5" y="2.5" width="19" height="19" rx="3" fill="none" stroke="#fff" stroke-width="1.8"/><path d="M12 7v10M7 12h10" stroke="#fff" stroke-width="2.4" stroke-linecap="square"/></svg>'
-    },
-    {
-      id: 'OCS',
-      label: 'OCS',
-      bg: '#F58220',
-      fg: '#111114',
-      svg: '<svg viewBox="0 0 24 24" width="24" height="24"><text x="12" y="14.5" text-anchor="middle" fill="#111" font-size="8.2" font-weight="900" font-family="sans-serif">OCS</text></svg>'
-    },
-    {
-      id: 'TF1+',
-      label: 'TF1+',
-      bg: 'linear-gradient(135deg, #6D28D9, #EC4899)',
-      fg: '#ffffff',
-      svg: '<svg viewBox="0 0 24 24" width="24" height="24"><text x="12" y="14.5" text-anchor="middle" fill="#fff" font-size="7.2" font-weight="900" font-family="sans-serif">TF1+</text></svg>'
-    },
-    {
-      id: 'M6+',
-      label: 'M6+',
-      bg: '#0b0e11',
-      fg: '#00E096',
-      svg: '<svg viewBox="0 0 24 24" width="24" height="24"><text x="12" y="14.5" text-anchor="middle" fill="#00E096" font-size="7.8" font-weight="900" font-family="sans-serif">M6+</text></svg>'
-    },
-    {
-      id: 'France.tv',
-      label: 'France.tv',
-      bg: 'linear-gradient(135deg, #002395, #0b1636)',
-      fg: '#ffffff',
-      svg: '<svg viewBox="0 0 24 24" width="22" height="22"><circle cx="7" cy="12" r="2.2" fill="#fff"/><circle cx="12.5" cy="12" r="2.2" fill="#3B82F6"/><circle cx="18" cy="12" r="2.2" fill="#EF4444"/></svg>'
-    },
-    {
-      id: 'Arte',
-      label: 'Arte',
-      bg: '#FA481C',
-      fg: '#ffffff',
-      svg: '<svg viewBox="0 0 24 24" width="24" height="24"><text x="12" y="14.5" text-anchor="middle" fill="#fff" font-size="7.6" font-weight="900" font-family="sans-serif">arte</text></svg>'
-    },
-    {
-      id: 'Crunchyroll',
-      label: 'Crunchyroll',
-      bg: '#F47521',
-      fg: '#ffffff',
-      svg: '<svg viewBox="0 0 24 24" width="22" height="22"><circle cx="12" cy="12" r="7.5" fill="#fff"/><circle cx="13.5" cy="11" r="4.5" fill="#F47521"/><circle cx="14.5" cy="10.2" r="1.8" fill="#fff"/></svg>'
-    },
-    {
-      id: 'Anime Digital Network',
-      label: 'ADN',
-      bg: '#0099FF',
-      fg: '#ffffff',
-      svg: '<svg viewBox="0 0 24 24" width="24" height="24"><text x="12" y="14.5" text-anchor="middle" fill="#fff" font-size="8" font-weight="900" font-family="sans-serif">ADN</text></svg>'
-    },
-    {
-      id: 'MUBI',
-      label: 'MUBI',
-      bg: '#001489',
-      fg: '#ffffff',
-      svg: '<svg viewBox="0 0 24 24" width="22" height="22"><circle cx="7.5" cy="8.5" r="1.7" fill="#fff"/><circle cx="12.5" cy="8.5" r="1.7" fill="#fff"/><circle cx="10" cy="12.5" r="1.7" fill="#fff"/><circle cx="15" cy="12.5" r="1.7" fill="#fff"/><circle cx="7.5" cy="16.5" r="1.7" fill="#fff"/><circle cx="12.5" cy="16.5" r="1.7" fill="#fff"/></svg>'
-    },
-    {
-      id: 'Rakuten TV',
-      label: 'Rakuten TV',
-      bg: '#FFE500',
-      fg: '#111114',
-      svg: '<svg viewBox="0 0 24 24" width="22" height="22"><text x="12" y="14" text-anchor="middle" fill="#111" font-size="11" font-weight="900" font-family="sans-serif">R</text><path d="M7 17h10" stroke="#111" stroke-width="2" stroke-linecap="round"/></svg>'
-    },
+    { id: 'Netflix', label: 'Netflix', logo: 'assets/platforms/netflix.png' },
+    { id: 'Prime Video', label: 'Prime Video', logo: 'assets/platforms/prime.png' },
+    { id: 'Disney+', label: 'Disney+', logo: 'assets/platforms/disney.png' },
+    { id: 'Apple TV+', label: 'Apple TV+', logo: 'assets/platforms/appletv.png' },
+    { id: 'Max (HBO)', label: 'Max', logo: 'assets/platforms/max.png' },
+    { id: 'Paramount+', label: 'Paramount+', logo: 'assets/platforms/paramount.png' },
+    { id: 'Canal+', label: 'Canal+', logo: 'assets/platforms/canal.png' },
+    { id: 'OCS', label: 'OCS', logo: 'assets/platforms/ocs.png' },
+    { id: 'TF1+', label: 'TF1+', logo: 'assets/platforms/tf1plus.png' },
+    { id: 'M6+', label: 'M6+', logo: 'assets/platforms/m6plus.png' },
+    { id: 'France.tv', label: 'France.tv', logo: 'assets/platforms/francetv.png' },
+    { id: 'Arte', label: 'Arte', logo: 'assets/platforms/arte.png' },
+    { id: 'Crunchyroll', label: 'Crunchyroll', logo: 'assets/platforms/crunchyroll.png' },
+    { id: 'Anime Digital Network', label: 'ADN', logo: 'assets/platforms/adn.png' },
+    { id: 'MUBI', label: 'MUBI', logo: 'assets/platforms/mubi.png' },
+    { id: 'Rakuten TV', label: 'Rakuten TV', logo: 'assets/platforms/rakuten.png' },
     {
       id: 'Cinevo Original',
       label: 'Cinevo',
-      bg: '#E01B24',
-      fg: '#ffffff',
-      svg: '<svg viewBox="0 0 24 24" width="22" height="22"><polygon points="8,5 19,12 8,19" fill="#fff"/></svg>'
+      svg: '<svg viewBox="0 0 24 24" width="26" height="26"><polygon points="8,5 19,12 8,19" fill="#fff"/></svg>'
     }
   ];
 
@@ -386,8 +288,11 @@
 
   function renderPlatformMark(platformName) {
     const p = STREAMING_PLATFORMS.find((x) => x.id.toLowerCase() === String(platformName || '').toLowerCase());
-    if (p) {
-      return `<span class="platform-mark" style="background:${p.bg}; color:${p.fg};">${p.svg}</span>`;
+    if (p?.logo) {
+      return `<span class="platform-mark"><img src="${p.logo}" alt="${escapeHtml(p.label)}" loading="lazy" /></span>`;
+    }
+    if (p?.svg) {
+      return `<span class="platform-mark" style="background:#E01B24; color:#fff;">${p.svg}</span>`;
     }
     const abbr = (platformName || 'C').slice(0, 2).toUpperCase();
     return `<span class="platform-mark" style="background:#E01B24; color:#ffffff;">${escapeHtml(abbr)}</span>`;
@@ -396,19 +301,19 @@
   function renderPlatformHubHtml(activePlatform) {
     return `
       <section class="platform-hub-section">
-        <div class="row-header" style="margin-bottom:0.65rem;">
-          <h2 class="row-title" style="font-size:1.1rem;"><span class="row-title-accent"></span>Plateformes de streaming</h2>
-          ${activePlatform !== 'Toutes' ? `<button type="button" class="btn btn-ghost btn-sm" data-platform-pick="Toutes" style="font-size:0.78rem;">Tout afficher</button>` : ''}
+        <div class="row-header" style="margin-bottom:0.75rem;">
+          <h2 class="row-title" style="font-size:1.15rem;"><span class="row-title-accent"></span>Plateformes de streaming</h2>
+          ${activePlatform !== 'Toutes' ? `<button type="button" class="btn btn-ghost btn-sm" data-platform-pick="Toutes" style="font-size:0.82rem;">Tout afficher</button>` : ''}
         </div>
         <div class="platform-hub-track">
           <button type="button" class="platform-logo-pill ${activePlatform === 'Toutes' ? 'active' : ''}" data-platform-pick="Toutes">
-            <span class="platform-mark" style="background:rgba(224,27,36,0.28); color:#fff;">★</span>
+            <span class="platform-mark" style="background:linear-gradient(135deg, #E01B24, #6b0f1a); color:#fff;">★</span>
             <span>Toutes</span>
           </button>
           ${STREAMING_PLATFORMS.map(
             (p) => `
             <button type="button" class="platform-logo-pill ${activePlatform === p.id ? 'active' : ''}" data-platform-pick="${escapeHtml(p.id)}">
-              <span class="platform-mark" style="background:${p.bg}; color:${p.fg};">${p.svg}</span>
+              ${p.logo ? `<span class="platform-mark"><img src="${p.logo}" alt="${escapeHtml(p.label)}" loading="lazy" /></span>` : `<span class="platform-mark" style="background:#E01B24; color:#fff;">${p.svg}</span>`}
               <span>${escapeHtml(p.label)}</span>
             </button>
           `
