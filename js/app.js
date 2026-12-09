@@ -1484,8 +1484,12 @@
                 <input class="form-input" id="admPoster" type="text" value="assets/posters/hero-eclipse.jpg" />
               </div>
               <div class="form-group">
-                <label class="form-label" for="admStream">URL du flux vidéo (MP4)</label>
-                <input class="form-input" id="admStream" type="url" placeholder="https://.../video.mp4" />
+                <label class="form-label" for="admStream">URL du flux vidéo VF (MP4 / YouTube)</label>
+                <input class="form-input" id="admStream" type="url" placeholder="https://.../video-vf.mp4" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="admStreamVo">URL du flux vidéo VO (optionnel)</label>
+                <input class="form-input" id="admStreamVo" type="url" placeholder="https://.../video-vo.mp4" />
               </div>
               <div class="form-group" style="grid-column: 1 / -1;">
                 <label class="form-label" for="admSynopsis">Synopsis</label>
@@ -1591,19 +1595,20 @@
               document.getElementById('admSynopsis').value = info.synopsis;
               document.getElementById('adminAddMediaForm')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 
-              // Récupérer automatiquement la vidéo / bande-annonce officielle TMDB si aucun flux perso n'est saisi
+              // Récupérer automatiquement les vidéos officielles TMDB (VF + VO)
               try {
-                let vRes = await fetch(`https://api.themoviedb.org/3/${info.mediaType}/${info.tmdbId}/videos?api_key=${encodeURIComponent(key)}&language=fr-FR`);
-                let vData = await vRes.json();
-                let yt = (vData.results || []).find((v) => v.site === 'YouTube');
-                if (!yt) {
-                  vRes = await fetch(`https://api.themoviedb.org/3/${info.mediaType}/${info.tmdbId}/videos?api_key=${encodeURIComponent(key)}&language=en-US`);
-                  vData = await vRes.json();
-                  yt = (vData.results || []).find((v) => v.site === 'YouTube');
-                }
-                if (yt?.key) {
-                  document.getElementById('admStream').value = `https://www.youtube.com/embed/${yt.key}?autoplay=1&rel=0`;
-                }
+                const [frRes, enRes] = await Promise.all([
+                  fetch(`https://api.themoviedb.org/3/${info.mediaType}/${info.tmdbId}/videos?api_key=${encodeURIComponent(key)}&language=fr-FR`),
+                  fetch(`https://api.themoviedb.org/3/${info.mediaType}/${info.tmdbId}/videos?api_key=${encodeURIComponent(key)}&language=en-US`)
+                ]);
+                const frData = await frRes.json();
+                const enData = await enRes.json();
+                const ytFr = (frData.results || []).find((v) => v.site === 'YouTube');
+                const ytEn = (enData.results || []).find((v) => v.site === 'YouTube');
+                const vfUrl = ytFr?.key ? `https://www.youtube.com/embed/${ytFr.key}?autoplay=1&rel=0` : (ytEn?.key ? `https://www.youtube.com/embed/${ytEn.key}?autoplay=1&rel=0` : '');
+                const voUrl = ytEn?.key ? `https://www.youtube.com/embed/${ytEn.key}?autoplay=1&rel=0` : vfUrl;
+                document.getElementById('admStream').value = vfUrl;
+                document.getElementById('admStreamVo').value = voUrl;
               } catch {
                 // Ignore si pas de vidéo TMDB disponible
               }
@@ -1635,6 +1640,7 @@
         poster: document.getElementById('admPoster').value.trim() || 'assets/posters/hero-eclipse.jpg',
         backdrop: document.getElementById('admPoster').value.trim() || 'assets/posters/hero-eclipse.jpg',
         streamUrl: document.getElementById('admStream').value.trim(),
+        streamUrlVo: document.getElementById('admStreamVo')?.value.trim() || '',
         synopsis: document.getElementById('admSynopsis').value.trim()
       };
       const updatedCustom = [newItem, ...customItems];
@@ -2322,16 +2328,18 @@
 
     const maxScreens = getMaxScreens();
     const activeScreens = getActiveScreens();
+    let currentLang = state.user?.settings?.audioLang === 'Version Originale' ? 'VO' : 'VF';
     const resolutionText = isFree
       ? '720p'
       : upscale4K.active
       ? '4K UHD'
       : item.quality;
-    const audioLabel = isFree
-      ? 'Audio : Français (Stéréo)'
-      : /dolby atmos/i.test(item.quality || '')
-      ? 'Audio : Français (Dolby Atmos)'
-      : 'Audio : Français (Haute Fidélité)';
+    const getAudioLabel = () => {
+      const langTxt = currentLang === 'VO' ? 'Version Originale (VO)' : 'Français (VF)';
+      if (isFree) return `Audio : ${langTxt} (Stéréo)`;
+      return /dolby atmos/i.test(item.quality || '') ? `Audio : ${langTxt} (Dolby Atmos)` : `Audio : ${langTxt} (Haute Fidélité)`;
+    };
+    const audioLabel = getAudioLabel();
 
     const qualityLabel = isFree ? '720p' : `${resolutionText}${hdrEnabled ? ` • ${hdrProfile.label}` : ''}`;
     const adBanner = isFree
@@ -2342,7 +2350,9 @@
       ? adSlots.map((pct, i) => `<span class="player-ad-marker" style="left:${pct}%" title="Publicité ${i + 1}/${totalAds}"></span>`).join('')
       : '';
 
-    const streamUrl = item.streamUrl || window.NOCTURNE_AD_CONFIG?.demoStreamUrl || '';
+    const streamUrlVf = item.streamUrl || window.NOCTURNE_AD_CONFIG?.demoStreamUrl || '';
+    const streamUrlVo = item.streamUrlVo || streamUrlVf;
+    const streamUrl = currentLang === 'VO' ? streamUrlVo : streamUrlVf;
     const isYoutubeEmbed = /youtube\.com\/embed\//i.test(streamUrl);
     const videoStageHtml = adsActive
       ? `<video class="player-video-ad" id="adVideoPlayer" src="${firstAd.videoUrl}" autoplay muted playsinline></video>`
@@ -2420,7 +2430,10 @@
                   </div>
                   <span id="playerStatusText">${adsActive ? `Annonce ${firstAd.brand} (${currentAdIndex}/${totalAds})` : 'Lecture en cours'}</span>
                 </div>
-                <span>${escapeHtml(audioLabel)} • ${escapeHtml(qualityLabel)}</span>
+                <div style="display:flex; align-items:center; gap:0.75rem;">
+                  <button type="button" class="btn btn-secondary btn-sm" id="playerLangSwitchBtn" style="padding:0.22rem 0.65rem; font-size:0.74rem;" title="Changer de langue (VF / VO)">${currentLang}</button>
+                  <span id="playerAudioQualityText">${escapeHtml(audioLabel)} • ${escapeHtml(qualityLabel)}</span>
+                </div>
               </div>
             </div>
           </div>
@@ -2462,7 +2475,26 @@
     function updateVolumeUI(val) {
       const pct = Math.max(0, Math.min(100, Number(val)));
       if (pct > 0) lastNonZeroVol = pct;
-      if (volSlider) {
+      const langSwitchBtn = document.getElementById('playerLangSwitchBtn');
+    const audioQualityText = document.getElementById('playerAudioQualityText');
+    const iframePlayer = document.getElementById('mainIframePlayer');
+    if (langSwitchBtn) {
+      langSwitchBtn.addEventListener('click', () => {
+        currentLang = currentLang === 'VF' ? 'VO' : 'VF';
+        langSwitchBtn.textContent = currentLang;
+        if (audioQualityText) audioQualityText.textContent = `${getAudioLabel()} • ${qualityLabel}`;
+        const nextUrl = currentLang === 'VO' ? streamUrlVo : streamUrlVf;
+        if (iframePlayer && nextUrl) iframePlayer.src = nextUrl;
+        else if (mainVideo && nextUrl) {
+          const t = mainVideo.currentTime || 0;
+          mainVideo.src = nextUrl;
+          mainVideo.currentTime = t;
+          if (state.isPlaying) mainVideo.play().catch(() => {});
+        }
+      });
+    }
+
+    if (volSlider) {
         volSlider.value = pct;
         volSlider.style.setProperty('--vol', `${pct}%`);
       }
@@ -2479,6 +2511,25 @@
             ? '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>'
             : '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>';
       }
+    }
+
+    const langSwitchBtn = document.getElementById('playerLangSwitchBtn');
+    const audioQualityText = document.getElementById('playerAudioQualityText');
+    const iframePlayer = document.getElementById('mainIframePlayer');
+    if (langSwitchBtn) {
+      langSwitchBtn.addEventListener('click', () => {
+        currentLang = currentLang === 'VF' ? 'VO' : 'VF';
+        langSwitchBtn.textContent = currentLang;
+        if (audioQualityText) audioQualityText.textContent = `${getAudioLabel()} • ${qualityLabel}`;
+        const nextUrl = currentLang === 'VO' ? streamUrlVo : streamUrlVf;
+        if (iframePlayer && nextUrl) iframePlayer.src = nextUrl;
+        else if (mainVideo && nextUrl) {
+          const t = mainVideo.currentTime || 0;
+          mainVideo.src = nextUrl;
+          mainVideo.currentTime = t;
+          if (state.isPlaying) mainVideo.play().catch(() => {});
+        }
+      });
     }
 
     if (volSlider) {
