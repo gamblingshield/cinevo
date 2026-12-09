@@ -4353,14 +4353,10 @@ ON CONFLICT (email) DO NOTHING;`;
       ? `${item.title} — ${episodeObj.num} : ${episodeObj.title}`
       : item.title;
     const isTouchDevice = Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
-    const isVimeoSource = /player\.vimeo\.com\/video\//i.test(streamUrl);
-    const vimeoMaskHtml = isVimeoSource
-      ? `<div id="vimeoIconsMask" aria-hidden="true" style="position:absolute; top:52px; right:8px; width:54px; height:172px; z-index:6; background:rgba(7,6,7,0.92); border-radius:10px; pointer-events:auto;"></div>`
-      : '';
     const videoStageHtml = adsActive
       ? `<video class="player-video-ad" id="adVideoPlayer" src="${firstAd.videoUrl}" autoplay muted playsinline></video>`
       : isEmbedSource
-      ? `<iframe class="player-video-ad" id="mainIframePlayer" src="${streamUrl}" title="${escapeHtml(displayTitle)}" allow="autoplay; encrypted-media; fullscreen; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen style="border:0; z-index:4;"></iframe>${vimeoMaskHtml}`
+      ? `<iframe class="player-video-ad" id="mainIframePlayer" src="${streamUrl}" title="${escapeHtml(displayTitle)}" allow="autoplay; encrypted-media; fullscreen; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen style="border:0; z-index:4;"></iframe>`
       : streamUrl
       ? `<video class="player-video-ad" id="mainVideoPlayer" ${isHlsSource ? '' : `src="${streamUrl}"`} ${isTouchDevice ? 'controls' : ''} autoplay playsinline webkit-playsinline loop></video>`
       : '';
@@ -4669,7 +4665,6 @@ ON CONFLICT (email) DO NOTHING;`;
       const useEmbed = isEmbedPlayerUrl(playUrl);
       const useHls = /\.m3u8(\?.*)?$/i.test(playUrl);
 
-      const oldMask = document.getElementById('vimeoIconsMask');
       if (useEmbed) {
         destroyHlsInstance();
         if (oldVideo) oldVideo.remove();
@@ -4688,18 +4683,7 @@ ON CONFLICT (email) DO NOTHING;`;
           iframe.addEventListener('error', () => showPlayerError('Impossible de charger le lecteur intégré Hovod.'));
           playerStage.insertBefore(iframe, playerStage.querySelector('.player-overlay-ui'));
         }
-        const isVimeoNow = /player\.vimeo\.com\/video\//i.test(playUrl);
-        if (isVimeoNow && !oldMask) {
-          const mask = document.createElement('div');
-          mask.id = 'vimeoIconsMask';
-          mask.setAttribute('aria-hidden', 'true');
-          mask.style.cssText = 'position:absolute; top:52px; right:8px; width:54px; height:172px; z-index:6; background:rgba(7,6,7,0.92); border-radius:10px; pointer-events:auto;';
-          playerStage.insertBefore(mask, playerStage.querySelector('.player-overlay-ui'));
-        } else if (!isVimeoNow && oldMask) {
-          oldMask.remove();
-        }
       } else {
-        if (oldMask) oldMask.remove();
         if (oldIframe) oldIframe.remove();
         let targetVideo = oldVideo;
         if (!targetVideo) {
