@@ -332,7 +332,11 @@
     if (watchBtn) {
       e.stopPropagation();
       const item = CATALOG.find((i) => i.id === watchBtn.getAttribute('data-quick-watch'));
-      if (item) handleWatchRequest(item);
+      const resumeEpNum = watchBtn.getAttribute('data-resume-ep');
+      const epObj = resumeEpNum && Array.isArray(item?.episodes)
+        ? item.episodes.find((ep) => ep.num === resumeEpNum) || null
+        : (item?.episodes?.[0] || null);
+      if (item) handleWatchRequest(item, epObj);
     }
   });
 
@@ -649,7 +653,72 @@
     window._top10GlideRaf = requestAnimationFrame(tick);
   }
 
+  const WATCH_HISTORY_KEY = 'cinevo_watch_history_v1';
+
+  function loadWatchHistory() {
+    try {
+      const raw = localStorage.getItem(WATCH_HISTORY_KEY);
+      const list = raw ? JSON.parse(raw) : [];
+      return Array.isArray(list) ? list : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function getWatchHistoryEntry(itemId, episodeNum = null) {
+    return loadWatchHistory().find(
+      (h) => h.id === itemId && (!episodeNum || !h.episodeNum || h.episodeNum === episodeNum)
+    ) || null;
+  }
+
+  function saveWatchProgress(item, episodeObj = null, currentTime = 0, duration = 0) {
+    if (!item || item.isTrailer) return;
+    const list = loadWatchHistory();
+    const epNum = episodeObj?.num || null;
+    const existingIdx = list.findIndex((h) => h.id === item.id && (h.episodeNum || null) === epNum);
+    const prev = existingIdx >= 0 ? list[existingIdx] : null;
+    const t = Number(currentTime) || prev?.currentTime || 0;
+    const d = Number(duration) || prev?.duration || 0;
+    const pct = d > 0 ? Math.min(98, Math.max(5, Math.round((t / d) * 100))) : (prev?.progressPct || 12);
+    const remainingMin = d > 0 ? Math.max(1, Math.round((d - t) / 60)) : null;
+    const entry = {
+      id: item.id,
+      episodeNum: epNum,
+      episodeTitle: episodeObj?.title || null,
+      currentTime: t,
+      duration: d,
+      progressPct: pct,
+      remainingLabel: remainingMin ? `Il reste ${remainingMin} min` : (epNum ? `${epNum} • En cours` : 'En cours'),
+      updatedAt: Date.now()
+    };
+    if (existingIdx >= 0) list.splice(existingIdx, 1);
+    list.unshift(entry);
+    try {
+      localStorage.setItem(WATCH_HISTORY_KEY, JSON.stringify(list.slice(0, 15)));
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
   function renderHeroSection(heroItem, eyebrowText, score = '8.6') {
+    if (!heroItem) {
+      return `
+        <section class="hero-section">
+          <div class="hero-backdrop">
+            <img src="assets/posters/hero-eclipse.jpg" alt="Cinevo" />
+            <div class="hero-vignette"></div>
+            <div class="hero-diagonal-beam" aria-hidden="true"></div>
+          </div>
+          <div class="hero-content">
+            <div class="hero-inner">
+              <div style="font-family: var(--font-display); font-size: 0.72rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--crimson); margin-bottom: 0.35rem;">${escapeHtml(eyebrowText)}</div>
+              <h1 class="hero-title">VOTRE CATALOGUE CINEVO</h1>
+              <p class="hero-synopsis">Ajoutez vos films et séries dans le Studio Admin pour les afficher ici avec leur bande-annonce et leur flux vidéo.</p>
+            </div>
+          </div>
+        </section>
+      `;
+    }
     return `
       <section class="hero-section">
         <div class="hero-backdrop">
@@ -690,8 +759,13 @@
   }
 
   function renderHomePage() {
-    const heroItem = CATALOG[0];
-    const continueItems = CATALOG.filter((i) => typeof i.continueProgress === 'number');
+    const heroItem = CATALOG[0] || null;
+    const continueEntries = loadWatchHistory()
+      .map((entry) => {
+        const item = CATALOG.find((i) => i.id === entry.id);
+        return item ? { item, entry } : null;
+      })
+      .filter(Boolean);
     const top10Items = [...CATALOG]
       .sort((a, b) => {
         const hitsDiff = (tracker.titleHits?.[b.title] || 0) - (tracker.titleHits?.[a.title] || 0);
@@ -704,36 +778,33 @@
     const seriesItems = CATALOG.filter((i) => i.type === 'serie');
     const filmsItems = CATALOG.filter((i) => i.type === 'film');
 
-    appRoot.innerHTML = `
-      ${renderHeroSection(heroItem, 'CINEVO ORIGINAL', '8.6')}
-
-      <div class="catalog-container">
-        <!-- Continue Watching (overlapping bottom of hero like reference photo) -->
+    const continueHtml = continueEntries.length
+      ? `
         <section class="cw-overlap-section">
           <div class="row-header" style="margin-bottom: 0.85rem;">
-            <h2 class="row-title" style="font-size: 1.05rem; font-weight: 600;">Continue Watching</h2>
+            <h2 class="row-title" style="font-size: 1.05rem; font-weight: 600;">Reprendre la lecture</h2>
           </div>
           <div class="carousel-track">
-            ${continueItems
+            ${continueEntries
               .map(
-                (item) => `
-              <article class="cw-card" data-quick-watch="${item.id}">
+                ({ item, entry }) => `
+              <article class="cw-card" data-quick-watch="${item.id}" ${entry.episodeNum ? `data-resume-ep="${escapeHtml(entry.episodeNum)}"` : ''}>
                 <div class="cw-thumb">
                   <img src="${item.backdrop}" alt="${escapeHtml(item.title)}" loading="lazy" />
-                  <span class="cw-time-pill">${escapeHtml((item.continueLabel || '').split('•').pop().replace('Il reste ', '').trim() || '24 min')}</span>
+                  <span class="cw-time-pill">${escapeHtml(entry.remainingLabel)}</span>
                   <div class="cw-play-badge">
                     <div class="cw-play-circle">
                       <svg width="20" height="20" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"/></svg>
                     </div>
                   </div>
                   <div class="cw-progress-track">
-                    <div class="cw-progress-fill" style="width: ${item.continueProgress}%"></div>
+                    <div class="cw-progress-fill" style="width: ${entry.progressPct || 12}%"></div>
                   </div>
                 </div>
                 <div class="cw-info">
                   <div>
                     <div class="cw-title">${escapeHtml(item.title)}</div>
-                    <div class="cw-sub">${escapeHtml(item.continueLabel)}</div>
+                    <div class="cw-sub">${escapeHtml(entry.episodeNum ? `${entry.episodeNum}${entry.episodeTitle ? ` • ${entry.episodeTitle}` : ''}` : entry.remainingLabel)}</div>
                   </div>
                 </div>
               </article>
@@ -742,12 +813,15 @@
               .join('')}
           </div>
         </section>
+      `
+      : '';
 
-        <!-- Top 10 avec grands numéros rouges -->
+    const top10Html = top10Items.length
+      ? `
         <section class="row-section" style="margin-top: 1.5rem;">
           <div class="row-header">
             <div class="top10-header-lockup">
-              <span class="top10-giant-title">TOP 10</span>
+              <span class="top10-giant-title">TOP ${top10Items.length}</span>
               <div class="top10-sub-stack">
                 <span>CONTENUS</span>
                 <span>DU JOUR</span>
@@ -769,18 +843,19 @@
               .join('')}
           </div>
         </section>
+      `
+      : '';
 
-        <!-- Tendances -->
-        ${renderPosterRow('Tendances du moment', trendingItems, 'films')}
+    appRoot.innerHTML = `
+      ${renderHeroSection(heroItem, 'CINEVO ORIGINAL', '8.6')}
 
-        <!-- Nouveautés -->
-        ${renderPosterRow('Nouveautés à l’affiche', newItems, 'films')}
-
-        <!-- Séries -->
-        ${renderPosterRow('Séries Originales & Acclamées', seriesItems, 'series')}
-
-        <!-- Films -->
-        ${renderPosterRow('Cinéma Nocturne & Thrillers', filmsItems, 'films')}
+      <div class="catalog-container">
+        ${continueHtml}
+        ${top10Html}
+        ${trendingItems.length ? renderPosterRow('Tendances du moment', trendingItems, 'films') : ''}
+        ${newItems.length ? renderPosterRow('Nouveautés à l’affiche', newItems, 'films') : ''}
+        ${seriesItems.length ? renderPosterRow('Séries Originales & Acclamées', seriesItems, 'series') : ''}
+        ${filmsItems.length ? renderPosterRow('Films', filmsItems, 'films') : ''}
       </div>
     `;
   }
@@ -858,8 +933,9 @@
     });
 
     const heroByRoute = {
-      films: { item: CATALOG.find((i) => i.id === 'dune-deuxieme-partie') || CATALOG[0], label: 'CINEVO CINÉMA • SÉLECTION OFFICIELLE', score: '8.8', topSub: 'FILMS' },
-      series: { item: CATALOG.find((i) => i.id === 'severance') || CATALOG[10], label: 'CINEVO SÉRIES • ACCLAMÉ PAR LA CRITIQUE', score: '8.9', topSub: 'SÉRIES' }
+      films: { item: CATALOG.find((i) => i.type === 'film') || CATALOG[0] || null, label: 'CINEVO CINÉMA • SÉLECTION OFFICIELLE', score: '8.8', topSub: 'FILMS' },
+      series: { item: CATALOG.find((i) => i.type === 'serie') || CATALOG[0] || null, label: 'CINEVO SÉRIES • ACCLAMÉ PAR LA CRITIQUE', score: '8.9', topSub: 'SÉRIES' },
+      decouverte: { item: CATALOG[0] || null, label: 'CINEVO • CATALOGUE', score: '8.6', topSub: 'CONTENUS' }
     };
 
     const routeCfg = heroByRoute[state.route] || heroByRoute.decouverte;
@@ -904,6 +980,9 @@
       ${renderHeroSection(routeCfg.item, routeCfg.label, routeCfg.score)}
 
       <div class="catalog-container">
+        ${
+          rankedSubset.length
+            ? `
         <section class="cw-overlap-section" style="margin-bottom: 2.5rem;">
           <div class="row-header">
             <div class="top10-header-lockup">
@@ -928,7 +1007,9 @@
               )
               .join('')}
           </div>
-        </section>
+        </section>`
+            : `<p style="color:var(--text-muted); padding:2rem 0;">Aucun programme dans cette catégorie pour le moment.</p>`
+        }
 
         ${
           state.route === 'decouverte'
@@ -1183,6 +1264,7 @@
     const fallbackDemo = window.NOCTURNE_AD_CONFIG?.demoStreamUrl || '';
     const trailerItem = {
       ...item,
+      isTrailer: true,
       title: `${item.title} — Bande-annonce`,
       streamUrl: vfUrl || fallbackDemo,
       streamUrlVo: voUrl || vfUrl || fallbackDemo,
@@ -2997,7 +3079,7 @@
 
             <div>
               <div class="player-timeline">
-                <div class="player-timeline-fill" style="width: ${item.continueProgress || 12}%"></div>
+                <div class="player-timeline-fill" id="playerTimelineFill" style="width: ${(!item.isTrailer && getWatchHistoryEntry(item.id, episodeObj?.num || null)?.progressPct) || 12}%"></div>
                 ${adMarkersHtml}
               </div>
               <div class="player-controls-row">
@@ -3032,6 +3114,48 @@
     const icon = document.getElementById('playerPlayIcon');
     const statusText = document.getElementById('playerStatusText');
     const mainVideo = document.getElementById('mainVideoPlayer');
+    const timelineFill = document.getElementById('playerTimelineFill');
+    const savedWatch = !item.isTrailer ? getWatchHistoryEntry(item.id, episodeObj?.num || null) : null;
+
+    if (!item.isTrailer) {
+      saveWatchProgress(item, episodeObj, savedWatch?.currentTime || 0, savedWatch?.duration || 0);
+    }
+
+    function bindWatchHistory(videoEl) {
+      if (!videoEl || item.isTrailer || videoEl.dataset.watchBound) return;
+      videoEl.dataset.watchBound = '1';
+      let lastSavedAt = 0;
+      videoEl.addEventListener('loadedmetadata', () => {
+        if (savedWatch?.currentTime > 3 && videoEl.duration > savedWatch.currentTime + 5) {
+          videoEl.currentTime = savedWatch.currentTime;
+        }
+      });
+      videoEl.addEventListener('timeupdate', () => {
+        if (videoEl.duration > 0 && timelineFill) {
+          timelineFill.style.width = `${Math.min(100, Math.round((videoEl.currentTime / videoEl.duration) * 100))}%`;
+        }
+        const now = Date.now();
+        if (now - lastSavedAt > 4000) {
+          lastSavedAt = now;
+          saveWatchProgress(item, episodeObj, videoEl.currentTime, videoEl.duration);
+        }
+      });
+      videoEl.addEventListener('pause', () => {
+        saveWatchProgress(item, episodeObj, videoEl.currentTime, videoEl.duration);
+      });
+    }
+
+    if (mainVideo) bindWatchHistory(mainVideo);
+
+    modalRoot.querySelector('[data-close-modal]')?.addEventListener('click', () => {
+      const activeVid = document.getElementById('mainVideoPlayer');
+      if (activeVid && !item.isTrailer) {
+        saveWatchProgress(item, episodeObj, activeVid.currentTime || 0, activeVid.duration || 0);
+      }
+      if (state.route === 'accueil') {
+        setTimeout(() => render(), 50);
+      }
+    });
 
     if (toggleBtn) {
       toggleBtn.addEventListener('click', () => {
@@ -3228,6 +3352,7 @@
           playerStage.insertBefore(targetVideo, playerStage.querySelector('.player-overlay-ui'));
           if (!isFree) applyAudioProfile(targetVideo, false);
           attachVideoFallback(targetVideo);
+          bindWatchHistory(targetVideo);
         }
         if (useHls) {
           attachHlsToVideo(targetVideo, playUrl);
