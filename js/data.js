@@ -4,6 +4,8 @@
  */
 
 window.NOCTURNE_AD_CONFIG = {
+  // Mettez adsEnabled à true pour réactiver les coupures publicitaires sur l'Offre Gratuite
+  adsEnabled: false,
   // Identifiant éditeur Google AdSense (ex. "ca-pub-1234567890123456")
   adsenseClientId: '',
   // URL de tag VAST (Google Ad Manager / IMA) pour les coupures vidéo de l'Offre Gratuite

@@ -1555,10 +1555,12 @@
           const tmdbCache = hits.map((h) => {
             const mappedGenre = (h.genre_ids || []).map((id) => TMDB_GENRE_MAP[id]).find(Boolean) || 'Drame';
             return {
+              tmdbId: h.id,
               title: h.title || h.name,
               year: (h.release_date || h.first_air_date || '2025').slice(0, 4),
               poster: h.poster_path ? `https://image.tmdb.org/t/p/w500${h.poster_path}` : 'assets/posters/hero-eclipse.jpg',
               type: h.media_type === 'tv' ? 'serie' : 'film',
+              mediaType: h.media_type,
               genre: mappedGenre,
               synopsis: h.overview || 'Résumé importé depuis TMDB.'
             };
@@ -1577,7 +1579,7 @@
             .join('');
 
           tmdbResultsBox.querySelectorAll('[data-tmdb-idx]').forEach((btn) => {
-            btn.addEventListener('click', () => {
+            btn.addEventListener('click', async () => {
               const info = tmdbCache[Number(btn.getAttribute('data-tmdb-idx'))];
               if (!info) return;
               document.getElementById('admTitle').value = info.title;
@@ -1588,6 +1590,23 @@
               document.getElementById('admPoster').value = info.poster;
               document.getElementById('admSynopsis').value = info.synopsis;
               document.getElementById('adminAddMediaForm')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+              // Récupérer automatiquement la vidéo / bande-annonce officielle TMDB si aucun flux perso n'est saisi
+              try {
+                let vRes = await fetch(`https://api.themoviedb.org/3/${info.mediaType}/${info.tmdbId}/videos?api_key=${encodeURIComponent(key)}&language=fr-FR`);
+                let vData = await vRes.json();
+                let yt = (vData.results || []).find((v) => v.site === 'YouTube');
+                if (!yt) {
+                  vRes = await fetch(`https://api.themoviedb.org/3/${info.mediaType}/${info.tmdbId}/videos?api_key=${encodeURIComponent(key)}&language=en-US`);
+                  vData = await vRes.json();
+                  yt = (vData.results || []).find((v) => v.site === 'YouTube');
+                }
+                if (yt?.key) {
+                  document.getElementById('admStream').value = `https://www.youtube.com/embed/${yt.key}?autoplay=1&rel=0`;
+                }
+              } catch {
+                // Ignore si pas de vidéo TMDB disponible
+              }
             });
           });
         } catch {
@@ -2250,10 +2269,11 @@
   function openPlayerModal(item) {
     state.isPlaying = true;
     const isFree = state.user?.plan === 'free';
+    const adsActive = isFree && Boolean(window.NOCTURNE_AD_CONFIG?.adsEnabled);
     const durationMin = parseDurationMinutes(item.duration);
-    const adSlots = computeAdSlotsForDuration(durationMin);
+    const adSlots = adsActive ? computeAdSlotsForDuration(durationMin) : [];
     const totalAds = adSlots.length;
-    let currentAdIndex = isFree ? 1 : 0;
+    let currentAdIndex = adsActive ? 1 : 0;
     const hdrProfile = detectDeviceHdrProfile(item);
     let hdrEnabled = !isFree && hdrProfile.supported;
     const upscale4K = detectUpscale4K(item, isFree);
@@ -2315,21 +2335,24 @@
 
     const qualityLabel = isFree ? '720p' : `${resolutionText}${hdrEnabled ? ` • ${hdrProfile.label}` : ''}`;
     const adBanner = isFree
-      ? `<div class="player-ad-banner"><span style="color:#f5b942; font-weight:700;">OFFRE GRATUITE</span> • ${totalAds} coupures pub • Écran ${activeScreens.length}/${maxScreens} • <button id="playerUpgradeBtn" style="background:none; border:none; color:#fff; text-decoration:underline; cursor:pointer; font-weight:600;">Passer en Premium</button></div>`
+      ? `<div class="player-ad-banner"><span style="color:#f5b942; font-weight:700;">OFFRE GRATUITE</span> • ${adsActive ? `${totalAds} coupures pub • ` : 'Pubs en pause • '}Écran ${activeScreens.length}/${maxScreens} • <button id="playerUpgradeBtn" style="background:none; border:none; color:#fff; text-decoration:underline; cursor:pointer; font-weight:600;">Passer en Premium</button></div>`
       : '';
 
-    const adMarkersHtml = isFree
+    const adMarkersHtml = adsActive
       ? adSlots.map((pct, i) => `<span class="player-ad-marker" style="left:${pct}%" title="Publicité ${i + 1}/${totalAds}"></span>`).join('')
       : '';
 
     const streamUrl = item.streamUrl || window.NOCTURNE_AD_CONFIG?.demoStreamUrl || '';
-    const videoStageHtml = isFree
+    const isYoutubeEmbed = /youtube\.com\/embed\//i.test(streamUrl);
+    const videoStageHtml = adsActive
       ? `<video class="player-video-ad" id="adVideoPlayer" src="${firstAd.videoUrl}" autoplay muted playsinline></video>`
+      : isYoutubeEmbed
+      ? `<iframe class="player-video-ad" id="mainIframePlayer" src="${streamUrl}" title="${escapeHtml(item.title)}" allow="autoplay; encrypted-media; fullscreen" allowfullscreen style="border:0; z-index:4;"></iframe>`
       : streamUrl
       ? `<video class="player-video-ad" id="mainVideoPlayer" src="${streamUrl}" autoplay playsinline loop></video>`
       : '';
 
-    const centerStageHtml = isFree
+    const centerStageHtml = adsActive
       ? `
         <div class="player-ad-hud" id="playerAdCard" style="justify-content: flex-end; gap: 0.75rem; padding-bottom: 0.5rem;">
           <div style="display:flex; align-items:flex-end; justify-content:space-between; gap:1rem; flex-wrap:wrap;">
@@ -2349,6 +2372,8 @@
           </div>
         </div>
       `
+      : isYoutubeEmbed
+      ? `<div></div>`
       : `
         <button class="player-center-btn" id="playerPlayToggle" aria-label="Lecture / Pause">
           <svg id="playerPlayIcon" width="28" height="28" viewBox="0 0 24 24" fill="currentColor">
@@ -2390,10 +2415,10 @@
                         <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
                       </svg>
                     </button>
-                    <input type="range" class="player-vol-slider" id="playerVolSlider" min="0" max="100" value="${isFree ? 0 : 80}" style="--vol: ${isFree ? 0 : 80}%" aria-label="Volume" />
-                    <span class="player-vol-pct" id="playerVolPct">${isFree ? '0%' : '80%'}</span>
+                    <input type="range" class="player-vol-slider" id="playerVolSlider" min="0" max="100" value="${adsActive ? 0 : 80}" style="--vol: ${adsActive ? 0 : 80}%" aria-label="Volume" />
+                    <span class="player-vol-pct" id="playerVolPct">${adsActive ? '0%' : '80%'}</span>
                   </div>
-                  <span id="playerStatusText">${isFree ? `Annonce ${firstAd.brand} (${currentAdIndex}/${totalAds})` : 'Lecture en cours'}</span>
+                  <span id="playerStatusText">${adsActive ? `Annonce ${firstAd.brand} (${currentAdIndex}/${totalAds})` : 'Lecture en cours'}</span>
                 </div>
                 <span>${escapeHtml(audioLabel)} • ${escapeHtml(qualityLabel)}</span>
               </div>
