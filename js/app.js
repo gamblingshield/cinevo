@@ -488,7 +488,7 @@
   }
 
   function hasPremiumFeatures() {
-    return state.user?.plan === 'premium' || !window.NOCTURNE_PAYMENT_CONFIG?.premiumAvailable;
+    return state.user?.plan === 'premium';
   }
 
   function hasProfileImage(profile) {
@@ -1048,9 +1048,7 @@
   }
 
   function renderPosterCard(item) {
-    const badgeHtml = item.isNew
-      ? `<span class="poster-badge new">Nouveau</span>`
-      : '';
+    const badgeHtml = '';
     const plat = getItemPlatform(item);
     const platBadgeHtml = plat && plat !== 'Cinevo Original'
       ? `<span class="poster-platform-badge" title="${escapeHtml(plat)}">${renderPlatformMark(plat)}</span>`
@@ -1598,11 +1596,21 @@
     openPlayerModal(item, episodeObj);
   }
 
-  function openAdGateModal(item, episodeObj = null) {
-    const requiredClicks = Math.max(1, Number(window.NOCTURNE_AD_CONFIG?.adGateClicks || 4));
-    const partnerLinks = Array.isArray(window.NOCTURNE_AD_CONFIG?.adGateLinks)
+  function loadAdGateLinks() {
+    try {
+      const saved = JSON.parse(localStorage.getItem('cinevo_ad_links_v1') || 'null');
+      if (Array.isArray(saved) && saved.filter(Boolean).length) {
+        return saved.map((u) => String(u).trim()).filter(Boolean);
+      }
+    } catch {}
+    return Array.isArray(window.NOCTURNE_AD_CONFIG?.adGateLinks)
       ? window.NOCTURNE_AD_CONFIG.adGateLinks.filter(Boolean)
       : [];
+  }
+
+  function openAdGateModal(item, episodeObj = null) {
+    const requiredClicks = Math.max(1, Number(window.NOCTURNE_AD_CONFIG?.adGateClicks || 4));
+    const partnerLinks = loadAdGateLinks();
     let clicksDone = 0;
     const epLabel = episodeObj ? ` — ${episodeObj.num}` : '';
 
@@ -1674,6 +1682,45 @@
     }
   }
 
+  function openForgotPasswordModal(prefillEmail = '') {
+    openModal(`
+      <div class="modal-card narrow">
+        <button class="modal-close" data-close-modal aria-label="Fermer">✕</button>
+        <div class="auth-panel" style="gap: 1rem;">
+          <div>
+            <div style="font-size:0.74rem; font-weight:700; letter-spacing:0.12em; text-transform:uppercase; color:#f3c4cc;">Récupération de compte</div>
+            <h2 style="font-family:var(--font-display); font-size:1.35rem; font-weight:800; margin-top:0.25rem;">Mot de passe oublié ?</h2>
+            <p style="font-size:0.86rem; color:var(--text-secondary); margin-top:0.35rem; line-height:1.5;">
+              Entrez votre adresse e-mail pour recevoir un lien sécurisé de réinitialisation de mot de passe.
+            </p>
+          </div>
+          <form id="forgotPwdForm">
+            <div class="form-group">
+              <label class="form-label" for="forgotEmailInput">Adresse e-mail</label>
+              <input class="form-input" id="forgotEmailInput" type="email" value="${escapeHtml(prefillEmail)}" placeholder="votre@email.fr" required />
+            </div>
+            <div id="forgotStatusMsg" style="font-size:0.84rem; margin-bottom:0.75rem;" hidden></div>
+            <button type="submit" class="btn btn-primary btn-block" id="forgotSubmitBtn">Envoyer le lien de réinitialisation</button>
+          </form>
+        </div>
+      </div>
+    `);
+
+    document.getElementById('forgotPwdForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = document.getElementById('forgotEmailInput').value.trim().toLowerCase();
+      const msgEl = document.getElementById('forgotStatusMsg');
+      const btnEl = document.getElementById('forgotSubmitBtn');
+      if (!email || !msgEl) return;
+      if (btnEl) btnEl.disabled = true;
+      await supabaseAuth('recover', { email });
+      msgEl.style.color = '#7ce8a6';
+      msgEl.textContent = 'Si un compte est associé à cette adresse e-mail, un lien de réinitialisation vient d’être envoyé.';
+      msgEl.hidden = false;
+      if (btnEl) btnEl.disabled = false;
+    });
+  }
+
   function openAuthModal(defaultTab = 'register', contextItem = state.pendingWatchItem) {
     const contextBanner = contextItem
       ? `
@@ -1707,7 +1754,10 @@
               <input class="form-input" id="authEmail" name="email" type="email" autocomplete="username" placeholder="camille@exemple.fr" required />
             </div>
             <div class="form-group">
-              <label class="form-label" for="authPassword">Mot de passe</label>
+              <div style="display:flex; justify-content:space-between; align-items:center;">
+                <label class="form-label" for="authPassword">Mot de passe</label>
+                <button type="button" id="forgotPwdBtn" style="display:${defaultTab === 'login' ? 'inline-block' : 'none'}; background:none; border:none; color:#f3c4cc; font-size:0.78rem; text-decoration:underline; cursor:pointer; padding:0;">Mot de passe oublié ?</button>
+              </div>
               <div style="position:relative; display:flex; align-items:center;">
                 <input class="form-input" id="authPassword" name="password" type="password" autocomplete="current-password" placeholder="••••••••" required minlength="6" style="padding-right: 2.7rem;" />
                 <button type="button" id="togglePwdBtn" aria-label="Afficher / masquer le mot de passe" style="position:absolute; right:0.65rem; background:none; border:none; color:var(--text-secondary); cursor:pointer; font-size:0.85rem;">👁</button>
@@ -1736,11 +1786,20 @@
       });
     }
 
+    const forgotPwdBtn = document.getElementById('forgotPwdBtn');
+    if (forgotPwdBtn) {
+      forgotPwdBtn.addEventListener('click', () => {
+        const prefill = document.getElementById('authEmail')?.value.trim() || '';
+        openForgotPasswordModal(prefill);
+      });
+    }
+
     modalRoot.querySelectorAll('[data-auth-tab]').forEach((tab) => {
       tab.addEventListener('click', () => {
         currentTab = tab.getAttribute('data-auth-tab');
         modalRoot.querySelectorAll('[data-auth-tab]').forEach((t) => t.classList.toggle('active', t === tab));
         nameGroup.style.display = currentTab === 'register' ? 'block' : 'none';
+        if (forgotPwdBtn) forgotPwdBtn.style.display = currentTab === 'login' ? 'inline-block' : 'none';
         submitBtn.textContent = currentTab === 'register' ? 'Créer mon compte et continuer' : 'Se connecter';
         errorEl.hidden = true;
       });
@@ -1870,9 +1929,9 @@
                 <p style="font-size: 0.88rem; color: var(--text-muted);">Regardez tout le catalogue gratuitement.</p>
                 <div class="plan-price">0 € <span>/ mois</span></div>
                 <ul class="plan-features">
-                  <li><span class="plan-check">✓</span><span>Publicités (déverrouillage en 4 clics)</span></li>
-                  <li><span class="plan-check">✓</span><span>${window.NOCTURNE_PAYMENT_CONFIG?.premiumAvailable ? '1 écran par appareil' : '5 écrans simultanés (offert pendant la pause Premium)'}</span></li>
-                  <li><span class="plan-check">✓</span><span>${window.NOCTURNE_PAYMENT_CONFIG?.premiumAvailable ? 'Qualité plafonnée à 720p' : 'Qualité 4K &amp; HDR automatique (offert pendant la pause Premium)'}</span></li>
+                  <li><span class="plan-check">✓</span><span>4 publicités (déverrouillage en 4 clics)</span></li>
+                  <li><span class="plan-check">✓</span><span>1 écran par compte</span></li>
+                  <li><span class="plan-check">✓</span><span>Qualité 1080p normal</span></li>
                 </ul>
               </div>
               <button class="btn btn-secondary btn-lg btn-block" id="chooseFreePlanBtn">
@@ -1981,10 +2040,14 @@
   }
 
   const PROFILE_WALLPAPERS = [
-    { id: 'eclipse', label: 'Nuit Parisienne', src: 'assets/posters/hero-eclipse.jpg' },
-    { id: 'abysse', label: 'Abysse Pourpre', src: 'assets/posters/poster-abysse.jpg' },
-    { id: 'opera', label: 'Opéra Nocturne', src: 'assets/posters/poster-opera.jpg' },
-    { id: 'neige', label: 'Neige Écarlate', src: 'assets/posters/poster-neige.jpg' }
+    { id: 'girl-1', label: 'Luna (Fille)', src: 'assets/avatars/girl-1.svg' },
+    { id: 'girl-2', label: 'Chloé (Fille)', src: 'assets/avatars/girl-2.svg' },
+    { id: 'girl-3', label: 'Maya (Fille)', src: 'assets/avatars/girl-3.svg' },
+    { id: 'girl-4', label: 'Léa (Fille)', src: 'assets/avatars/girl-4.svg' },
+    { id: 'boy-1', label: 'Lucas (Garçon)', src: 'assets/avatars/boy-1.svg' },
+    { id: 'boy-2', label: 'Léo (Garçon)', src: 'assets/avatars/boy-2.svg' },
+    { id: 'boy-3', label: 'Théo (Garçon)', src: 'assets/avatars/boy-3.svg' },
+    { id: 'boy-4', label: 'Max (Garçon)', src: 'assets/avatars/boy-4.svg' }
   ];
 
   let adminListFilter = 'all'; // 'all' | 'film' | 'serie'
@@ -2204,9 +2267,76 @@
                 : `<p style="font-size:0.86rem; color:var(--text-muted);">Aucun programme enregistré dans cette catégorie.</p>`
             }
           </div>
+          <div class="profile-box full-width">
+            <div class="profile-box-title">
+              <span>Comptes inscrits (Vue anonymisée — Sans e-mail ni mot de passe)</span>
+              <span class="meta-badge">${loadAccounts().length} compte(s)</span>
+            </div>
+            <p style="font-size:0.82rem; color:var(--text-muted); margin-bottom:0.85rem;">
+              Par confidentialité, aucune adresse e-mail ni aucun mot de passe n'est affiché. Vous pouvez passer n'importe quel membre en Premium manuellement sans paiement.
+            </p>
+            ${loadAccounts()
+              .map(
+                (acc, idx) => `
+              <div class="setting-row" style="gap:0.75rem; flex-wrap:wrap;">
+                <span><strong>Membre #${idx + 1} — ${escapeHtml(acc.name || 'Utilisateur')}</strong></span>
+                <span style="display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap;">
+                  <span class="meta-badge">${acc.role === 'admin' ? 'Administrateur' : 'Membre'}</span>
+                  <span class="meta-badge accent">${acc.plan === 'premium' ? 'Premium' : 'Gratuit'}</span>
+                  <button type="button" class="btn btn-sm ${acc.plan === 'premium' ? 'btn-ghost' : 'btn-primary'}" data-toggle-plan-idx="${idx}">
+                    ${acc.plan === 'premium' ? 'Remettre en Gratuit' : 'Passer en Premium'}
+                  </button>
+                </span>
+              </div>
+            `
+              )
+              .join('')}
+          </div>
+
+          <div class="profile-box full-width">
+            <div class="profile-box-title">
+              <span>Liens publicitaires partenaires (4 clics — Offre Gratuite)</span>
+              <span class="meta-badge">${loadAdGateLinks().length} lien(s)</span>
+            </div>
+            <p style="font-size:0.82rem; color:var(--text-muted); margin-bottom:0.65rem;">
+              Collez vos propres URLs publicitaires rémunérées (1 lien par ligne). Chaque clic sur le déverrouillage ouvre un de ces liens dans un nouvel onglet.
+            </p>
+            <textarea class="form-textarea" id="admAdLinksInput" rows="3" placeholder="https://votre-lien-partenaire-1.com&#10;https://votre-lien-partenaire-2.com">${escapeHtml(loadAdGateLinks().join('\n'))}</textarea>
+            <div style="display:flex; align-items:center; gap:0.75rem; margin-top:0.65rem;">
+              <button type="button" class="btn btn-primary btn-sm" id="admSaveAdLinksBtn">Enregistrer les liens pub</button>
+              <span id="admAdLinksSavedMsg" style="font-size:0.82rem; color:#7ce8a6;" hidden>Liens publicitaires enregistrés ✓</span>
+            </div>
+          </div>
         </div>
       </section>
     `;
+
+    appRoot.querySelectorAll('[data-toggle-plan-idx]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.getAttribute('data-toggle-plan-idx'));
+        const accounts = loadAccounts();
+        const target = accounts[idx];
+        if (!target) return;
+        const nextPlan = target.plan === 'premium' ? 'free' : 'premium';
+        const updatedAcc = { ...target, plan: nextPlan };
+        saveAccountRecord(updatedAcc);
+        if (state.user && String(state.user.email || '').toLowerCase() === String(target.email || '').toLowerCase()) {
+          saveUser({ ...state.user, plan: nextPlan });
+        }
+        renderAdminPage();
+      });
+    });
+
+    document.getElementById('admSaveAdLinksBtn')?.addEventListener('click', () => {
+      const raw = document.getElementById('admAdLinksInput')?.value || '';
+      const links = raw
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter(Boolean);
+      localStorage.setItem('cinevo_ad_links_v1', JSON.stringify(links));
+      const msg = document.getElementById('admAdLinksSavedMsg');
+      if (msg) msg.hidden = false;
+    });
 
     let admActorsList = [];
     const renderActorsTags = () => {
@@ -2571,7 +2701,7 @@
         rating: '16+',
         quality: document.getElementById('admQuality').value,
         genres: [document.getElementById('admGenre').value],
-        isNew: true,
+        isNew: false,
         isTrending: true,
         director: directorVal,
         cast: castArr,
@@ -2735,11 +2865,16 @@
             <div class="profile-box-title">
               <span>Personnaliser mon profil</span>
             </div>
-            <div class="form-group" style="margin-bottom:1.15rem; max-width:420px;">
+            <div class="form-group" style="margin-bottom:1.15rem; max-width:480px;">
               <label class="form-label" for="renameProfileInput">Nom du profil actif</label>
-              <div style="display:flex; gap:0.5rem;">
-                <input class="form-input" id="renameProfileInput" type="text" value="${escapeHtml(activeProfile.name)}" maxlength="20" />
+              <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+                <input class="form-input" id="renameProfileInput" type="text" value="${escapeHtml(activeProfile.name)}" maxlength="20" style="flex:1; min-width:180px;" />
                 <button class="btn btn-secondary btn-sm" id="saveProfileNameBtn">Enregistrer</button>
+                ${
+                  profiles.length > 1
+                    ? `<button type="button" class="btn btn-ghost btn-sm" id="deleteActiveProfileBtn" style="color:#ff8596;">Supprimer ce profil</button>`
+                    : ''
+                }
               </div>
             </div>
             <div class="form-label" style="margin-bottom:0.55rem;">Image carrée du profil</div>
@@ -2811,6 +2946,15 @@
       saveUser({ ...state.user, profiles: updatedProfiles });
       renderProfilePage();
     });
+
+    const deleteActiveProfileBtn = document.getElementById('deleteActiveProfileBtn');
+    if (deleteActiveProfileBtn && profiles.length > 1) {
+      deleteActiveProfileBtn.addEventListener('click', () => {
+        const remaining = profiles.filter((p) => p.id !== activeProfile.id);
+        saveUser({ ...state.user, profiles: remaining, activeProfileId: remaining[0].id });
+        renderProfilePage();
+      });
+    }
 
     appRoot.querySelectorAll('[data-wp-id]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -2887,6 +3031,7 @@
               </div>
               <div id="generalSavedMsg" style="font-size:0.82rem; color:#7ce8a6; margin-bottom:0.75rem;" hidden>Modifications enregistrées.</div>
               <button type="submit" class="btn btn-primary btn-block">Enregistrer les informations</button>
+              <button type="button" class="btn btn-ghost btn-sm btn-block" id="settingsForgotPwdBtn" style="margin-top:0.5rem;">Mot de passe oublié ? Envoyer un lien de réinitialisation</button>
             </form>
           </div>
 
@@ -2910,6 +3055,10 @@
     `;
 
     document.getElementById('backFromSettingsBtn').addEventListener('click', () => setRoute('accueil'));
+
+    document.getElementById('settingsForgotPwdBtn')?.addEventListener('click', () => {
+      openForgotPasswordModal(state.user?.email || '');
+    });
 
     document.getElementById('generalAccountForm').addEventListener('submit', (e) => {
       e.preventDefault();
@@ -2967,8 +3116,8 @@
             <p style="color:var(--text-secondary); margin-bottom:1.25rem; line-height:1.65;">
               ${
                 isPremium
-                  ? 'Aucune publicité • Qualité maximale (4K Ultra HD, HDR automatique & Dolby Atmos) • Droit à 5 écrans / profils simultanés.'
-                  : 'Publicités pendant la lecture • Qualité plafonnée à 720p • 1 écran par appareil.'
+                  ? 'Aucune publicité pendant la lecture • Qualité maximale (4K Ultra HD, HDR automatique & Dolby Atmos) • Droit à 5 écrans / profils simultanés.'
+                  : '4 publicités pendant la lecture • Qualité 1080p normal • 1 écran par compte.'
               }
             </p>
             <div style="margin-bottom:1.25rem; font-size:0.88rem; color:var(--text-secondary);">
@@ -3010,13 +3159,16 @@
             <div style="font-size:0.74rem; font-weight:700; letter-spacing:0.12em; text-transform:uppercase; color:#ff8596;">Résiliation d'abonnement</div>
             <h2 style="font-family:var(--font-display); font-size:1.35rem; font-weight:800; margin-top:0.25rem;">Annuler l'abonnement Premium ?</h2>
             <p style="font-size:0.86rem; color:var(--text-secondary); margin-top:0.45rem; line-height:1.55;">
-              En annulant, votre compte repassera sur l'<strong>Offre Gratuite</strong> (avec publicités, qualité 720p et 1 écran lorsque l'offre payante est active).
+              En annulant, votre compte repassera immédiatement sur l'<strong>Offre Gratuite</strong> (4 publicités, qualité 1080p normal et 1 écran par compte).
             </p>
           </div>
           <label style="display:flex; align-items:flex-start; gap:0.6rem; padding:0.75rem; border-radius:var(--radius-sm); background:rgba(255,255,255,0.04); border:1px solid var(--border-subtle); cursor:pointer; font-size:0.84rem; line-height:1.45;">
             <input type="checkbox" id="cancelConfirmCheck" style="margin-top:0.2rem; accent-color:var(--crimson);" />
             <span>Je confirme être sûr(e) de vouloir annuler mon abonnement Premium.</span>
           </label>
+          <div id="cancelSubConfirmedBox" hidden style="padding:0.75rem; border-radius:var(--radius-sm); background:rgba(124,232,166,0.12); border:1px solid rgba(124,232,166,0.35); color:#7ce8a6; font-size:0.86rem; font-weight:600;">
+            Résiliation validée et enregistrée immédiatement en base de données ✓
+          </div>
           <div style="display:flex; gap:0.6rem; flex-wrap:wrap;">
             <button type="button" class="btn btn-secondary" data-close-modal style="flex:1;">Garder Premium</button>
             <button type="button" class="btn btn-primary" id="confirmCancelSubBtn" disabled style="flex:1; opacity:0.5; cursor:not-allowed;">Confirmer l'annulation</button>
@@ -3027,6 +3179,7 @@
 
     const checkEl = document.getElementById('cancelConfirmCheck');
     const confirmBtn = document.getElementById('confirmCancelSubBtn');
+    const confirmedBox = document.getElementById('cancelSubConfirmedBox');
     if (checkEl && confirmBtn) {
       checkEl.addEventListener('change', () => {
         confirmBtn.disabled = !checkEl.checked;
@@ -3036,9 +3189,16 @@
       confirmBtn.addEventListener('click', () => {
         if (!checkEl.checked) return;
         const profiles = state.user.profiles || [];
-        saveUser({ ...state.user, plan: 'free', profiles: profiles.slice(0, 1), activeProfileId: profiles[0]?.id });
-        closeModal();
-        renderSubscriptionPage();
+        const updatedUser = { ...state.user, plan: 'free', profiles: profiles.slice(0, 1), activeProfileId: profiles[0]?.id };
+        saveUser(updatedUser);
+        saveAccountRecord(updatedUser);
+        if (confirmedBox) confirmedBox.hidden = false;
+        confirmBtn.disabled = true;
+        confirmBtn.textContent = 'Annulé ✓';
+        setTimeout(() => {
+          closeModal();
+          renderSubscriptionPage();
+        }, 900);
       });
     }
   }
@@ -3147,7 +3307,7 @@
     const planText = isPremium
       ? 'Offre Premium (Sans publicité • 4K HDR • 5 écrans)'
       : state.user.plan === 'free'
-      ? 'Offre Gratuite (Min. 5 publicités • 1 écran/appareil • 720p max)'
+      ? 'Offre Gratuite (4 publicités • 1 écran/compte • 1080p normal)'
       : 'Aucune offre sélectionnée';
 
     openModal(`
@@ -3348,18 +3508,37 @@
     const clean = String(rawUrl || '').trim();
     if (!clean) return '';
 
-    // Conversion automatique des liens Vimeo (vimeo.com/ID, vimeo.com/ID/HASH, channels/.../ID) en lecteur intégré aux couleurs Cinevo
+    // Conversion automatique des liens Vimeo en lecteur épuré aux couleurs Cinevo (sans logo Vimeo, J'aime, Regarder plus tard ni IA)
+    const cleanVimeoParams = (urlStr) => {
+      try {
+        const u = new URL(urlStr);
+        u.searchParams.set('autoplay', '1');
+        u.searchParams.set('playsinline', '1');
+        u.searchParams.set('color', 'e01b24');
+        u.searchParams.set('title', '0');
+        u.searchParams.set('byline', '0');
+        u.searchParams.set('portrait', '0');
+        u.searchParams.set('vimeo_logo', '0');
+        u.searchParams.set('badge', '0');
+        u.searchParams.set('dnt', '1');
+        u.searchParams.set('like', '0');
+        u.searchParams.set('watchlater', '0');
+        u.searchParams.set('share', '0');
+        u.searchParams.set('transcript', '0');
+        return u.toString();
+      } catch {
+        return urlStr;
+      }
+    };
     const vimeoPlayerMatch = clean.match(/^https?:\/\/player\.vimeo\.com\/video\/(\d+)/i);
     if (vimeoPlayerMatch) {
-      let out = /playsinline=/i.test(clean) ? clean : `${clean}${clean.includes('?') ? '&' : '?'}playsinline=1`;
-      if (!/color=/i.test(out)) out += '&color=e01b24';
-      return out;
+      return cleanVimeoParams(clean);
     }
     const vimeoMatch = clean.match(/^https?:\/\/(?:www\.)?vimeo\.com\/(?:.*\/)?(\d+)(?:\/([a-zA-Z0-9]+))?(?:[?#].*)?$/i);
     if (vimeoMatch) {
       const id = vimeoMatch[1];
       const hash = vimeoMatch[2];
-      return `https://player.vimeo.com/video/${id}?autoplay=1&playsinline=1&color=e01b24&title=0&byline=0&portrait=0${hash ? `&h=${encodeURIComponent(hash)}` : ''}`;
+      return cleanVimeoParams(`https://player.vimeo.com/video/${id}${hash ? `?h=${encodeURIComponent(hash)}` : ''}`);
     }
 
     const parsed = parseHovodUrl(clean);
@@ -3550,8 +3729,8 @@
     const activeScreens = getActiveScreens();
     let currentLang = state.user?.settings?.audioLang === 'Version Originale' ? 'VO' : 'VF';
     const resolutionText = !perksUnlocked
-      ? '720p'
-      : (item.quality || '1080p Full HD');
+      ? '1080p Full HD'
+      : (item.quality || '4K UHD • HDR');
     const getAudioLabel = () => {
       const langTxt = currentLang === 'VO' ? 'Version Originale (VO)' : 'Français (VF)';
       if (!perksUnlocked) return `Audio : ${langTxt} (Stéréo)`;
@@ -3559,9 +3738,9 @@
     };
     const audioLabel = getAudioLabel();
 
-    const qualityLabel = !perksUnlocked ? '720p' : `${resolutionText}${hdrEnabled ? ` • ${hdrProfile.label}` : ''}`;
+    const qualityLabel = !perksUnlocked ? '1080p normal' : `${resolutionText}${hdrEnabled ? ` • ${hdrProfile.label}` : ''}`;
     const adBanner = isFree
-      ? `<div class="player-ad-banner"><span style="color:#f5b942; font-weight:700;">OFFRE GRATUITE</span> • Qualité max débloquée • Écran ${activeScreens.length}/${maxScreens}</div>`
+      ? `<div class="player-ad-banner"><span style="color:#f5b942; font-weight:700;">OFFRE GRATUITE</span> • 4 publicités • 1080p normal • Écran ${activeScreens.length}/${maxScreens}</div>`
       : '';
 
     const adMarkersHtml = adsActive
