@@ -1337,6 +1337,13 @@
         openAuthModal('register', contextItem);
         return;
       }
+      const stripeLink = window.NOCTURNE_PAYMENT_CONFIG?.stripePremiumLink;
+      if (stripeLink) {
+        const url = new URL(stripeLink);
+        if (state.user.email) url.searchParams.set('prefilled_email', state.user.email);
+        window.open(url.toString(), '_blank', 'noopener');
+        return;
+      }
       saveUser({ ...state.user, plan: 'premium' });
       if (state.pendingWatchItem) {
         openPlayerModal(state.pendingWatchItem);

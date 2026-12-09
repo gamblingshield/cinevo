@@ -27,6 +27,11 @@ window.NOCTURNE_DB_CONFIG = {
   supabaseAnonKey: ''
 };
 
+window.NOCTURNE_PAYMENT_CONFIG = {
+  // Créez un lien de paiement récurrent (19,99 €/mois) sur stripe.com et collez son URL ici :
+  stripePremiumLink: ''
+};
+
 window.NOCTURNE_CATALOG = [
   /* ==================== FILMS RÉELS ==================== */
   {
