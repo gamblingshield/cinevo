@@ -1495,8 +1495,9 @@
                 <label class="form-label" for="admSynopsis">Synopsis</label>
                 <input class="form-input" id="admSynopsis" type="text" placeholder="Résumé du programme..." required />
               </div>
-              <div style="grid-column: 1 / -1; display:flex; align-items:center; gap:1rem;">
+              <div style="grid-column: 1 / -1; display:flex; align-items:center; flex-wrap:wrap; gap:0.75rem;">
                 <button type="submit" class="btn btn-primary">Publier dans le catalogue</button>
+                <button type="button" class="btn btn-ghost" id="admResetFormBtn">Effacer le formulaire</button>
                 <span id="admSuccessMsg" style="font-size:0.84rem; color:#7ce8a6;" hidden>Programme ajouté au catalogue !</span>
               </div>
             </form>
@@ -1505,6 +1506,7 @@
           <div class="profile-box full-width">
             <div class="profile-box-title">
               <span>Programmes ajoutés (${customItems.length})</span>
+              ${customItems.length ? `<button type="button" class="btn btn-ghost btn-sm" id="admClearAllBtn" style="color:#ff8596;">Tout remettre à zéro</button>` : ''}
             </div>
             ${
               customItems.length
@@ -1526,6 +1528,33 @@
     `;
 
     document.getElementById('backFromAdminBtn').addEventListener('click', () => setRoute('accueil'));
+
+    const admResetFormBtn = document.getElementById('admResetFormBtn');
+    if (admResetFormBtn) {
+      admResetFormBtn.addEventListener('click', () => {
+        document.getElementById('adminAddMediaForm')?.reset();
+        document.getElementById('admTitle').value = '';
+        document.getElementById('admPoster').value = 'assets/posters/hero-eclipse.jpg';
+        document.getElementById('admStream').value = '';
+        if (document.getElementById('admStreamVo')) document.getElementById('admStreamVo').value = '';
+        document.getElementById('admSynopsis').value = '';
+        if (document.getElementById('tmdbQueryInput')) document.getElementById('tmdbQueryInput').value = '';
+        if (document.getElementById('tmdbResultsBox')) document.getElementById('tmdbResultsBox').innerHTML = '';
+      });
+    }
+
+    const admClearAllBtn = document.getElementById('admClearAllBtn');
+    if (admClearAllBtn) {
+      admClearAllBtn.addEventListener('click', async () => {
+        customItems.forEach((c) => {
+          const idx = CATALOG.findIndex((item) => item.id === c.id);
+          if (idx >= 0) CATALOG.splice(idx, 1);
+        });
+        saveCustomCatalog([]);
+        await supabaseRequest('cinevo_catalog?id=neq.__none__', { method: 'DELETE' });
+        renderAdminPage();
+      });
+    }
 
     const tmdbSearchBtn = document.getElementById('tmdbSearchBtn');
     const tmdbResultsBox = document.getElementById('tmdbResultsBox');
