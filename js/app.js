@@ -1569,6 +1569,10 @@
                 <label class="form-label" for="admPoster">URL de l'affiche (ou par défaut)</label>
                 <input class="form-input" id="admPoster" type="text" value="assets/posters/hero-eclipse.jpg" />
               </div>
+              <div class="form-group">
+                <label class="form-label" for="admStream">URL vidéo Vimeo</label>
+                <input class="form-input" id="admStream" type="url" placeholder="https://vimeo.com/123456789" />
+              </div>
               <div id="admEpisodeFields" style="grid-column: 1 / -1; display:none; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; padding: 0.85rem; border-radius: var(--radius-sm); background: rgba(255,255,255,0.03); border: 1px solid var(--border-subtle);">
                 <div class="form-group">
                   <label class="form-label" for="admSeasonNum">Saison n°</label>
@@ -2625,13 +2629,24 @@
   function normalizePlayableUrl(rawUrl) {
     const clean = String(rawUrl || '').trim();
     if (!clean) return '';
+
+    // Conversion automatique des liens Vimeo (vimeo.com/ID, vimeo.com/ID/HASH, channels/.../ID) en lecteur intégré
+    const vimeoPlayerMatch = clean.match(/^https?:\/\/player\.vimeo\.com\/video\/(\d+)/i);
+    if (vimeoPlayerMatch) return clean;
+    const vimeoMatch = clean.match(/^https?:\/\/(?:www\.)?vimeo\.com\/(?:.*\/)?(\d+)(?:\/([a-zA-Z0-9]+))?(?:[?#].*)?$/i);
+    if (vimeoMatch) {
+      const id = vimeoMatch[1];
+      const hash = vimeoMatch[2];
+      return `https://player.vimeo.com/video/${id}?autoplay=1&title=0&byline=0&portrait=0${hash ? `&h=${encodeURIComponent(hash)}` : ''}`;
+    }
+
     const parsed = parseHovodUrl(clean);
     if (parsed?.isHovod && parsed.embedUrl) return parsed.embedUrl;
     return clean;
   }
 
   function isEmbedPlayerUrl(url) {
-    return /youtube\.com\/embed\//i.test(url) || Boolean(parseHovodUrl(url)?.isHovod);
+    return /youtube\.com\/embed\//i.test(url) || /player\.vimeo\.com\/video\//i.test(url) || Boolean(parseHovodUrl(url)?.isHovod);
   }
 
   async function checkHovodAvailability(rawUrl) {
