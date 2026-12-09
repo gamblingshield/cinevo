@@ -609,6 +609,44 @@
     } else {
       renderDiscoverPage();
     }
+    startTop10AutoGlide();
+  }
+
+  function startTop10AutoGlide() {
+    if (window._top10GlideRaf) {
+      cancelAnimationFrame(window._top10GlideRaf);
+      window._top10GlideRaf = null;
+    }
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const tracks = Array.from(appRoot.querySelectorAll('[data-top10-marquee]'));
+    if (!tracks.length) return;
+
+    const states = tracks.map((track) => {
+      const s = { track, dir: 1, paused: false };
+      track.addEventListener('mouseenter', () => { s.paused = true; });
+      track.addEventListener('mouseleave', () => { s.paused = false; });
+      track.addEventListener('touchstart', () => { s.paused = true; }, { passive: true });
+      track.addEventListener('touchend', () => { s.paused = false; }, { passive: true });
+      return s;
+    });
+
+    const tick = () => {
+      let anyAlive = false;
+      states.forEach((s) => {
+        if (!document.body.contains(s.track)) return;
+        anyAlive = true;
+        if (s.paused) return;
+        const maxScroll = s.track.scrollWidth - s.track.clientWidth;
+        if (maxScroll <= 4) return;
+        s.track.scrollLeft += 0.55 * s.dir;
+        if (s.track.scrollLeft >= maxScroll - 1) s.dir = -1;
+        else if (s.track.scrollLeft <= 0) s.dir = 1;
+      });
+      if (anyAlive) {
+        window._top10GlideRaf = requestAnimationFrame(tick);
+      }
+    };
+    window._top10GlideRaf = requestAnimationFrame(tick);
   }
 
   function renderHeroSection(heroItem, eyebrowText, score = '8.6') {
@@ -716,7 +754,7 @@
               </div>
             </div>
           </div>
-          <div class="carousel-track">
+          <div class="carousel-track" data-top10-marquee="1">
             ${top10Items
               .map(
                 (item, idx) => `
@@ -876,7 +914,7 @@
               </div>
             </div>
           </div>
-          <div class="carousel-track">
+          <div class="carousel-track" data-top10-marquee="1">
             ${rankedSubset
               .map(
                 (item, idx) => `
