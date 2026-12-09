@@ -2441,21 +2441,236 @@ footer {
   }
 }
 
+@media (hover: none) {
+  .poster-card .poster-hover-overlay {
+    opacity: 1;
+    background: linear-gradient(180deg, transparent 50%, rgba(7, 6, 7, 0.82) 100%);
+  }
+}
+
+@media (max-width: 720px) {
+  .modal-overlay {
+    padding: 0.5rem;
+  }
+
+  .modal-card.player-modal {
+    width: 100%;
+    max-width: 100%;
+    border-radius: 10px;
+  }
+
+  .player-stage {
+    min-height: 240px;
+    aspect-ratio: 16 / 10;
+  }
+
+  .player-overlay-ui {
+    padding: 0.75rem 0.85rem;
+  }
+
+  .player-controls-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.55rem;
+  }
+
+  .player-controls-left {
+    justify-content: space-between;
+    width: 100%;
+  }
+
+  .player-vol-slider {
+    width: 82px;
+  }
+
+  .player-center-btn {
+    width: 56px;
+    height: 56px;
+  }
+}
+
 @media (max-width: 600px) {
+  .site-header {
+    padding: 0.75rem 1rem;
+  }
+
+  .header-inner {
+    gap: 0.5rem;
+  }
+
+  .header-actions {
+    gap: 0.45rem;
+  }
+
+  .search-box.open .search-input {
+    width: min(52vw, 200px);
+  }
+
   .hero-section {
-    min-height: 74vh;
-    padding-bottom: 3rem;
+    min-height: 70vh;
+    padding-bottom: 2.5rem;
+  }
+
+  .hero-content {
+    padding: 0 1rem;
+  }
+
+  .hero-title {
+    font-size: clamp(1.8rem, 8vw, 2.4rem);
+  }
+
+  .hero-actions {
+    flex-wrap: wrap;
+    gap: 0.6rem;
+  }
+
+  .carousel-track {
+    -webkit-overflow-scrolling: touch;
+    scroll-snap-type: x proximity;
+    gap: 0.75rem;
+  }
+
+  .poster-card {
+    flex: 0 0 144px;
+    scroll-snap-align: start;
+  }
+
+  .top10-card {
+    flex: 0 0 190px;
+    scroll-snap-align: start;
+  }
+
+  .continue-card {
+    flex: 0 0 245px;
+    scroll-snap-align: start;
   }
 
   .detail-body,
   .auth-panel,
   .plans-panel {
-    padding-left: 1.25rem;
-    padding-right: 1.25rem;
+    padding-left: 1.1rem;
+    padding-right: 1.1rem;
   }
 
   .discover-grid {
     grid-template-columns: repeat(2, 1fr);
-    gap: 1rem;
+    gap: 0.85rem;
+  }
+
+  .admin-form-grid,
+  .profile-grid {
+    grid-template-columns: 1fr !important;
+  }
+
+  .form-input {
+    font-size: 16px;
+  }
+
+  .btn,
+  .filter-pill,
+  .player-ad-skip-pill,
+  #playerSourcesBar .btn {
+    min-height: 36px;
+  }
+
+  .mobile-drawer a,
+  .mobile-drawer button {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+  }
+}
+
+@media (max-width: 380px) {
+  .discover-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.6rem;
+  }
+
+  .poster-card {
+    flex: 0 0 132px;
+  }
+
+  .top10-card {
+    flex: 0 0 172px;
+  }
+
+  .continue-card {
+    flex: 0 0 220px;
+  }
+
+  .hero-title {
+    font-size: 1.65rem;
+  }
+}
+
+@media (min-width: 601px) and (max-width: 1024px) {
+  .hero-section {
+    min-height: 72vh;
+  }
+
+  .discover-grid {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1.15rem;
+  }
+
+  .poster-card {
+    flex: 0 0 175px;
+  }
+
+  .modal-card.player-modal {
+    width: 96vw;
+    max-width: 96vw;
+  }
+}
+
+/* Smart TV / Grands écrans & navigation télécommande (D-pad / clavier) */
+:focus-visible {
+  outline: 3px solid var(--crimson-hover);
+  outline-offset: 3px;
+}
+
+@media (min-width: 1600px) {
+  html {
+    font-size: 18px;
+  }
+
+  .header-inner,
+  .hero-content,
+  .main-content {
+    max-width: 1720px;
+  }
+
+  .poster-card {
+    flex: 0 0 225px;
+  }
+
+  .top10-card {
+    flex: 0 0 285px;
+  }
+
+  .continue-card {
+    flex: 0 0 340px;
+  }
+
+  .discover-grid {
+    grid-template-columns: repeat(6, 1fr);
+    gap: 1.5rem;
+  }
+
+  .modal-card.player-modal {
+    max-width: 1440px;
+  }
+}
+
+@media (min-width: 2200px) {
+  html {
+    font-size: 21px;
+  }
+
+  .header-inner,
+  .hero-content,
+  .main-content {
+    max-width: 2040px;
   }
 }
