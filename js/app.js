@@ -25,6 +25,45 @@
 
   const CATALOG = [...loadCustomCatalog(), ...(window.NOCTURNE_CATALOG || [])];
 
+  function getSupabaseConfig() {
+    const cfg = window.NOCTURNE_DB_CONFIG || {};
+    if (cfg.supabaseUrl && cfg.supabaseAnonKey) {
+      return { url: cfg.supabaseUrl.replace(/\/+$/, ''), key: cfg.supabaseAnonKey };
+    }
+    return null;
+  }
+
+  async function supabaseRequest(path, options = {}) {
+    const sb = getSupabaseConfig();
+    if (!sb) return null;
+    try {
+      const res = await fetch(`${sb.url}/rest/v1/${path}`, {
+        ...options,
+        headers: {
+          apikey: sb.key,
+          Authorization: `Bearer ${sb.key}`,
+          'Content-Type': 'application/json',
+          Prefer: 'return=representation',
+          ...(options.headers || {})
+        }
+      });
+      if (!res.ok) return null;
+      return await res.json();
+    } catch {
+      return null;
+    }
+  }
+
+  async function syncCatalogFromSupabase() {
+    const rows = await supabaseRequest('cinevo_catalog?select=*&order=created_at.desc');
+    if (Array.isArray(rows) && rows.length) {
+      rows.forEach((r) => {
+        if (!CATALOG.some((c) => c.id === r.id)) CATALOG.unshift(r);
+      });
+      renderPage();
+    }
+  }
+
   async function hashPassword(pwd) {
     try {
       if (window.crypto?.subtle) {
@@ -1434,6 +1473,10 @@
       const updatedCustom = [newItem, ...customItems];
       saveCustomCatalog(updatedCustom);
       CATALOG.unshift(newItem);
+      supabaseRequest('cinevo_catalog', {
+        method: 'POST',
+        body: JSON.stringify(newItem)
+      });
       document.getElementById('admSuccessMsg').hidden = false;
       renderAdminPage();
     });
@@ -2400,4 +2443,5 @@
   // Initial Render
   renderAuthHeader();
   renderPage();
+  syncCatalogFromSupabase();
 })();
