@@ -577,6 +577,7 @@ ON CONFLICT (email) DO NOTHING;`;
 
     const cardEl = e.target.closest('[data-item-id]');
     if (cardEl && !e.target.closest('[data-quick-watch]') && !e.target.closest('[data-toggle-fav]')) {
+      if (cardEl.closest('[data-was-dragged="1"]')) return;
       const item = CATALOG.find((i) => i.id === cardEl.getAttribute('data-item-id'));
       if (item) openDetailModal(item);
       return;
@@ -584,6 +585,7 @@ ON CONFLICT (email) DO NOTHING;`;
 
     const watchBtn = e.target.closest('[data-quick-watch]');
     if (watchBtn) {
+      if (watchBtn.closest('[data-was-dragged="1"]')) return;
       e.stopPropagation();
       const item = CATALOG.find((i) => i.id === watchBtn.getAttribute('data-quick-watch'));
       const resumeEpNum = watchBtn.getAttribute('data-resume-ep');
@@ -876,6 +878,89 @@ ON CONFLICT (email) DO NOTHING;`;
       renderDiscoverPage();
     }
     startTop10AutoGlide();
+    initCarouselInteraction();
+  }
+
+  function initCarouselInteraction() {
+    const tracks = Array.from(appRoot.querySelectorAll('.carousel-track, .platform-hub-track'));
+    tracks.forEach((track) => {
+      // 1. Envelopper la piste pour ajouter les flèches souris Gauche / Droite sur PC
+      if (!track.parentElement?.classList.contains('carousel-wrap')) {
+        const wrap = document.createElement('div');
+        wrap.className = 'carousel-wrap';
+        track.parentNode.insertBefore(wrap, track);
+        wrap.appendChild(track);
+
+        const prevBtn = document.createElement('button');
+        prevBtn.type = 'button';
+        prevBtn.className = 'carousel-arrow-btn prev';
+        prevBtn.setAttribute('aria-label', 'Défiler à gauche');
+        prevBtn.innerHTML = '‹';
+
+        const nextBtn = document.createElement('button');
+        nextBtn.type = 'button';
+        nextBtn.className = 'carousel-arrow-btn next';
+        nextBtn.setAttribute('aria-label', 'Défiler à droite');
+        nextBtn.innerHTML = '›';
+
+        const syncArrows = () => {
+          const hasOverflow = track.scrollWidth > track.clientWidth + 8;
+          prevBtn.style.display = hasOverflow && track.scrollLeft > 8 ? 'grid' : 'none';
+          nextBtn.style.display = hasOverflow && track.scrollLeft + track.clientWidth < track.scrollWidth - 8 ? 'grid' : 'none';
+        };
+
+        prevBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const step = Math.max(260, Math.round(track.clientWidth * 0.75));
+          track.scrollBy({ left: -step, behavior: 'smooth' });
+        });
+        nextBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const step = Math.max(260, Math.round(track.clientWidth * 0.75));
+          track.scrollBy({ left: step, behavior: 'smooth' });
+        });
+
+        track.addEventListener('scroll', syncArrows, { passive: true });
+        window.addEventListener('resize', syncArrows);
+        wrap.appendChild(prevBtn);
+        wrap.appendChild(nextBtn);
+        requestAnimationFrame(syncArrows);
+      }
+
+      // 2. Glisser-déposer à la souris sur PC (Click & Drag)
+      if (track.dataset.dragBound) return;
+      track.dataset.dragBound = '1';
+      let isDown = false;
+      let startX = 0;
+      let scrollStart = 0;
+      let moved = false;
+
+      track.addEventListener('mousedown', (e) => {
+        if (e.button !== 0 || e.target.closest('button, a, input, select')) return;
+        isDown = true;
+        moved = false;
+        startX = e.pageX;
+        scrollStart = track.scrollLeft;
+        track.classList.add('is-dragging');
+      });
+
+      window.addEventListener('mousemove', (e) => {
+        if (!isDown) return;
+        const dx = e.pageX - startX;
+        if (Math.abs(dx) > 6) moved = true;
+        track.scrollLeft = scrollStart - dx;
+      });
+
+      window.addEventListener('mouseup', () => {
+        if (!isDown) return;
+        isDown = false;
+        track.classList.remove('is-dragging');
+        if (moved) {
+          track.setAttribute('data-was-dragged', '1');
+          setTimeout(() => track.removeAttribute('data-was-dragged'), 80);
+        }
+      });
+    });
   }
 
   function startTop10AutoGlide() {

@@ -913,14 +913,91 @@ footer {
   color: var(--crimson-hover);
 }
 
+.carousel-wrap {
+  position: relative;
+}
+
 .carousel-track {
   display: flex;
   gap: 1.15rem;
   overflow-x: auto;
   padding-bottom: 0.75rem;
   scroll-snap-type: x proximity;
+  scroll-behavior: smooth;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x pan-y;
+  overscroll-behavior-x: contain;
+  cursor: grab;
   scrollbar-width: none;
   -ms-overflow-style: none;
+}
+
+.carousel-track.is-dragging,
+.platform-hub-track.is-dragging {
+  cursor: grabbing;
+  scroll-behavior: auto;
+  scroll-snap-type: none;
+  user-select: none;
+}
+
+.carousel-track.is-dragging *,
+.platform-hub-track.is-dragging * {
+  user-select: none;
+}
+
+.platform-hub-track {
+  cursor: grab;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x pan-y;
+  overscroll-behavior-x: contain;
+}
+
+.carousel-arrow-btn {
+  position: absolute;
+  top: 42%;
+  transform: translateY(-50%);
+  z-index: 8;
+  width: 40px;
+  height: 64px;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(10, 9, 13, 0.78);
+  backdrop-filter: blur(8px);
+  color: #fff;
+  font-size: 1.55rem;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.2s ease, background 0.18s ease, transform 0.18s ease;
+}
+
+.carousel-wrap:hover .carousel-arrow-btn,
+.carousel-arrow-btn:focus-visible {
+  opacity: 1;
+}
+
+.carousel-arrow-btn:hover {
+  background: rgba(224, 27, 36, 0.85);
+  border-color: var(--crimson-border);
+}
+
+.carousel-arrow-btn.prev {
+  left: 0.25rem;
+}
+
+.carousel-arrow-btn.next {
+  right: 0.25rem;
+}
+
+@media (pointer: coarse) {
+  .carousel-arrow-btn {
+    display: none;
+  }
+  .carousel-track {
+    cursor: default;
+  }
 }
 
 .carousel-track::-webkit-scrollbar {
