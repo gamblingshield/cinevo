@@ -205,11 +205,11 @@ ON CONFLICT (email) DO NOTHING;`;
           email: key,
           name: r.name || prev.name || key.split('@')[0],
           role: key === DEFAULT_PREMIUM_ACCOUNT.email ? 'admin' : (r.role || prev.role || 'member'),
-          plan: key === DEFAULT_PREMIUM_ACCOUNT.email ? 'premium' : (r.plan || prev.plan || 'free')
+          plan: r.plan || prev.plan || (key === DEFAULT_PREMIUM_ACCOUNT.email ? 'premium' : 'free')
         });
       });
       localStorage.setItem(ACCOUNTS_KEY, JSON.stringify([...map.values()]));
-      if (state.route === 'admin') renderAdminPage();
+      if (state.route === 'comptes') renderAccountsAdminPage();
     } catch {
       // Ignore network errors
     }
@@ -258,7 +258,7 @@ ON CONFLICT (email) DO NOTHING;`;
     list = list
       .filter((a) => a.email.toLowerCase() !== 'premium@nocturne.fr')
       .map((a) =>
-        a.email.toLowerCase() === DEFAULT_PREMIUM_ACCOUNT.email ? { ...a, role: 'admin', plan: 'premium' } : a
+        a.email.toLowerCase() === DEFAULT_PREMIUM_ACCOUNT.email ? { ...a, role: 'admin' } : a
       );
     if (!list.some((a) => a.email.toLowerCase() === DEFAULT_PREMIUM_ACCOUNT.email)) {
       list = [DEFAULT_PREMIUM_ACCOUNT, ...list];
@@ -414,7 +414,6 @@ ON CONFLICT (email) DO NOTHING;`;
       const parsed = JSON.parse(raw);
       if (parsed?.email?.toLowerCase() === DEFAULT_PREMIUM_ACCOUNT.email) {
         parsed.role = 'admin';
-        parsed.plan = 'premium';
       }
       return parsed;
     } catch {
@@ -481,14 +480,14 @@ ON CONFLICT (email) DO NOTHING;`;
   });
 
   function setRoute(route) {
-    const allowed = ['accueil', 'films', 'series', 'profil', 'parametres', 'abonnement', 'admin'];
+    const allowed = ['accueil', 'films', 'series', 'profil', 'parametres', 'abonnement', 'admin', 'comptes'];
     state.route = allowed.includes(route) ? route : 'accueil';
-    if (['profil', 'parametres', 'abonnement', 'admin'].includes(state.route) && !state.user) {
+    if (['profil', 'parametres', 'abonnement', 'admin', 'comptes'].includes(state.route) && !state.user) {
       state.route = 'accueil';
       openAuthModal('login');
       return;
     }
-    if (state.route === 'admin' && state.user?.role !== 'admin') {
+    if ((state.route === 'admin' || state.route === 'comptes') && state.user?.role !== 'admin') {
       state.route = 'accueil';
     }
     trackEvent('page');
@@ -673,6 +672,10 @@ ON CONFLICT (email) DO NOTHING;`;
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
               <span>Studio Admin (Ajouter)</span>
             </button>
+            <button class="user-dropdown-item" data-dd-route="comptes" style="color:#ffd984;">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+              <span>Comptes inscrits</span>
+            </button>
             `
                 : ''
             }
@@ -828,6 +831,8 @@ ON CONFLICT (email) DO NOTHING;`;
       renderSubscriptionPage();
     } else if (state.route === 'admin') {
       renderAdminPage();
+    } else if (state.route === 'comptes') {
+      renderAccountsAdminPage();
     } else if (state.route === 'accueil') {
       renderHomePage();
     } else {
@@ -2090,8 +2095,9 @@ ON CONFLICT (email) DO NOTHING;`;
                 <p style="font-size: 0.88rem; color: var(--text-muted);">Regardez tout le catalogue gratuitement avec publicités.</p>
                 <div class="plan-price">0 € <span>/ mois</span></div>
                 <div class="sub-spec-list">
-                  <div class="sub-spec-row"><span>Publicités</span><strong>4 publicités (déverrouillage 4 clics)</strong></div>
+                  <div class="sub-spec-row"><span>Publicités</span><strong>Avec publicités</strong></div>
                   <div class="sub-spec-row"><span>Qualité vidéo</span><strong>1080p normal</strong></div>
+                  <div class="sub-spec-row"><span>HDR</span><strong>Non inclus</strong></div>
                   <div class="sub-spec-row"><span>Écrans simultanés</span><strong>1 écran par compte</strong></div>
                   <div class="sub-spec-row"><span>Avatars de profil</span><strong>Inclus</strong></div>
                 </div>
@@ -2431,45 +2437,6 @@ ON CONFLICT (email) DO NOTHING;`;
             }
           </div>
           <div class="profile-box full-width">
-            <div class="profile-box-title" style="flex-wrap:wrap; gap:0.75rem;">
-              <span>Comptes inscrits</span>
-              <div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
-                <span class="meta-badge">${loadAccounts().length} compte(s)</span>
-                <button type="button" class="btn btn-secondary btn-sm" id="admSyncMembersBtn">Actualiser Supabase</button>
-              </div>
-            </div>
-            ${
-              !supabaseMembersTableReady
-                ? `
-              <div style="padding:0.85rem 1rem; margin-bottom:0.9rem; border-radius:var(--radius-sm); background:rgba(245,185,66,0.08); border:1px solid rgba(245,185,66,0.35); font-size:0.82rem; color:#f4e3b8; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.65rem;">
-                <span>Pour importer automatiquement tous les anciens comptes créés dans Supabase Auth (sur d'autres appareils ou au début du projet), exécutez le script SQL dans votre éditeur Supabase :</span>
-                <button type="button" class="btn btn-secondary btn-sm" id="admCopyMembersSqlBtn">Copier le SQL Supabase</button>
-              </div>
-            `
-                : ''
-            }
-            ${loadAccounts()
-              .map(
-                (acc, idx) => `
-              <div class="setting-row" style="gap:0.75rem; flex-wrap:wrap;">
-                <div style="display:flex; flex-direction:column; gap:0.15rem;">
-                  <span><strong>Membre #${idx + 1} — ${escapeHtml(acc.name || 'Utilisateur')}</strong></span>
-                  <span style="font-size:0.82rem; color:var(--text-secondary);">${escapeHtml(acc.email || 'E-mail non renseigné')}</span>
-                </div>
-                <span style="display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap;">
-                  <span class="meta-badge">${acc.role === 'admin' ? 'Administrateur' : 'Membre'}</span>
-                  <span class="meta-badge accent">${acc.plan === 'premium' ? 'Premium' : 'Gratuit'}</span>
-                  <button type="button" class="btn btn-sm ${acc.plan === 'premium' ? 'btn-ghost' : 'btn-primary'}" data-toggle-plan-idx="${idx}">
-                    ${acc.plan === 'premium' ? 'Remettre en Gratuit' : 'Passer en Premium'}
-                  </button>
-                </span>
-              </div>
-            `
-              )
-              .join('')}
-          </div>
-
-          <div class="profile-box full-width">
             <div class="profile-box-title">
               <span>Liens publicitaires partenaires (4 clics — Offre Gratuite)</span>
               <span class="meta-badge">${loadAdGateLinks().length} lien(s)</span>
@@ -2486,37 +2453,6 @@ ON CONFLICT (email) DO NOTHING;`;
         </div>
       </section>
     `;
-
-    document.getElementById('admSyncMembersBtn')?.addEventListener('click', async () => {
-      await syncMembersFromSupabase();
-      renderAdminPage();
-    });
-
-    document.getElementById('admCopyMembersSqlBtn')?.addEventListener('click', async () => {
-      try {
-        await navigator.clipboard.writeText(MEMBERS_SQL_SETUP);
-        const b = document.getElementById('admCopyMembersSqlBtn');
-        if (b) b.textContent = 'SQL copié ✓';
-      } catch {
-        // Ignore clipboard errors
-      }
-    });
-
-    appRoot.querySelectorAll('[data-toggle-plan-idx]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const idx = Number(btn.getAttribute('data-toggle-plan-idx'));
-        const accounts = loadAccounts();
-        const target = accounts[idx];
-        if (!target) return;
-        const nextPlan = target.plan === 'premium' ? 'free' : 'premium';
-        const updatedAcc = { ...target, plan: nextPlan };
-        saveAccountRecord(updatedAcc);
-        if (state.user && String(state.user.email || '').toLowerCase() === String(target.email || '').toLowerCase()) {
-          saveUser({ ...state.user, plan: nextPlan });
-        }
-        renderAdminPage();
-      });
-    });
 
     document.getElementById('admSaveAdLinksBtn')?.addEventListener('click', () => {
       const raw = document.getElementById('admAdLinksInput')?.value || '';
@@ -3314,13 +3250,13 @@ ON CONFLICT (email) DO NOTHING;`;
               <span style="font-size:0.85rem; color:var(--text-secondary);">Écrans : <strong style="color:#fff;">${state.user.profiles.length} / ${maxScreens}</strong></span>
             </div>
             <div style="font-family:var(--font-display); font-size:1.35rem; font-weight:800;">
-              ${isPremium ? '19,99 € / mois — Sans engagement' : '0 € / mois — Financé par 4 publicités'}
+              ${isPremium ? '19,99 € / mois — Sans engagement' : '0 € / mois — Avec publicités'}
             </div>
             <div style="font-size:0.86rem; color:var(--text-secondary); margin-top:0.2rem;">
               ${
                 isPremium
                   ? 'Aucune publicité • Qualité 4K Ultra HD & HDR automatique • 5 écrans simultanés'
-                  : '4 publicités au lancement • Qualité 1080p normal • 1 écran par compte'
+                  : 'Avec publicités • Qualité 1080p normal • 1 écran par compte'
               }
             </div>
           </div>
@@ -3343,7 +3279,7 @@ ON CONFLICT (email) DO NOTHING;`;
               <p style="font-size:0.88rem; color:var(--text-muted);">Tout le catalogue Cinevo avec déverrouillage publicitaire.</p>
               <div class="plan-price">0 € <span>/ mois</span></div>
               <div class="sub-spec-list">
-                <div class="sub-spec-row"><span>Publicités</span><strong>4 publicités</strong></div>
+                <div class="sub-spec-row"><span>Publicités</span><strong>Avec publicités</strong></div>
                 <div class="sub-spec-row"><span>Résolution vidéo</span><strong>1080p normal</strong></div>
                 <div class="sub-spec-row"><span>HDR</span><strong>Non inclus</strong></div>
                 <div class="sub-spec-row"><span>Écrans simultanés</span><strong>1 écran par compte</strong></div>
@@ -3396,7 +3332,7 @@ ON CONFLICT (email) DO NOTHING;`;
               </tr>
               <tr>
                 <td>Publicités</td>
-                <td>4 publicités</td>
+                <td>Avec publicités</td>
                 <td class="sub-compare-premium-col">Aucune publicité</td>
               </tr>
               <tr>
@@ -3416,11 +3352,6 @@ ON CONFLICT (email) DO NOTHING;`;
               </tr>
               <tr>
                 <td>Avatars &amp; photo personnalisée</td>
-                <td>✓ Inclus</td>
-                <td class="sub-compare-premium-col">✓ Inclus</td>
-              </tr>
-              <tr>
-                <td>PC, Mobile, Tablette &amp; Smart TV</td>
                 <td>✓ Inclus</td>
                 <td class="sub-compare-premium-col">✓ Inclus</td>
               </tr>
@@ -3452,6 +3383,114 @@ ON CONFLICT (email) DO NOTHING;`;
         openCancelSubscriptionModal();
       });
     }
+  }
+
+  function renderAccountsAdminPage() {
+    if (!state.user || state.user.role !== 'admin') {
+      setRoute('accueil');
+      return;
+    }
+    const accounts = loadAccounts();
+
+    appRoot.innerHTML = `
+      <section class="profile-page">
+        <div class="profile-hero-banner">
+          <div>
+            <div style="font-size:0.75rem; font-weight:700; letter-spacing:0.12em; text-transform:uppercase; color:#ffd984;">Administration des membres</div>
+            <h1 style="font-family:var(--font-display); font-size:clamp(1.6rem, 3vw, 2.2rem); font-weight:800;">Comptes inscrits</h1>
+            <div style="font-size:0.86rem; color:var(--text-secondary);">Gérez manuellement le passage en Premium ou Gratuit pour chaque compte (y compris votre compte administrateur).</div>
+          </div>
+          <button class="btn btn-secondary btn-sm" id="backFromAccountsBtn">← Retour à l'accueil</button>
+        </div>
+
+        <div class="profile-dashboard-grid">
+          <div class="profile-box full-width">
+            <div class="profile-box-title" style="flex-wrap:wrap; gap:0.75rem;">
+              <span>Liste des comptes (${accounts.length})</span>
+              <div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
+                <button type="button" class="btn btn-secondary btn-sm" id="accSyncMembersBtn">Actualiser Supabase</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="accResetLocalBtn" style="color:#ff8596;">Réinitialiser la base comptes</button>
+              </div>
+            </div>
+            ${
+              !supabaseMembersTableReady
+                ? `
+              <div style="padding:0.85rem 1rem; margin-bottom:0.9rem; border-radius:var(--radius-sm); background:rgba(245,185,66,0.08); border:1px solid rgba(245,185,66,0.35); font-size:0.82rem; color:#f4e3b8; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.65rem;">
+                <span>Pour importer automatiquement tous les anciens comptes créés dans Supabase Auth (sur d'autres appareils ou au début du projet), exécutez le script SQL dans votre éditeur Supabase :</span>
+                <button type="button" class="btn btn-secondary btn-sm" id="accCopyMembersSqlBtn">Copier le SQL Supabase</button>
+              </div>
+            `
+                : ''
+            }
+            ${accounts
+              .map(
+                (acc, idx) => `
+              <div class="setting-row" style="gap:0.75rem; flex-wrap:wrap;">
+                <div style="display:flex; flex-direction:column; gap:0.15rem;">
+                  <span><strong>Membre #${idx + 1} — ${escapeHtml(acc.name || 'Utilisateur')}</strong></span>
+                  <span style="font-size:0.82rem; color:var(--text-secondary);">${escapeHtml(acc.email || 'E-mail non renseigné')}</span>
+                </div>
+                <span style="display:flex; gap:0.45rem; align-items:center; flex-wrap:wrap;">
+                  <span class="meta-badge">${acc.role === 'admin' ? 'Administrateur' : 'Membre'}</span>
+                  <button type="button" class="btn btn-sm ${acc.plan !== 'premium' ? 'btn-primary' : 'btn-ghost'}" data-set-plan-idx="${idx}" data-plan-val="free">
+                    Gratuit
+                  </button>
+                  <button type="button" class="btn btn-sm ${acc.plan === 'premium' ? 'btn-primary' : 'btn-ghost'}" data-set-plan-idx="${idx}" data-plan-val="premium">
+                    Premium
+                  </button>
+                </span>
+              </div>
+            `
+              )
+              .join('')}
+          </div>
+        </div>
+      </section>
+    `;
+
+    document.getElementById('backFromAccountsBtn')?.addEventListener('click', () => setRoute('accueil'));
+
+    document.getElementById('accSyncMembersBtn')?.addEventListener('click', async () => {
+      await syncMembersFromSupabase();
+      renderAccountsAdminPage();
+    });
+
+    document.getElementById('accResetLocalBtn')?.addEventListener('click', async () => {
+      try {
+        localStorage.removeItem(ACCOUNTS_KEY);
+      } catch {
+        // Ignore storage errors
+      }
+      if (state.user) saveAccountRecord(state.user);
+      await syncMembersFromSupabase();
+      renderAccountsAdminPage();
+    });
+
+    document.getElementById('accCopyMembersSqlBtn')?.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(MEMBERS_SQL_SETUP);
+        const b = document.getElementById('accCopyMembersSqlBtn');
+        if (b) b.textContent = 'SQL copié ✓';
+      } catch {
+        // Ignore clipboard errors
+      }
+    });
+
+    appRoot.querySelectorAll('[data-set-plan-idx]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.getAttribute('data-set-plan-idx'));
+        const nextPlan = btn.getAttribute('data-plan-val') === 'premium' ? 'premium' : 'free';
+        const list = loadAccounts();
+        const target = list[idx];
+        if (!target) return;
+        const updatedAcc = { ...target, plan: nextPlan };
+        saveAccountRecord(updatedAcc);
+        if (state.user && String(state.user.email || '').toLowerCase() === String(target.email || '').toLowerCase()) {
+          saveUser({ ...state.user, plan: nextPlan });
+        }
+        renderAccountsAdminPage();
+      });
+    });
   }
 
   function openCancelSubscriptionModal() {
