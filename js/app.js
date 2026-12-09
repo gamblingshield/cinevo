@@ -4453,12 +4453,12 @@ ON CONFLICT (email) DO NOTHING;`;
                   <span id="playerStatusText">${adsActive ? `Annonce ${firstAd.brand} (${currentAdIndex}/${totalAds})` : 'Lecture en cours'}</span>
                 </div>
                 <div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap; justify-content:flex-end;">
-                  <div id="playerSourcesBar" style="display:flex; align-items:center; gap:0.35rem; flex-wrap:wrap;"></div>
+                  <div id="playerSourcesBar" hidden style="display:none;"></div>
                   <div id="playerHlsControls" style="display:flex; align-items:center; gap:0.35rem; flex-wrap:wrap;"></div>
                   <select id="playerResolutionSel" class="player-res-select" aria-label="Choisir la résolution" title="Choisir la résolution">
                     ${resolutionOptionsHtml}
                   </select>
-                  <button type="button" class="btn btn-secondary btn-sm" id="playerLangSwitchBtn" style="padding:0.22rem 0.65rem; font-size:0.74rem;" title="Changer de langue (VF / VO)">${currentLang}</button>
+                  <button type="button" class="btn btn-secondary btn-sm" id="playerLangSwitchBtn" hidden style="display:none;">${currentLang}</button>
                   <button type="button" class="player-bar-btn" id="playerFullscreenBtn" title="Plein écran" aria-label="Plein écran">⛶</button>
                 </div>
               </div>
