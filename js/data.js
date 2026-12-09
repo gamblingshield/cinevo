@@ -35,6 +35,14 @@ window.NOCTURNE_PAYMENT_CONFIG = {
   stripePremiumLink: ''
 };
 
+window.NOCTURNE_HOVOD_CONFIG = {
+  // URL publique de votre instance Hovod (ex: https://vod.votre-domaine.com) ou laissez vide si vous collez des URLs complètes (/embed/{playbackId}, /watch/{playbackId} ou .m3u8)
+  instanceUrl: '',
+  // Endpoint proxy backend sécurisé (ex: Supabase Edge Function) pour appeler l'API privée Hovod (/v1/assets) sans jamais exposer votre clé secrète dans le navigateur
+  apiProxyUrl: '',
+  defaultQuality: 'auto'
+};
+
 window.NOCTURNE_CATALOG = [
   /* ==================== FILMS LIBRES DE DROITS (LECTURE RÉELLE) ==================== */
   {

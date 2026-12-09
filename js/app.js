@@ -1476,13 +1476,15 @@
     const customItems = loadCustomCatalog();
     const filteredCustom = customItems.filter((c) => adminListFilter === 'all' || c.type === adminListFilter);
 
+    let editingItemId = null;
+
     appRoot.innerHTML = `
       <section class="profile-page">
         <div class="profile-hero-banner">
           <div>
             <div style="font-size:0.75rem; font-weight:700; letter-spacing:0.12em; text-transform:uppercase; color:#ffd984;">Espace Administrateur Privé</div>
             <h1 style="font-family:var(--font-display); font-size:clamp(1.6rem, 3vw, 2.2rem); font-weight:800;">Studio Catalogue Cinevo</h1>
-            <div style="font-size:0.86rem; color:var(--text-secondary);">Ajoutez vos propres films et séries avec lien vidéo MP4/HLS et affiche.</div>
+            <div style="font-size:0.86rem; color:var(--text-secondary);">Ajoutez et gérez vos films, séries, saisons et épisodes avec Hovod (/embed, /watch, .m3u8) ou MP4.</div>
           </div>
           <button class="btn btn-secondary btn-sm" id="backFromAdminBtn">← Retour à l'accueil</button>
         </div>
@@ -1501,8 +1503,8 @@
           </div>
 
           <div class="profile-box full-width">
-            <div class="profile-box-title"><span>Ajouter un Film ou une Série</span></div>
-            <form id="adminAddMediaForm" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem;">
+            <div class="profile-box-title"><span id="admFormHeading">Ajouter un Film ou un Épisode de Série</span></div>
+            <form id="adminAddMediaForm" class="admin-form-grid" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem;">
               <div class="form-group">
                 <label class="form-label" for="admTitle">Titre *</label>
                 <input class="form-input" id="admTitle" type="text" placeholder="Ex. Le Dernier Acte" required />
@@ -1568,25 +1570,43 @@
                 <input class="form-input" id="admPoster" type="text" value="assets/posters/hero-eclipse.jpg" />
               </div>
               <div class="form-group">
-                <label class="form-label" for="admStream">URL du flux vidéo VF (MP4 / YouTube)</label>
-                <input class="form-input" id="admStream" type="url" placeholder="https://.../video-vf.mp4" />
+                <label class="form-label" for="admStream">URL vidéo Hovod / HLS / MP4 (VF)</label>
+                <div style="display:flex; gap:0.45rem; align-items:center;">
+                  <input class="form-input" id="admStream" type="text" placeholder="https://hovod.../embed/ID ou .m3u8 / .mp4" style="flex:1;" />
+                  <button type="button" class="btn btn-secondary btn-sm" id="admCheckHovodBtn" title="Vérifier la disponibilité de la vidéo">Vérifier</button>
+                </div>
+                <div id="admHovodCheckStatus" style="font-size:0.76rem; margin-top:0.25rem; color:var(--text-muted);"></div>
               </div>
               <div class="form-group">
-                <label class="form-label" for="admStreamVo">URL du flux vidéo VO (optionnel)</label>
-                <input class="form-input" id="admStreamVo" type="url" placeholder="https://.../video-vo.mp4" />
+                <label class="form-label" for="admStreamVo">URL vidéo Hovod / MP4 (VO optionnel)</label>
+                <input class="form-input" id="admStreamVo" type="text" placeholder="https://hovod.../embed/ID-vo ou .m3u8" />
               </div>
               <div class="form-group">
                 <label class="form-label" for="admStreamBackup">URL Source de secours (optionnel)</label>
-                <input class="form-input" id="admStreamBackup" type="url" placeholder="https://.../video-backup.mp4" />
+                <input class="form-input" id="admStreamBackup" type="text" placeholder="https://.../video-backup.mp4" />
+              </div>
+              <div id="admEpisodeFields" style="grid-column: 1 / -1; display:none; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; padding: 0.85rem; border-radius: var(--radius-sm); background: rgba(255,255,255,0.03); border: 1px solid var(--border-subtle);">
+                <div class="form-group">
+                  <label class="form-label" for="admSeasonNum">Saison n°</label>
+                  <input class="form-input" id="admSeasonNum" type="number" min="1" value="1" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="admEpisodeNum">Épisode n°</label>
+                  <input class="form-input" id="admEpisodeNum" type="number" min="1" value="1" />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="admEpisodeTitle">Titre de l'épisode (optionnel)</label>
+                  <input class="form-input" id="admEpisodeTitle" type="text" placeholder="Ex. Chapitre 1 — Le Départ" />
+                </div>
               </div>
               <div class="form-group" style="grid-column: 1 / -1;">
                 <label class="form-label" for="admSynopsis">Synopsis</label>
                 <input class="form-input" id="admSynopsis" type="text" placeholder="Résumé du programme..." required />
               </div>
               <div style="grid-column: 1 / -1; display:flex; align-items:center; flex-wrap:wrap; gap:0.75rem;">
-                <button type="submit" class="btn btn-primary">Publier dans le catalogue</button>
+                <button type="submit" class="btn btn-primary" id="admSubmitBtn">Publier dans le catalogue</button>
                 <button type="button" class="btn btn-ghost" id="admResetFormBtn">Effacer le formulaire</button>
-                <span id="admSuccessMsg" style="font-size:0.84rem; color:#7ce8a6;" hidden>Programme ajouté au catalogue !</span>
+                <span id="admSuccessMsg" style="font-size:0.84rem; color:#7ce8a6;" hidden>Programme enregistré dans le catalogue !</span>
               </div>
             </form>
           </div>
@@ -1606,9 +1626,16 @@
                 ? filteredCustom
                     .map(
                       (c) => `
-                  <div class="setting-row">
-                    <span><strong>${escapeHtml(c.title)}</strong> (${c.type === 'film' ? 'Film' : 'Série'} • ${c.year})</span>
-                    <button class="btn btn-ghost btn-sm" data-adm-del="${c.id}" style="color:#ff8596;">Supprimer</button>
+                  <div class="setting-row" style="gap:0.75rem; flex-wrap:wrap;">
+                    <div style="flex:1; min-width:180px;">
+                      <strong>${escapeHtml(c.title)}</strong> (${c.type === 'film' ? 'Film' : 'Série'} • ${c.year})${Array.isArray(c.episodes) && c.episodes.length ? ` • <span style="color:var(--text-muted); font-size:0.8rem;">${c.episodes.length} épisode(s)</span>` : ''}
+                      <div id="admRowStatus-${escapeHtml(c.id)}" style="font-size:0.76rem; color:var(--text-muted);"></div>
+                    </div>
+                    <div style="display:flex; gap:0.45rem; flex-wrap:wrap;">
+                      <button type="button" class="btn btn-secondary btn-sm" data-adm-check="${escapeHtml(c.id)}">Vérifier</button>
+                      <button type="button" class="btn btn-secondary btn-sm" data-adm-edit="${escapeHtml(c.id)}">Modifier</button>
+                      <button type="button" class="btn btn-ghost btn-sm" data-adm-del="${escapeHtml(c.id)}" style="color:#ff8596;">Supprimer</button>
+                    </div>
                   </div>
                 `
                     )
@@ -1625,7 +1652,12 @@
     const admResetFormBtn = document.getElementById('admResetFormBtn');
     if (admResetFormBtn) {
       admResetFormBtn.addEventListener('click', () => {
+        editingItemId = null;
         document.getElementById('adminAddMediaForm')?.reset();
+        document.getElementById('admType').dispatchEvent(new Event('change'));
+        if (document.getElementById('admFormHeading')) document.getElementById('admFormHeading').textContent = 'Ajouter un Film ou un Épisode de Série';
+        if (document.getElementById('admSubmitBtn')) document.getElementById('admSubmitBtn').textContent = 'Publier dans le catalogue';
+        if (document.getElementById('admHovodCheckStatus')) document.getElementById('admHovodCheckStatus').textContent = '';
         document.getElementById('admTitle').value = '';
         document.getElementById('admPoster').value = 'assets/posters/hero-eclipse.jpg';
         document.getElementById('admStream').value = '';
@@ -1724,6 +1756,7 @@
               if (!info) return;
               document.getElementById('admTitle').value = info.title;
               document.getElementById('admType').value = info.type;
+              document.getElementById('admType').dispatchEvent(new Event('change'));
               document.getElementById('admYear').value = info.year;
               document.getElementById('admGenre').value = info.genre;
               document.getElementById('admDuration').value = info.type === 'serie' ? '1 Saison • 8 Épisodes' : '2h 05';
@@ -1756,16 +1789,126 @@
       });
     }
 
-    document.getElementById('adminAddMediaForm').addEventListener('submit', (e) => {
+    const admTypeSelect = document.getElementById('admType');
+    const admEpisodeFields = document.getElementById('admEpisodeFields');
+    const syncEpisodeFields = () => {
+      if (admEpisodeFields) {
+        admEpisodeFields.style.display = admTypeSelect?.value === 'serie' ? 'grid' : 'none';
+      }
+    };
+    if (admTypeSelect) {
+      admTypeSelect.addEventListener('change', syncEpisodeFields);
+      syncEpisodeFields();
+    }
+
+    const admCheckHovodBtn = document.getElementById('admCheckHovodBtn');
+    const admHovodCheckStatus = document.getElementById('admHovodCheckStatus');
+    if (admCheckHovodBtn && admHovodCheckStatus) {
+      admCheckHovodBtn.addEventListener('click', async () => {
+        const url = document.getElementById('admStream').value.trim();
+        admHovodCheckStatus.style.color = 'var(--text-secondary)';
+        admHovodCheckStatus.textContent = 'Vérification de la vidéo en cours…';
+        const res = await checkHovodAvailability(url);
+        admHovodCheckStatus.style.color = res.ok ? '#7ce8a6' : '#ff8596';
+        admHovodCheckStatus.textContent = res.status;
+      });
+    }
+
+    document.getElementById('adminAddMediaForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const type = document.getElementById('admType').value;
+      const title = document.getElementById('admTitle').value.trim();
+      const streamVf = normalizePlayableUrl(document.getElementById('admStream').value.trim());
+      const streamVo = normalizePlayableUrl(document.getElementById('admStreamVo')?.value.trim() || '');
+      const streamBackup = normalizePlayableUrl(document.getElementById('admStreamBackup')?.value.trim() || '');
+      const durationVal = document.getElementById('admDuration').value.trim();
+
+      let episodeObj = null;
+      if (type === 'serie') {
+        const sNum = Math.max(1, Number(document.getElementById('admSeasonNum')?.value || 1));
+        const eNum = Math.max(1, Number(document.getElementById('admEpisodeNum')?.value || 1));
+        const epTitle = document.getElementById('admEpisodeTitle')?.value.trim() || `Épisode ${eNum}`;
+        episodeObj = {
+          num: `S${sNum} • E${eNum}`,
+          season: sNum,
+          episode: eNum,
+          title: epTitle,
+          duration: durationVal || '45 min',
+          streamUrl: streamVf,
+          streamUrlVo: streamVo
+        };
+      }
+
+      if (editingItemId) {
+        const existingIdx = customItems.findIndex((c) => c.id === editingItemId);
+        const existingItem = existingIdx >= 0 ? customItems[existingIdx] : CATALOG.find((c) => c.id === editingItemId);
+        const updatedEpisodes = Array.isArray(existingItem?.episodes) ? [...existingItem.episodes] : [];
+        if (episodeObj) {
+          const epIdx = updatedEpisodes.findIndex((ep) => ep.num === episodeObj.num);
+          if (epIdx >= 0) updatedEpisodes[epIdx] = episodeObj;
+          else updatedEpisodes.push(episodeObj);
+        }
+        const updatedItem = {
+          ...(existingItem || {}),
+          id: editingItemId,
+          title,
+          type,
+          typeLabel: type === 'film' ? 'Film' : 'Série',
+          year: Number(document.getElementById('admYear').value) || 2026,
+          duration: durationVal,
+          quality: document.getElementById('admQuality').value,
+          genres: [document.getElementById('admGenre').value],
+          poster: document.getElementById('admPoster').value.trim() || 'assets/posters/hero-eclipse.jpg',
+          backdrop: document.getElementById('admPoster').value.trim() || 'assets/posters/hero-eclipse.jpg',
+          streamUrl: streamVf,
+          streamUrlVo: streamVo,
+          streamBackup,
+          episodes: type === 'serie' && updatedEpisodes.length ? updatedEpisodes : existingItem?.episodes,
+          synopsis: document.getElementById('admSynopsis').value.trim()
+        };
+        if (existingIdx >= 0) customItems[existingIdx] = updatedItem;
+        else customItems.unshift(updatedItem);
+        saveCustomCatalog(customItems);
+        const catIdx = CATALOG.findIndex((c) => c.id === editingItemId);
+        if (catIdx >= 0) CATALOG[catIdx] = updatedItem;
+        const { streamBackup: _omitB, episodes: _omitE, ...supabasePatch } = updatedItem;
+        await supabaseRequest(`cinevo_catalog?id=eq.${encodeURIComponent(editingItemId)}`, {
+          method: 'PATCH',
+          body: JSON.stringify(supabasePatch)
+        });
+        editingItemId = null;
+        document.getElementById('admSuccessMsg').hidden = false;
+        renderAdminPage();
+        return;
+      }
+
+      // Si c'est un nouvel épisode pour une série personnalisée existante du même titre
+      if (type === 'serie' && episodeObj) {
+        const sameSeries = customItems.find((c) => c.type === 'serie' && c.title.toLowerCase() === title.toLowerCase());
+        if (sameSeries) {
+          const eps = Array.isArray(sameSeries.episodes) ? [...sameSeries.episodes] : [];
+          const epIdx = eps.findIndex((ep) => ep.num === episodeObj.num);
+          if (epIdx >= 0) eps[epIdx] = episodeObj;
+          else eps.push(episodeObj);
+          eps.sort((a, b) => (a.season || 1) - (b.season || 1) || (a.episode || 1) - (b.episode || 1));
+          sameSeries.episodes = eps;
+          if (streamVf && !sameSeries.streamUrl) sameSeries.streamUrl = streamVf;
+          saveCustomCatalog(customItems);
+          const catSeries = CATALOG.find((c) => c.id === sameSeries.id);
+          if (catSeries) catSeries.episodes = eps;
+          document.getElementById('admSuccessMsg').hidden = false;
+          renderAdminPage();
+          return;
+        }
+      }
+
       const newItem = {
         id: `custom-${Date.now()}`,
-        title: document.getElementById('admTitle').value.trim(),
+        title,
         type,
         typeLabel: type === 'film' ? 'Film' : 'Série',
         year: Number(document.getElementById('admYear').value) || 2026,
-        duration: document.getElementById('admDuration').value.trim(),
+        duration: durationVal,
         rating: '16+',
         quality: document.getElementById('admQuality').value,
         genres: [document.getElementById('admGenre').value],
@@ -1775,21 +1918,62 @@
         cast: ['Distribution originale'],
         poster: document.getElementById('admPoster').value.trim() || 'assets/posters/hero-eclipse.jpg',
         backdrop: document.getElementById('admPoster').value.trim() || 'assets/posters/hero-eclipse.jpg',
-        streamUrl: document.getElementById('admStream').value.trim(),
-        streamUrlVo: document.getElementById('admStreamVo')?.value.trim() || '',
-        streamBackup: document.getElementById('admStreamBackup')?.value.trim() || '',
+        streamUrl: streamVf,
+        streamUrlVo: streamVo,
+        streamBackup,
+        ...(episodeObj ? { episodes: [episodeObj] } : {}),
         synopsis: document.getElementById('admSynopsis').value.trim()
       };
       const updatedCustom = [newItem, ...customItems];
       saveCustomCatalog(updatedCustom);
       CATALOG.unshift(newItem);
-      const { streamBackup: _omitBackup, ...supabaseItem } = newItem;
-      supabaseRequest('cinevo_catalog', {
+      const { streamBackup: _omitBackup, episodes: _omitEpisodes, ...supabaseItem } = newItem;
+      await supabaseRequest('cinevo_catalog', {
         method: 'POST',
         body: JSON.stringify(supabaseItem)
       });
       document.getElementById('admSuccessMsg').hidden = false;
       renderAdminPage();
+    });
+
+    appRoot.querySelectorAll('[data-adm-check]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const id = btn.getAttribute('data-adm-check');
+        const item = customItems.find((c) => c.id === id);
+        const statusEl = document.getElementById(`admRowStatus-${id}`);
+        if (!item || !statusEl) return;
+        statusEl.style.color = 'var(--text-secondary)';
+        statusEl.textContent = 'Vérification…';
+        const res = await checkHovodAvailability(item.streamUrl || item.streamUrlVo || '');
+        statusEl.style.color = res.ok ? '#7ce8a6' : '#ff8596';
+        statusEl.textContent = res.status;
+      });
+    });
+
+    appRoot.querySelectorAll('[data-adm-edit]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.getAttribute('data-adm-edit');
+        const item = customItems.find((c) => c.id === id);
+        if (!item) return;
+        editingItemId = item.id;
+        document.getElementById('admTitle').value = item.title || '';
+        document.getElementById('admType').value = item.type || 'film';
+        syncEpisodeFields();
+        document.getElementById('admYear').value = item.year || 2026;
+        document.getElementById('admDuration').value = item.duration || '';
+        document.getElementById('admGenre').value = item.genres?.[0] || 'Thriller';
+        document.getElementById('admQuality').value = item.quality || '4K HDR • Dolby Atmos';
+        document.getElementById('admPoster').value = item.poster || 'assets/posters/hero-eclipse.jpg';
+        document.getElementById('admStream').value = item.streamUrl || '';
+        if (document.getElementById('admStreamVo')) document.getElementById('admStreamVo').value = item.streamUrlVo || '';
+        if (document.getElementById('admStreamBackup')) document.getElementById('admStreamBackup').value = item.streamBackup || '';
+        document.getElementById('admSynopsis').value = item.synopsis || '';
+        const heading = document.getElementById('admFormHeading');
+        const submitBtn = document.getElementById('admSubmitBtn');
+        if (heading) heading.textContent = `Modifier : ${item.title}`;
+        if (submitBtn) submitBtn.textContent = 'Enregistrer les modifications';
+        document.getElementById('adminAddMediaForm')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      });
     });
 
     appRoot.querySelectorAll('[data-adm-del]').forEach((btn) => {
@@ -2411,11 +2595,110 @@
     }
   }
 
+  function parseHovodUrl(rawUrl) {
+    const clean = String(rawUrl || '').trim();
+    if (!clean) return null;
+    const cfgOrigin = String(window.NOCTURNE_HOVOD_CONFIG?.instanceUrl || '').replace(/\/+$/, '');
+
+    // Format officiel Hovod : {APP_URL}/embed/{playbackId} ou {APP_URL}/watch/{playbackId}
+    const hovodMatch = clean.match(/^(https?:\/\/[^/]+)\/(embed|watch)\/([a-zA-Z0-9_-]{8,32})(?:[?#].*)?$/i);
+    if (hovodMatch) {
+      const origin = hovodMatch[1];
+      const playbackId = hovodMatch[3];
+      return {
+        isHovod: true,
+        isHls: false,
+        origin,
+        playbackId,
+        embedUrl: `${origin}/embed/${playbackId}`,
+        apiPlaybackUrl: `${origin}/v1/playback/${playbackId}`
+      };
+    }
+
+    // Bare playbackId si instanceUrl configurée dans NOCTURNE_HOVOD_CONFIG
+    if (cfgOrigin && /^[a-zA-Z0-9_-]{12,32}$/.test(clean)) {
+      return {
+        isHovod: true,
+        isHls: false,
+        origin: cfgOrigin,
+        playbackId: clean,
+        embedUrl: `${cfgOrigin}/embed/${clean}`,
+        apiPlaybackUrl: `${cfgOrigin}/v1/playback/${clean}`
+      };
+    }
+
+    // Flux adaptatif HLS (.m3u8) généré par Hovod ou tout serveur VOD
+    if (/\.m3u8(\?.*)?$/i.test(clean)) {
+      return {
+        isHovod: false,
+        isHls: true,
+        url: clean
+      };
+    }
+
+    return null;
+  }
+
+  function normalizePlayableUrl(rawUrl) {
+    const clean = String(rawUrl || '').trim();
+    if (!clean) return '';
+    const parsed = parseHovodUrl(clean);
+    if (parsed?.isHovod && parsed.embedUrl) return parsed.embedUrl;
+    return clean;
+  }
+
+  function isEmbedPlayerUrl(url) {
+    return /youtube\.com\/embed\//i.test(url) || Boolean(parseHovodUrl(url)?.isHovod);
+  }
+
+  async function checkHovodAvailability(rawUrl) {
+    const clean = String(rawUrl || '').trim();
+    if (!clean) return { ok: false, status: 'Veuillez renseigner une URL vidéo.' };
+    const parsed = parseHovodUrl(clean);
+    if (parsed?.isHovod && parsed.apiPlaybackUrl) {
+      try {
+        const res = await fetch(parsed.apiPlaybackUrl);
+        if (res.ok) {
+          const data = await res.json().catch(() => ({}));
+          const hls = data?.manifestUrl || data?.hlsUrl || data?.playbackUrl || '';
+          return {
+            ok: true,
+            status: hls ? 'Disponible via API Hovod (HLS adaptatif prêt) ✓' : 'Disponible via API Hovod ✓',
+            hlsUrl: hls
+          };
+        }
+        return { ok: false, status: `Hovod API a répondu ${res.status} (vérifiez l'ID ou les droits).` };
+      } catch {
+        // Fallback no-cors si le serveur Hovod n'autorise pas CORS sur /v1/playback
+        try {
+          await fetch(parsed.embedUrl, { mode: 'no-cors' });
+          return { ok: true, status: 'Lecteur Hovod joignable (/embed prêt) ✓' };
+        } catch {
+          return { ok: false, status: 'Instance Hovod inaccessible depuis ce navigateur.' };
+        }
+      }
+    }
+
+    try {
+      const res = await fetch(clean, { method: 'HEAD' });
+      return res.ok
+        ? { ok: true, status: 'Flux vidéo disponible ✓' }
+        : { ok: false, status: `Erreur HTTP ${res.status} — flux introuvable.` };
+    } catch {
+      try {
+        await fetch(clean, { mode: 'no-cors' });
+        return { ok: true, status: 'URL joignable (lecteur prêt) ✓' };
+      } catch {
+        return { ok: false, status: 'URL invalide ou serveur inaccessible.' };
+      }
+    }
+  }
+
   function collectInitialSources(item, episodeObj = null) {
     const list = [];
     const seen = new Set();
     const pushSource = (id, label, lang, url) => {
-      const clean = String(url || '').trim();
+      const clean = normalizePlayableUrl(url);
       if (!clean || seen.has(clean)) return;
       seen.add(clean);
       list.push({ id, label, lang, url: clean });
@@ -2571,16 +2854,17 @@
     const preferredLangSource = availableSources.find((s) => s.lang === currentLang) || availableSources[0];
     let activeSourceId = preferredLangSource?.id || '';
     const streamUrl = preferredLangSource?.url || window.NOCTURNE_AD_CONFIG?.demoStreamUrl || '';
-    const isYoutubeEmbed = /youtube\.com\/embed\//i.test(streamUrl);
+    const isEmbedSource = isEmbedPlayerUrl(streamUrl);
+    const isHlsSource = /\.m3u8(\?.*)?$/i.test(streamUrl);
     const displayTitle = episodeObj
       ? `${item.title} — ${episodeObj.num} : ${episodeObj.title}`
       : item.title;
     const videoStageHtml = adsActive
       ? `<video class="player-video-ad" id="adVideoPlayer" src="${firstAd.videoUrl}" autoplay muted playsinline></video>`
-      : isYoutubeEmbed
-      ? `<iframe class="player-video-ad" id="mainIframePlayer" src="${streamUrl}" title="${escapeHtml(displayTitle)}" allow="autoplay; encrypted-media; fullscreen" allowfullscreen style="border:0; z-index:4;"></iframe>`
+      : isEmbedSource
+      ? `<iframe class="player-video-ad" id="mainIframePlayer" src="${streamUrl}" title="${escapeHtml(displayTitle)}" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen style="border:0; z-index:4;"></iframe>`
       : streamUrl
-      ? `<video class="player-video-ad" id="mainVideoPlayer" src="${streamUrl}" autoplay playsinline loop></video>`
+      ? `<video class="player-video-ad" id="mainVideoPlayer" ${isHlsSource ? '' : `src="${streamUrl}"`} autoplay playsinline loop></video>`
       : '';
 
     const centerStageHtml = adsActive
@@ -2603,7 +2887,7 @@
           </div>
         </div>
       `
-      : isYoutubeEmbed
+      : isEmbedSource
       ? `<div></div>`
       : `
         <button class="player-center-btn" id="playerPlayToggle" aria-label="Lecture / Pause">
@@ -2620,6 +2904,7 @@
         <div class="player-stage ${hdrEnabled ? 'hdr-active' : ''} ${upscale4K.active ? 'upscale-4k-active' : ''}" id="playerStage">
           <img src="${item.backdrop}" alt="${escapeHtml(item.title)}" />
           ${videoStageHtml}
+          <div id="playerErrorBanner" hidden style="position:absolute; top:3.2rem; left:50%; transform:translateX(-50%); z-index:8; background:rgba(160,18,32,0.92); color:#fff; padding:0.5rem 0.95rem; border-radius:6px; font-size:0.82rem; border:1px solid rgba(255,255,255,0.2); max-width:90%; text-align:center;"></div>
           <div class="player-overlay-ui" style="z-index: 2;">
             <div style="display:flex; align-items:center; justify-content:space-between; padding-right: 3rem; flex-wrap:wrap; gap:0.5rem;">
               <div>
@@ -2653,6 +2938,7 @@
                 </div>
                 <div style="display:flex; align-items:center; gap:0.6rem; flex-wrap:wrap; justify-content:flex-end;">
                   <div id="playerSourcesBar" style="display:flex; align-items:center; gap:0.35rem; flex-wrap:wrap;"></div>
+                  <div id="playerHlsControls" style="display:flex; align-items:center; gap:0.35rem; flex-wrap:wrap;"></div>
                   <button type="button" class="btn btn-secondary btn-sm" id="playerLangSwitchBtn" style="padding:0.22rem 0.65rem; font-size:0.74rem;" title="Changer de langue (VF / VO)">${currentLang}</button>
                   <span id="playerAudioQualityText">${escapeHtml(audioLabel)} • ${escapeHtml(qualityLabel)}</span>
                 </div>
@@ -2721,48 +3007,163 @@
     const audioQualityText = document.getElementById('playerAudioQualityText');
     const playerStage = document.getElementById('playerStage');
     const sourcesBar = document.getElementById('playerSourcesBar');
+    const hlsControlsEl = document.getElementById('playerHlsControls');
+    const playerErrorBanner = document.getElementById('playerErrorBanner');
+
+    function showPlayerError(msg) {
+      if (!playerErrorBanner) return;
+      if (!msg) {
+        playerErrorBanner.hidden = true;
+        playerErrorBanner.textContent = '';
+      } else {
+        playerErrorBanner.textContent = msg;
+        playerErrorBanner.hidden = false;
+      }
+    }
+
+    function destroyHlsInstance() {
+      if (window._cinevoHls) {
+        try {
+          window._cinevoHls.destroy();
+        } catch {
+          // Ignore
+        }
+        window._cinevoHls = null;
+      }
+      if (hlsControlsEl) hlsControlsEl.innerHTML = '';
+    }
+
+    function attachHlsToVideo(videoEl, hlsUrl) {
+      destroyHlsInstance();
+      if (!videoEl || !hlsUrl) return;
+      if (window.Hls && window.Hls.isSupported()) {
+        const hls = new window.Hls({
+          capLevelToPlayerSize: false,
+          maxMaxBufferLength: 60
+        });
+        window._cinevoHls = hls;
+        hls.loadSource(hlsUrl);
+        hls.attachMedia(videoEl);
+
+        const renderHlsSelectors = () => {
+          if (!hlsControlsEl) return;
+          const parts = [];
+          if (hls.levels && hls.levels.length > 1) {
+            const opts = [
+              `<option value="-1">Qualité : Auto (max 4K)</option>`,
+              ...hls.levels.map((lvl, idx) => {
+                const label = lvl.height ? `${lvl.height}p${lvl.height >= 2160 ? ' 4K' : ''}` : `Niveau ${idx + 1}`;
+                return `<option value="${idx}" ${hls.currentLevel === idx ? 'selected' : ''}>${label}</option>`;
+              })
+            ].join('');
+            parts.push(`<select id="hlsQualitySel" class="form-input" style="padding:0.18rem 0.45rem; font-size:0.72rem; height:auto; width:auto;">${opts}</select>`);
+          }
+          if (hls.audioTracks && hls.audioTracks.length > 1) {
+            const aOpts = hls.audioTracks
+              .map((t, idx) => `<option value="${idx}" ${hls.audioTrack === idx ? 'selected' : ''}>Audio : ${escapeHtml(t.name || t.lang || `Piste ${idx + 1}`)}</option>`)
+              .join('');
+            parts.push(`<select id="hlsAudioSel" class="form-input" style="padding:0.18rem 0.45rem; font-size:0.72rem; height:auto; width:auto;">${aOpts}</select>`);
+          }
+          if (hls.subtitleTracks && hls.subtitleTracks.length > 0) {
+            const sOpts = [
+              `<option value="-1">Sous-titres : Désactivés</option>`,
+              ...hls.subtitleTracks.map((t, idx) => `<option value="${idx}" ${hls.subtitleTrack === idx ? 'selected' : ''}>ST : ${escapeHtml(t.name || t.lang || `Piste ${idx + 1}`)}</option>`)
+            ].join('');
+            parts.push(`<select id="hlsSubSel" class="form-input" style="padding:0.18rem 0.45rem; font-size:0.72rem; height:auto; width:auto;">${sOpts}</select>`);
+          }
+          hlsControlsEl.innerHTML = parts.join('');
+          document.getElementById('hlsQualitySel')?.addEventListener('change', (e) => {
+            hls.currentLevel = Number(e.target.value);
+          });
+          document.getElementById('hlsAudioSel')?.addEventListener('change', (e) => {
+            hls.audioTrack = Number(e.target.value);
+          });
+          document.getElementById('hlsSubSel')?.addEventListener('change', (e) => {
+            hls.subtitleTrack = Number(e.target.value);
+          });
+        };
+
+        hls.on(window.Hls.Events.MANIFEST_PARSED, () => {
+          showPlayerError('');
+          renderHlsSelectors();
+          if (state.isPlaying) videoEl.play().catch(() => {});
+        });
+        hls.on(window.Hls.Events.AUDIO_TRACKS_UPDATED, renderHlsSelectors);
+        hls.on(window.Hls.Events.SUBTITLE_TRACKS_UPDATED, renderHlsSelectors);
+        hls.on(window.Hls.Events.ERROR, (_evt, data) => {
+          if (data?.fatal) {
+            const curIdx = availableSources.findIndex((s) => s.id === activeSourceId);
+            const nextSrc = availableSources[curIdx + 1];
+            if (nextSrc) {
+              if (statusText) statusText.textContent = `Erreur HLS — bascule vers ${nextSrc.label}…`;
+              switchToSource(nextSrc);
+            } else {
+              showPlayerError('Erreur de lecture du flux adaptatif Hovod/HLS.');
+            }
+          }
+        });
+      } else if (videoEl.canPlayType('application/vnd.apple.mpegurl')) {
+        videoEl.src = hlsUrl;
+        if (state.isPlaying) videoEl.play().catch(() => {});
+      } else {
+        showPlayerError('Votre navigateur ne prend pas en charge le streaming adaptatif HLS (.m3u8).');
+      }
+    }
 
     function mountStreamElement(url) {
       if (!playerStage || !url || adsActive) return;
+      showPlayerError('');
+      const playUrl = normalizePlayableUrl(url);
       const oldIframe = document.getElementById('mainIframePlayer');
       const oldVideo = document.getElementById('mainVideoPlayer');
-      const useYoutube = /youtube\.com\/embed\//i.test(url);
+      const useEmbed = isEmbedPlayerUrl(playUrl);
+      const useHls = /\.m3u8(\?.*)?$/i.test(playUrl);
 
-      if (useYoutube) {
+      if (useEmbed) {
+        destroyHlsInstance();
         if (oldVideo) oldVideo.remove();
         if (oldIframe) {
-          oldIframe.src = url;
+          oldIframe.src = playUrl;
         } else {
           const iframe = document.createElement('iframe');
           iframe.className = 'player-video-ad';
           iframe.id = 'mainIframePlayer';
-          iframe.src = url;
+          iframe.src = playUrl;
           iframe.title = displayTitle;
-          iframe.allow = 'autoplay; encrypted-media; fullscreen';
+          iframe.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture';
           iframe.allowFullscreen = true;
           iframe.style.cssText = 'border:0; z-index:4;';
+          iframe.addEventListener('error', () => showPlayerError('Impossible de charger le lecteur intégré Hovod.'));
           playerStage.insertBefore(iframe, playerStage.querySelector('.player-overlay-ui'));
         }
       } else {
         if (oldIframe) oldIframe.remove();
-        if (oldVideo) {
-          const t = oldVideo.currentTime || 0;
-          oldVideo.src = url;
-          oldVideo.currentTime = t;
-          if (state.isPlaying) oldVideo.play().catch(() => {});
+        let targetVideo = oldVideo;
+        if (!targetVideo) {
+          targetVideo = document.createElement('video');
+          targetVideo.className = 'player-video-ad';
+          targetVideo.id = 'mainVideoPlayer';
+          targetVideo.autoplay = true;
+          targetVideo.playsInline = true;
+          targetVideo.loop = !useHls;
+          playerStage.insertBefore(targetVideo, playerStage.querySelector('.player-overlay-ui'));
+          if (!isFree) applyAudioProfile(targetVideo, false);
+          attachVideoFallback(targetVideo);
+        }
+        if (useHls) {
+          attachHlsToVideo(targetVideo, playUrl);
         } else {
-          const video = document.createElement('video');
-          video.className = 'player-video-ad';
-          video.id = 'mainVideoPlayer';
-          video.src = url;
-          video.autoplay = true;
-          video.playsInline = true;
-          video.loop = true;
-          playerStage.insertBefore(video, playerStage.querySelector('.player-overlay-ui'));
-          if (!isFree) applyAudioProfile(video, false);
-          attachVideoFallback(video);
+          destroyHlsInstance();
+          const t = oldVideo ? targetVideo.currentTime || 0 : 0;
+          targetVideo.src = playUrl;
+          targetVideo.currentTime = t;
+          if (state.isPlaying) targetVideo.play().catch(() => {});
         }
       }
+    }
+
+    if (mainVideo && isHlsSource && !adsActive) {
+      attachHlsToVideo(mainVideo, streamUrl);
     }
 
     function switchToSource(srcObj) {
@@ -2789,6 +3190,8 @@
         if (nextSrc) {
           if (statusText) statusText.textContent = `Source indisponible — bascule vers ${nextSrc.label}…`;
           switchToSource(nextSrc);
+        } else {
+          showPlayerError('Erreur de lecture : aucune source vidéo disponible n’a pu être chargée.');
         }
       });
     }
