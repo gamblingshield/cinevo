@@ -34,6 +34,67 @@ window.NOCTURNE_PAYMENT_CONFIG = {
 };
 
 window.NOCTURNE_CATALOG = [
+  /* ==================== FILMS LIBRES DE DROITS (LECTURE RÉELLE) ==================== */
+  {
+    id: 'tears-of-steel',
+    title: 'Tears of Steel',
+    type: 'film',
+    typeLabel: 'Film • Libre de droits (CC-BY)',
+    year: 2012,
+    duration: '12 min',
+    rating: '12+',
+    quality: '4K UHD • Libre de droits',
+    genres: ['Science-Fiction', 'Action'],
+    isNew: true,
+    isTrending: true,
+    director: 'Ian Hubert',
+    cast: ['Derek de Lint', 'Sergio Hasselbaink', 'Vanja Rukavina'],
+    poster: 'assets/posters/poster-abysse.jpg',
+    backdrop: 'assets/posters/poster-abysse.jpg',
+    streamUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4',
+    synopsis:
+      "À Amsterdam, dans un futur dystopique, un groupe de guerriers et de scientifiques tente de sauver le monde d'une armée de robots grâce à un souvenir décisif."
+  },
+  {
+    id: 'sintel',
+    title: 'Sintel',
+    type: 'film',
+    typeLabel: 'Film • Libre de droits (CC-BY)',
+    year: 2010,
+    duration: '15 min',
+    rating: '10+',
+    quality: '4K UHD • Libre de droits',
+    genres: ['Fantastique', 'Action', 'Drame'],
+    isNew: true,
+    isTrending: true,
+    director: 'Colin Levy',
+    cast: ['Halina Reijn', 'Thom Hoffman'],
+    poster: 'assets/posters/poster-couronne.jpg',
+    backdrop: 'assets/posters/poster-couronne.jpg',
+    streamUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/Sintel.mp4',
+    synopsis:
+      "Une jeune guerrière solitaire traverse montagnes et déserts à la recherche de Scales, un bébé dragon qu'elle a sauvé et perdu."
+  },
+  {
+    id: 'elephants-dream',
+    title: 'Elephants Dream',
+    type: 'film',
+    typeLabel: 'Film • Libre de droits (CC-BY)',
+    year: 2006,
+    duration: '11 min',
+    rating: '12+',
+    quality: '1080p Full HD',
+    genres: ['Science-Fiction', 'Fantastique'],
+    isNew: false,
+    isTrending: false,
+    director: 'Bassam Kurdali',
+    cast: ['Cas Jansen', 'Tygo Gernandt'],
+    poster: 'assets/posters/poster-opera.jpg',
+    backdrop: 'assets/posters/poster-opera.jpg',
+    streamUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4',
+    synopsis:
+      "Deux personnages explorent un monde mécanique labyrinthique et surréaliste où les frontières entre réalité et machine s'effacent."
+  },
   /* ==================== FILMS RÉELS ==================== */
   {
     id: 'dune-deuxieme-partie',

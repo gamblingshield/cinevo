@@ -1427,6 +1427,18 @@
 
         <div class="profile-dashboard-grid">
           <div class="profile-box full-width">
+            <div class="profile-box-title">
+              <span>Importer une fiche depuis TMDB (themoviedb.org)</span>
+            </div>
+            <div style="display:flex; flex-wrap:wrap; gap:0.65rem; align-items:center;">
+              <input class="form-input" id="tmdbKeyInput" type="text" placeholder="Clé API TMDB (v3)" value="${escapeHtml(window.NOCTURNE_TMDB_CONFIG?.apiKey || '')}" style="max-width:260px;" />
+              <input class="form-input" id="tmdbQueryInput" type="text" placeholder="Rechercher un film ou série (ex. Interstellar)..." style="flex:1; min-width:220px;" />
+              <button type="button" class="btn btn-secondary btn-sm" id="tmdbSearchBtn">Rechercher TMDB</button>
+            </div>
+            <div id="tmdbResultsBox" style="margin-top:0.85rem; display:grid; grid-template-columns:repeat(auto-fill, minmax(240px, 1fr)); gap:0.65rem;"></div>
+          </div>
+
+          <div class="profile-box full-width">
             <div class="profile-box-title"><span>Ajouter un Film ou une Série</span></div>
             <form id="adminAddMediaForm" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem;">
               <div class="form-group">
@@ -1510,6 +1522,61 @@
     `;
 
     document.getElementById('backFromAdminBtn').addEventListener('click', () => setRoute('accueil'));
+
+    const tmdbSearchBtn = document.getElementById('tmdbSearchBtn');
+    const tmdbResultsBox = document.getElementById('tmdbResultsBox');
+    if (tmdbSearchBtn && tmdbResultsBox) {
+      tmdbSearchBtn.addEventListener('click', async () => {
+        const key = document.getElementById('tmdbKeyInput').value.trim();
+        const q = document.getElementById('tmdbQueryInput').value.trim();
+        if (!key || !q) {
+          tmdbResultsBox.innerHTML = `<p style="font-size:0.82rem; color:#ff8596;">Renseignez votre clé API TMDB et un titre à rechercher.</p>`;
+          return;
+        }
+        window.NOCTURNE_TMDB_CONFIG.apiKey = key;
+        tmdbResultsBox.innerHTML = `<p style="font-size:0.82rem; color:var(--text-secondary);">Recherche sur TMDB…</p>`;
+        try {
+          const res = await fetch(`https://api.themoviedb.org/3/search/multi?api_key=${encodeURIComponent(key)}&language=fr-FR&query=${encodeURIComponent(q)}`);
+          const data = await res.json();
+          const hits = (data.results || []).filter((r) => r.media_type === 'movie' || r.media_type === 'tv').slice(0, 6);
+          if (!hits.length) {
+            tmdbResultsBox.innerHTML = `<p style="font-size:0.82rem; color:var(--text-muted);">Aucun résultat TMDB.</p>`;
+            return;
+          }
+          tmdbResultsBox.innerHTML = hits
+            .map((h) => {
+              const title = h.title || h.name;
+              const year = (h.release_date || h.first_air_date || '2025').slice(0, 4);
+              const poster = h.poster_path ? `https://image.tmdb.org/t/p/w500${h.poster_path}` : 'assets/posters/hero-eclipse.jpg';
+              const isTv = h.media_type === 'tv';
+              return `
+                <div style="display:flex; gap:0.65rem; padding:0.6rem; border-radius:var(--radius-sm); background:rgba(255,255,255,0.04); border:1px solid var(--border-subtle); align-items:center;">
+                  <img src="${poster}" alt="${escapeHtml(title)}" style="width:42px; height:62px; object-fit:cover; border-radius:3px;" />
+                  <div style="flex:1; min-width:0;">
+                    <div style="font-weight:700; font-size:0.84rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(title)}</div>
+                    <div style="font-size:0.74rem; color:var(--text-muted);">${isTv ? 'Série' : 'Film'} • ${year}</div>
+                    <button type="button" class="btn btn-primary btn-sm" style="margin-top:0.35rem; padding:0.2rem 0.55rem; font-size:0.72rem;" data-tmdb-fill='${escapeHtml(JSON.stringify({ title, year, poster, type: isTv ? 'serie' : 'film', synopsis: h.overview || '' }))}'>Pré-remplir</button>
+                  </div>
+                </div>
+              `;
+            })
+            .join('');
+
+          tmdbResultsBox.querySelectorAll('[data-tmdb-fill]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const info = JSON.parse(btn.getAttribute('data-tmdb-fill'));
+              document.getElementById('admTitle').value = info.title;
+              document.getElementById('admType').value = info.type;
+              document.getElementById('admYear').value = info.year;
+              document.getElementById('admPoster').value = info.poster;
+              document.getElementById('admSynopsis').value = info.synopsis || 'Résumé importé depuis TMDB.';
+            });
+          });
+        } catch {
+          tmdbResultsBox.innerHTML = `<p style="font-size:0.82rem; color:#ff8596;">Erreur de connexion à TMDB. Vérifiez votre clé API.</p>`;
+        }
+      });
+    }
 
     document.getElementById('adminAddMediaForm').addEventListener('submit', (e) => {
       e.preventDefault();
