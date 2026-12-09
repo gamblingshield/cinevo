@@ -1360,10 +1360,12 @@
           <div class="detail-grid">
             <p style="color: #d6d3de; line-height: 1.7;">${escapeHtml(item.synopsis)}</p>
             <div class="detail-specs">
-              <div><strong>Réalisation :</strong> <span id="detailDirectorText">${escapeHtml(item.director)}</span></div>
-              <div><strong>Acteurs :</strong> <span id="detailActorsText">${escapeHtml((Array.isArray(item.cast) ? item.cast : []).join(', '))}</span></div>
               <div><strong>Distribution :</strong> <span class="platform-badge-inline">${renderPlatformMark(getItemPlatform(item))} ${escapeHtml(getItemPlatform(item))}</span></div>
               <div><strong>Genres :</strong> ${escapeHtml((Array.isArray(item.genres) ? item.genres : []).join(' • '))}</div>
+              <div id="detailFallbackCredits">
+                <div><strong>Réalisation :</strong> <span id="detailDirectorText">${escapeHtml(item.director)}</span></div>
+                <div style="margin-top:0.35rem;"><strong>Acteurs :</strong> <span id="detailActorsText">${escapeHtml((Array.isArray(item.cast) ? item.cast : []).join(', '))}</span></div>
+              </div>
             </div>
           </div>
 
@@ -1410,8 +1412,15 @@
       const credData = await credRes.json();
       if (!document.getElementById('detailPeopleSection')) return;
 
+      const seenPeople = new Set();
       const directors = (credData.crew || [])
-        .filter((c) => c.job === 'Director' || c.department === 'Directing')
+        .filter((c) => c.job === 'Director')
+        .filter((c) => {
+          const k = String(c.name || '').toLowerCase();
+          if (!k || seenPeople.has(k)) return false;
+          seenPeople.add(k);
+          return true;
+        })
         .slice(0, 2)
         .map((d) => ({
           name: d.name,
@@ -1419,11 +1428,19 @@
           photo: d.profile_path ? `https://image.tmdb.org/t/p/w185${d.profile_path}` : ''
         }));
 
-      const actors = (credData.cast || []).slice(0, 10).map((a) => ({
-        name: a.name,
-        role: a.character || 'Acteur',
-        photo: a.profile_path ? `https://image.tmdb.org/t/p/w185${a.profile_path}` : ''
-      }));
+      const actors = (credData.cast || [])
+        .filter((a) => {
+          const k = String(a.name || '').toLowerCase();
+          if (!k || seenPeople.has(k)) return false;
+          seenPeople.add(k);
+          return true;
+        })
+        .slice(0, 10)
+        .map((a) => ({
+          name: a.name,
+          role: a.character || 'Acteur',
+          photo: a.profile_path ? `https://image.tmdb.org/t/p/w185${a.profile_path}` : ''
+        }));
 
       const people = [...directors, ...actors].filter((p) => p.name);
       if (!people.length) return;
@@ -1438,8 +1455,10 @@
         actEl.textContent = actors.slice(0, 6).map((a) => a.name).join(', ');
       }
 
-      // Afficher la galerie photo uniquement s'il y a au moins une photo sur TMDB
+      // Afficher la galerie photo uniquement s'il y a au moins une photo sur TMDB, et masquer le doublon texte
       if (!people.some((p) => p.photo)) return;
+      const fallbackBox = document.getElementById('detailFallbackCredits');
+      if (fallbackBox) fallbackBox.style.display = 'none';
 
       container.innerHTML = `
         <div class="detail-cast-section">
