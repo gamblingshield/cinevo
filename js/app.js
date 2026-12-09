@@ -356,7 +356,7 @@
      ======================================================================== */
 
   function getProfileAvatarStyle(profile) {
-    if (state.user?.plan === 'premium') {
+    if (hasPremiumFeatures()) {
       if (profile?.customPhoto) {
         return `background-image: url('${profile.customPhoto}'); background-size: cover; background-position: center;`;
       }
@@ -368,8 +368,12 @@
     return `background: ${profile?.color || 'var(--crimson)'};`;
   }
 
+  function hasPremiumFeatures() {
+    return state.user?.plan === 'premium' || !window.NOCTURNE_PAYMENT_CONFIG?.premiumAvailable;
+  }
+
   function hasProfileImage(profile) {
-    return state.user?.plan === 'premium' && Boolean(profile?.customPhoto || profile?.wallpaper);
+    return hasPremiumFeatures() && Boolean(profile?.customPhoto || profile?.wallpaper);
   }
 
   function renderAuthHeader() {
@@ -1294,7 +1298,88 @@
       return;
     }
 
+    if (state.user.plan === 'free' && window.NOCTURNE_AD_CONFIG?.adGateEnabled && !item.isTrailer) {
+      openAdGateModal(item, episodeObj);
+      return;
+    }
+
     openPlayerModal(item, episodeObj);
+  }
+
+  function openAdGateModal(item, episodeObj = null) {
+    const requiredClicks = Math.max(1, Number(window.NOCTURNE_AD_CONFIG?.adGateClicks || 4));
+    const partnerLinks = Array.isArray(window.NOCTURNE_AD_CONFIG?.adGateLinks)
+      ? window.NOCTURNE_AD_CONFIG.adGateLinks.filter(Boolean)
+      : [];
+    let clicksDone = 0;
+    const epLabel = episodeObj ? ` — ${episodeObj.num}` : '';
+
+    openModal(`
+      <div class="modal-card narrow">
+        <button class="modal-close" data-close-modal aria-label="Fermer">✕</button>
+        <div class="auth-panel" style="gap: 1rem;">
+          <div style="text-align:center;">
+            <div style="font-size:0.74rem; font-weight:700; letter-spacing:0.12em; text-transform:uppercase; color:#f5b942;">Accès au lecteur • Offre Gratuite</div>
+            <h2 style="font-family:var(--font-display); font-size:1.35rem; font-weight:800; margin-top:0.25rem;">Déverrouillage de la lecture</h2>
+            <p style="font-size:0.86rem; color:var(--text-secondary); margin-top:0.25rem;">${escapeHtml(item.title)}${escapeHtml(epLabel)}</p>
+          </div>
+
+          <div style="display:flex; align-items:center; justify-content:center; gap:0.5rem; flex-wrap:wrap; padding:0.75rem; border-radius:var(--radius-sm); background:rgba(255,255,255,0.04); border:1px solid var(--border-subtle); font-family:var(--font-display); font-size:0.82rem; font-weight:700;">
+            <span style="padding:0.28rem 0.65rem; border-radius:999px; background:rgba(224,27,36,0.2); border:1px solid var(--crimson-border); color:#fff;">1. Ouvrir</span>
+            <span style="color:var(--crimson-hover);">→</span>
+            <span style="padding:0.28rem 0.65rem; border-radius:999px; background:rgba(255,255,255,0.08); color:#fff;">2. Fermer</span>
+            <span style="color:var(--crimson-hover);">→</span>
+            <span style="padding:0.28rem 0.65rem; border-radius:999px; background:rgba(124,232,166,0.16); border:1px solid rgba(124,232,166,0.35); color:#7ce8a6;">3. Regarder ici</span>
+          </div>
+
+          <div style="padding:0.8rem 0.95rem; border-radius:var(--radius-sm); background:rgba(245,185,66,0.08); border:1px solid rgba(245,185,66,0.35); font-size:0.82rem; line-height:1.5; color:#f4e3b8;">
+            <strong style="color:#f5b942;">Important :</strong> Cliquez <strong>${requiredClicks} fois</strong> sur le bouton ci-dessous pour débloquer le lecteur. Chaque clic ouvre un lien partenaire dans un nouvel onglet. Peu importe ce que propose la page (VPN, jeu, offre…), <strong>ne tentez rien — pas besoin</strong> : fermez simplement l'onglet et revenez sur cette page.
+          </div>
+
+          <div>
+            <div style="display:flex; justify-content:space-between; font-size:0.8rem; color:var(--text-secondary); margin-bottom:0.35rem;">
+              <span>Progression</span>
+              <strong id="adGateCounterText">0 / ${requiredClicks} clics</strong>
+            </div>
+            <div style="height:8px; border-radius:999px; background:rgba(255,255,255,0.1); overflow:hidden;">
+              <div id="adGateProgressBar" style="height:100%; width:0%; background:linear-gradient(90deg, var(--burgundy-mid), var(--crimson-hover)); transition:width 0.25s ease;"></div>
+            </div>
+          </div>
+
+          <button type="button" class="btn btn-primary btn-lg btn-block" id="adGateActionBtn">
+            Débloquer la lecture (1/${requiredClicks})
+          </button>
+        </div>
+      </div>
+    `);
+
+    const actionBtn = document.getElementById('adGateActionBtn');
+    const counterText = document.getElementById('adGateCounterText');
+    const progressBar = document.getElementById('adGateProgressBar');
+
+    if (actionBtn) {
+      actionBtn.addEventListener('click', () => {
+        if (clicksDone >= requiredClicks) {
+          openPlayerModal(item, episodeObj);
+          return;
+        }
+        const link = partnerLinks.length ? partnerLinks[clicksDone % partnerLinks.length] : '';
+        if (link) {
+          window.open(link, '_blank', 'noopener,noreferrer');
+        }
+        clicksDone += 1;
+        const pct = Math.round((clicksDone / requiredClicks) * 100);
+        if (progressBar) progressBar.style.width = `${pct}%`;
+        if (counterText) counterText.textContent = `${clicksDone} / ${requiredClicks} clics`;
+
+        if (clicksDone >= requiredClicks) {
+          actionBtn.textContent = 'Lancer la lecture ▶';
+          actionBtn.style.background = 'linear-gradient(135deg, #1d9f5d, #157a47)';
+        } else {
+          actionBtn.textContent = `Débloquer la lecture (${clicksDone + 1}/${requiredClicks})`;
+        }
+      });
+    }
   }
 
   function openAuthModal(defaultTab = 'register', contextItem = state.pendingWatchItem) {
@@ -1591,7 +1676,7 @@
   }
 
   function getMaxScreens() {
-    return state.user?.plan === 'premium' ? 5 : 1;
+    return hasPremiumFeatures() ? 5 : 1;
   }
 
   function getActiveScreens() {
@@ -2149,7 +2234,7 @@
     const maxScreens = getMaxScreens();
     const profiles = state.user.profiles;
     const canAdd = profiles.length < maxScreens;
-    const isPremium = state.user.plan === 'premium';
+    const isPremium = hasPremiumFeatures();
     const activeWallpaper =
       PROFILE_WALLPAPERS.find((w) => w.id === (activeProfile.wallpaper || 'eclipse')) || PROFILE_WALLPAPERS[0];
     const settings = state.user.settings || { audioLang: 'Français', subtitles: 'Désactivés', autoplay: true };
@@ -2435,7 +2520,7 @@
       return;
     }
     ensureUserProfiles(state.user);
-    const isPremium = state.user.plan === 'premium';
+    const isPremium = hasPremiumFeatures();
     const maxScreens = getMaxScreens();
 
     appRoot.innerHTML = `
@@ -2592,7 +2677,7 @@
   }
 
   function openAccountModal() {
-    const isPremium = state.user.plan === 'premium';
+    const isPremium = hasPremiumFeatures();
     const maxScreens = getMaxScreens();
     const activeScreens = getActiveScreens();
     const planText = isPremium
@@ -2935,14 +3020,15 @@
   function openPlayerModal(item, episodeObj = state.pendingWatchEpisode || null) {
     state.isPlaying = true;
     const isFree = state.user?.plan === 'free';
+    const perksUnlocked = hasPremiumFeatures();
     const adsActive = isFree && Boolean(window.NOCTURNE_AD_CONFIG?.adsEnabled);
     const durationMin = parseDurationMinutes(item.duration);
     const adSlots = adsActive ? computeAdSlotsForDuration(durationMin) : [];
     const totalAds = adSlots.length;
     let currentAdIndex = adsActive ? 1 : 0;
     const hdrProfile = detectDeviceHdrProfile(item);
-    let hdrEnabled = !isFree && hdrProfile.supported;
-    const upscale4K = detectUpscale4K(item, isFree);
+    let hdrEnabled = perksUnlocked && hdrProfile.supported;
+    const upscale4K = detectUpscale4K(item, !perksUnlocked);
 
     const everydayAdsPool = [
       {
@@ -2989,21 +3075,21 @@
     const maxScreens = getMaxScreens();
     const activeScreens = getActiveScreens();
     let currentLang = state.user?.settings?.audioLang === 'Version Originale' ? 'VO' : 'VF';
-    const resolutionText = isFree
+    const resolutionText = !perksUnlocked
       ? '720p'
       : upscale4K.active
       ? '4K UHD'
       : item.quality;
     const getAudioLabel = () => {
       const langTxt = currentLang === 'VO' ? 'Version Originale (VO)' : 'Français (VF)';
-      if (isFree) return `Audio : ${langTxt} (Stéréo)`;
+      if (!perksUnlocked) return `Audio : ${langTxt} (Stéréo)`;
       return /dolby atmos/i.test(item.quality || '') ? `Audio : ${langTxt} (Dolby Atmos)` : `Audio : ${langTxt} (Haute Fidélité)`;
     };
     const audioLabel = getAudioLabel();
 
-    const qualityLabel = isFree ? '720p' : `${resolutionText}${hdrEnabled ? ` • ${hdrProfile.label}` : ''}`;
+    const qualityLabel = !perksUnlocked ? '720p' : `${resolutionText}${hdrEnabled ? ` • ${hdrProfile.label}` : ''}`;
     const adBanner = isFree
-      ? `<div class="player-ad-banner"><span style="color:#f5b942; font-weight:700;">OFFRE GRATUITE</span> • ${adsActive ? `${totalAds} coupures pub • ` : 'Pubs en pause • '}Écran ${activeScreens.length}/${maxScreens} • <button id="playerUpgradeBtn" style="background:none; border:none; color:#fff; text-decoration:underline; cursor:pointer; font-weight:600;">Passer en Premium</button></div>`
+      ? `<div class="player-ad-banner"><span style="color:#f5b942; font-weight:700;">OFFRE GRATUITE</span> • Qualité max débloquée • Écran ${activeScreens.length}/${maxScreens}</div>`
       : '';
 
     const adMarkersHtml = adsActive
@@ -3173,7 +3259,7 @@
 
     const adVideo = document.getElementById('adVideoPlayer');
     const activeMediaEl = adVideo || mainVideo;
-    if (mainVideo && !isFree) {
+    if (mainVideo && perksUnlocked) {
       applyAudioProfile(mainVideo, false);
     }
 
@@ -3350,7 +3436,7 @@
           targetVideo.playsInline = true;
           targetVideo.loop = !useHls;
           playerStage.insertBefore(targetVideo, playerStage.querySelector('.player-overlay-ui'));
-          if (!isFree) applyAudioProfile(targetVideo, false);
+          if (perksUnlocked) applyAudioProfile(targetVideo, false);
           attachVideoFallback(targetVideo);
           bindWatchHistory(targetVideo);
         }
