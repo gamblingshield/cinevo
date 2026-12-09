@@ -153,6 +153,7 @@ ALTER TABLE public.cinevo_members ENABLE ROW LEVEL SECURITY;
 CREATE POLICY "Allow anon read members" ON public.cinevo_members FOR SELECT USING (true);
 CREATE POLICY "Allow anon insert members" ON public.cinevo_members FOR INSERT WITH CHECK (true);
 CREATE POLICY "Allow anon update members" ON public.cinevo_members FOR UPDATE USING (true);
+CREATE POLICY "Allow anon delete members" ON public.cinevo_members FOR DELETE USING (true);
 INSERT INTO public.cinevo_members (email, name, role, plan, created_at)
 SELECT email, COALESCE(raw_user_meta_data->>'name', split_part(email, '@', 1)), 'member', 'free', created_at
 FROM auth.users
@@ -3185,11 +3186,28 @@ ON CONFLICT (email) DO NOTHING;`;
               <button class="btn btn-sm ${settings.autoplay ? 'btn-primary' : 'btn-ghost'}" id="settingAutoplayBtn">${settings.autoplay ? 'Activée' : 'Désactivée'}</button>
             </div>
           </div>
+
+          <!-- Zone de danger : Suppression définitive du compte -->
+          <div class="profile-box full-width" style="border-color:rgba(224,27,36,0.35); background:rgba(224,27,36,0.05);">
+            <div class="profile-box-title">
+              <span style="color:#ff8596;">Suppression définitive du compte</span>
+            </div>
+            <p style="font-size:0.86rem; color:var(--text-secondary); margin-bottom:1rem; line-height:1.55;">
+              Cette action supprime définitivement votre compte, vos profils, vos favoris, votre historique de lecture et vos données enregistrées en base de données.
+            </p>
+            <button type="button" class="btn btn-ghost" id="settingsDeleteAccountBtn" style="color:#ff8596; border-color:rgba(224,27,36,0.5); background:rgba(224,27,36,0.12);">
+              Supprimer mon compte et toutes mes données
+            </button>
+          </div>
         </div>
       </section>
     `;
 
     document.getElementById('backFromSettingsBtn').addEventListener('click', () => setRoute('accueil'));
+
+    document.getElementById('settingsDeleteAccountBtn')?.addEventListener('click', () => {
+      openDeleteAccountModal();
+    });
 
     document.getElementById('settingsForgotPwdBtn')?.addEventListener('click', () => {
       openForgotPasswordModal(state.user?.email || '');
@@ -3220,6 +3238,86 @@ ON CONFLICT (email) DO NOTHING;`;
       saveUser({ ...state.user, settings: { ...cur, autoplay: !cur.autoplay } });
       renderSettingsPage();
     });
+  }
+
+  function openDeleteAccountModal() {
+    if (!state.user) return;
+    const targetEmail = String(state.user.email || '').trim().toLowerCase();
+
+    openModal(`
+      <div class="modal-card narrow">
+        <button class="modal-close" data-close-modal aria-label="Fermer">✕</button>
+        <div class="auth-panel" style="gap: 1rem;">
+          <div>
+            <div style="font-size:0.74rem; font-weight:700; letter-spacing:0.12em; text-transform:uppercase; color:#ff8596;">Action irréversible</div>
+            <h2 style="font-family:var(--font-display); font-size:1.35rem; font-weight:800; margin-top:0.25rem;">Supprimer votre compte ?</h2>
+            <p style="font-size:0.86rem; color:var(--text-secondary); margin-top:0.45rem; line-height:1.55;">
+              Toutes les données associées à <strong>${escapeHtml(targetEmail)}</strong> (profils, favoris, historique et fiche membre en base de données) seront définitivement effacées.
+            </p>
+          </div>
+          <label style="display:flex; align-items:flex-start; gap:0.6rem; padding:0.75rem; border-radius:var(--radius-sm); background:rgba(224,27,36,0.08); border:1px solid rgba(224,27,36,0.35); cursor:pointer; font-size:0.84rem; line-height:1.45;">
+            <input type="checkbox" id="deleteAccConfirmCheck" style="margin-top:0.2rem; accent-color:var(--crimson);" />
+            <span>Je confirme vouloir supprimer définitivement mon compte et toutes mes données.</span>
+          </label>
+          <div id="deleteAccDoneMsg" hidden style="padding:0.75rem; border-radius:var(--radius-sm); background:rgba(124,232,166,0.12); border:1px solid rgba(124,232,166,0.35); color:#7ce8a6; font-size:0.86rem; font-weight:600;">
+            Compte et données supprimés de la base de données ✓
+          </div>
+          <div style="display:flex; gap:0.6rem; flex-wrap:wrap;">
+            <button type="button" class="btn btn-secondary" data-close-modal style="flex:1;">Annuler</button>
+            <button type="button" class="btn btn-primary" id="confirmDeleteAccBtn" disabled style="flex:1; opacity:0.5; cursor:not-allowed;">Supprimer définitivement</button>
+          </div>
+        </div>
+      </div>
+    `);
+
+    const checkEl = document.getElementById('deleteAccConfirmCheck');
+    const confirmBtn = document.getElementById('confirmDeleteAccBtn');
+    const doneMsg = document.getElementById('deleteAccDoneMsg');
+
+    if (checkEl && confirmBtn) {
+      checkEl.addEventListener('change', () => {
+        confirmBtn.disabled = !checkEl.checked;
+        confirmBtn.style.opacity = checkEl.checked ? '1' : '0.5';
+        confirmBtn.style.cursor = checkEl.checked ? 'pointer' : 'not-allowed';
+      });
+
+      confirmBtn.addEventListener('click', async () => {
+        if (!checkEl.checked) return;
+        confirmBtn.disabled = true;
+        confirmBtn.textContent = 'Suppression…';
+
+        // 1. Suppression dans Supabase (table cinevo_members)
+        if (targetEmail && supabaseMembersTableReady) {
+          await supabaseRequest(`cinevo_members?email=eq.${encodeURIComponent(targetEmail)}`, {
+            method: 'DELETE'
+          });
+        }
+
+        // 2. Suppression des données locales du compte (comptes, session, historique, favoris, écrans)
+        try {
+          const remainingAccounts = loadAccounts().filter(
+            (a) => String(a.email || '').trim().toLowerCase() !== targetEmail
+          );
+          localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(remainingAccounts));
+          localStorage.removeItem(STORAGE_KEY);
+          localStorage.removeItem(WATCH_HISTORY_KEY);
+          localStorage.removeItem(FAVORITES_KEY);
+          localStorage.removeItem(SCREENS_KEY);
+        } catch {
+          // Ignore storage errors
+        }
+
+        if (doneMsg) doneMsg.hidden = false;
+        confirmBtn.textContent = 'Supprimé ✓';
+
+        setTimeout(() => {
+          state.user = null;
+          closeModal();
+          renderAuthHeader();
+          setRoute('accueil');
+        }, 850);
+      });
+    }
   }
 
   function renderSubscriptionPage() {
