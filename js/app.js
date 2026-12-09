@@ -127,12 +127,14 @@
 
     if (Array.isArray(rows) && rows.length) {
       // Priorité aux entrées Supabase les plus récentes, puis aux ajouts locaux non encore synchronisés
+      const prevSig = cleanedLocal.map((i) => `${i.id}:${i.title}:${i.streamUrl || ''}`).join('|');
       rows.forEach(addUnique);
       cleanedLocal.forEach(addUnique);
+      const nextSig = deduped.map((i) => `${i.id}:${i.title}:${i.streamUrl || ''}`).join('|');
       saveCustomCatalog(deduped);
       CATALOG.length = 0;
       CATALOG.push(...deduped, ...(window.NOCTURNE_CATALOG || []));
-      renderPage();
+      if (prevSig !== nextSig) renderPage();
     } else {
       cleanedLocal.forEach(addUnique);
       saveCustomCatalog(deduped);
@@ -1232,7 +1234,7 @@ ON CONFLICT (email) DO NOTHING;`;
               <article class="top10-card" data-item-id="${item.id}">
                 <span class="top10-rank">${idx + 1}</span>
                 <div class="top10-poster">
-                  <img src="${item.poster}" alt="${escapeHtml(item.title)}" loading="lazy" />
+                  <img src="${item.poster}" alt="${escapeHtml(item.title)}" loading="lazy" decoding="async" />
                 </div>
               </article>
             `
@@ -1331,7 +1333,7 @@ ON CONFLICT (email) DO NOTHING;`;
     return `
       <article class="poster-card" data-item-id="${item.id}">
         <div class="poster-frame">
-          <img src="${item.poster}" alt="${escapeHtml(item.title)}" loading="lazy" />
+          <img src="${item.poster}" alt="${escapeHtml(item.title)}" loading="lazy" decoding="async" />
           ${platBadgeHtml}
           ${badgeHtml}
           <button type="button" class="poster-fav-btn ${favActive ? 'is-fav' : ''}" data-toggle-fav="${item.id}" title="${favActive ? 'Retirer des favoris' : 'Ajouter aux favoris'}" aria-label="${favActive ? 'Retirer des favoris' : 'Ajouter aux favoris'}">
@@ -1455,7 +1457,7 @@ ON CONFLICT (email) DO NOTHING;`;
               <article class="top10-card" data-item-id="${item.id}">
                 <span class="top10-rank">${idx + 1}</span>
                 <div class="top10-poster">
-                  <img src="${item.poster}" alt="${escapeHtml(item.title)}" loading="lazy" />
+                  <img src="${item.poster}" alt="${escapeHtml(item.title)}" loading="lazy" decoding="async" />
                 </div>
               </article>
             `
@@ -3979,7 +3981,7 @@ ON CONFLICT (email) DO NOTHING;`;
   }
 
   function isSmartTvDevice() {
-    return /smart-tv|smarttv|tizen|webos|netcast|googletv|android tv|bravia|viera|hisense|vidaa|aft/i.test(navigator.userAgent || '');
+    return /smart-tv|smarttv|tizen|webos|web0s|netcast|googletv|android tv|tcl|bravia|viera|hisense|philips|vidaa|aft|browsehere|tv bro|odin|silk|puffin/i.test(navigator.userAgent || '');
   }
 
   function detectDeviceHdrProfile(item, isPremium = false) {
@@ -5245,6 +5247,9 @@ ON CONFLICT (email) DO NOTHING;`;
   }
 
   // Initial Render
+  if (isSmartTvDevice()) {
+    document.body.classList.add('tv-lite');
+  }
   renderAuthHeader();
   renderPage();
   syncCatalogFromSupabase();

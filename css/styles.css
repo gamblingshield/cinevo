@@ -3326,3 +3326,27 @@ html {
     backdrop-filter: none !important;
   }
 }
+
+/* Mode Smart TV Ultra-Fluide (TCL, Android TV, Google TV, webOS, Tizen, BrowseHere, TV Bro, Odin, Silk) */
+body.tv-lite *,
+body.tv-lite *::before,
+body.tv-lite *::after {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+body.tv-lite .hero-diagonal-beam,
+body.tv-lite .hero-vignette {
+  animation: none !important;
+}
+
+body.tv-lite .poster-card,
+body.tv-lite .cw-card,
+body.tv-lite .plan-card {
+  transition: none !important;
+}
+
+body.tv-lite :focus-visible {
+  outline: 3px solid var(--crimson-hover) !important;
+  outline-offset: 3px !important;
+}
