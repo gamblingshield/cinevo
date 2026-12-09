@@ -114,21 +114,30 @@
   async function syncCatalogFromSupabase() {
     const deleted = loadDeletedIds();
     const cleanedLocal = loadCustomCatalog().filter((c) => !LEGACY_TEST_IDS.has(c.id) && !deleted.has(c.id));
-    for (let i = CATALOG.length - 1; i >= 0; i -= 1) {
-      if (LEGACY_TEST_IDS.has(CATALOG[i].id) || deleted.has(CATALOG[i].id)) CATALOG.splice(i, 1);
-    }
     const rows = await supabaseRequest('cinevo_catalog?select=*&order=created_at.desc');
-    if (Array.isArray(rows)) {
-      const mergedLocal = [...cleanedLocal];
-      rows.forEach((r) => {
-        if (LEGACY_TEST_IDS.has(r.id) || deleted.has(r.id)) return;
-        if (!CATALOG.some((c) => c.id === r.id)) CATALOG.unshift(r);
-        if (!mergedLocal.some((c) => c.id === r.id)) mergedLocal.push(r);
-      });
-      saveCustomCatalog(mergedLocal);
+    const seenKeys = new Set();
+    const deduped = [];
+    const addUnique = (item) => {
+      if (!item || !item.title || LEGACY_TEST_IDS.has(item.id) || deleted.has(item.id)) return;
+      const key = `${String(item.title).trim().toLowerCase()}::${item.type || 'film'}`;
+      if (seenKeys.has(key)) return;
+      seenKeys.add(key);
+      deduped.push(item);
+    };
+
+    if (Array.isArray(rows) && rows.length) {
+      // Priorité aux entrées Supabase les plus récentes, puis aux ajouts locaux non encore synchronisés
+      rows.forEach(addUnique);
+      cleanedLocal.forEach(addUnique);
+      saveCustomCatalog(deduped);
+      CATALOG.length = 0;
+      CATALOG.push(...deduped, ...(window.NOCTURNE_CATALOG || []));
       renderPage();
     } else {
-      saveCustomCatalog(cleanedLocal);
+      cleanedLocal.forEach(addUnique);
+      saveCustomCatalog(deduped);
+      CATALOG.length = 0;
+      CATALOG.push(...deduped, ...(window.NOCTURNE_CATALOG || []));
     }
   }
 
@@ -833,6 +842,14 @@
         </section>
       `;
     }
+    const heroPlat = getItemPlatform(heroItem);
+    const dynamicEyebrow = heroPlat && heroPlat !== 'Cinevo Original'
+      ? `${heroPlat.toUpperCase()} ORIGINAL`
+      : eyebrowText;
+    const eyebrowBadgeHtml = heroPlat && heroPlat !== 'Cinevo Original'
+      ? `<div style="display:inline-flex; align-items:center; gap:0.5rem; margin-bottom:0.45rem;">${renderPlatformMark(heroPlat)}<span style="font-family: var(--font-display); font-size: 0.78rem; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: #fff;">${escapeHtml(dynamicEyebrow)}</span></div>`
+      : `<div style="font-family: var(--font-display); font-size: 0.74rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--crimson); margin-bottom: 0.35rem;">${escapeHtml(dynamicEyebrow)}</div>`;
+
     return `
       <section class="hero-section">
         <div class="hero-backdrop">
@@ -842,7 +859,7 @@
         </div>
         <div class="hero-content">
           <div class="hero-inner">
-            <div style="font-family: var(--font-display); font-size: 0.72rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--crimson); margin-bottom: 0.35rem;">${escapeHtml(eyebrowText)}</div>
+            ${eyebrowBadgeHtml}
             <h1 class="hero-title">${escapeHtml(heroItem.title.toUpperCase())}</h1>
             <div class="hero-meta">
               <span class="rating-pill">${score} ★</span>
@@ -1034,11 +1051,16 @@
     const badgeHtml = item.isNew
       ? `<span class="poster-badge new">Nouveau</span>`
       : '';
+    const plat = getItemPlatform(item);
+    const platBadgeHtml = plat && plat !== 'Cinevo Original'
+      ? `<span class="poster-platform-badge" title="${escapeHtml(plat)}">${renderPlatformMark(plat)}</span>`
+      : '';
 
     return `
       <article class="poster-card" data-item-id="${item.id}">
         <div class="poster-frame">
           <img src="${item.poster}" alt="${escapeHtml(item.title)}" loading="lazy" />
+          ${platBadgeHtml}
           ${badgeHtml}
           <div class="poster-hover-overlay">
             <button class="btn btn-primary btn-sm btn-block" data-quick-watch="${item.id}">
@@ -1848,9 +1870,9 @@
                 <p style="font-size: 0.88rem; color: var(--text-muted);">Regardez tout le catalogue gratuitement.</p>
                 <div class="plan-price">0 € <span>/ mois</span></div>
                 <ul class="plan-features">
-                  <li><span class="plan-check">✓</span><span>Minimum 5 publicités pendant la lecture</span></li>
-                  <li><span class="plan-check">✓</span><span>1 écran par appareil</span></li>
-                  <li><span class="plan-check">✓</span><span>Qualité plafonnée à 720p</span></li>
+                  <li><span class="plan-check">✓</span><span>Publicités (déverrouillage en 4 clics)</span></li>
+                  <li><span class="plan-check">✓</span><span>${window.NOCTURNE_PAYMENT_CONFIG?.premiumAvailable ? '1 écran par appareil' : '5 écrans simultanés (offert pendant la pause Premium)'}</span></li>
+                  <li><span class="plan-check">✓</span><span>${window.NOCTURNE_PAYMENT_CONFIG?.premiumAvailable ? 'Qualité plafonnée à 720p' : 'Qualité 4K &amp; HDR automatique (offert pendant la pause Premium)'}</span></li>
                 </ul>
               </div>
               <button class="btn btn-secondary btn-lg btn-block" id="chooseFreePlanBtn">
@@ -2872,13 +2894,6 @@
           <div class="profile-box">
             <div class="profile-box-title"><span>Paramètres de lecture</span></div>
             <div class="setting-row">
-              <span>Langue audio par défaut</span>
-              <select class="pro-sort-select" id="settingAudioLang">
-                <option value="Français" ${settings.audioLang === 'Français' ? 'selected' : ''}>Français</option>
-                <option value="Version Originale" ${settings.audioLang === 'Version Originale' ? 'selected' : ''}>Version Originale</option>
-              </select>
-            </div>
-            <div class="setting-row">
               <span>Sous-titres</span>
               <select class="pro-sort-select" id="settingSubtitles">
                 <option value="Désactivés" ${settings.subtitles === 'Désactivés' ? 'selected' : ''}>Désactivés</option>
@@ -2909,11 +2924,6 @@
         password: newPwd.length >= 6 ? newPwd : state.user.password
       });
       document.getElementById('generalSavedMsg').hidden = false;
-    });
-
-    document.getElementById('settingAudioLang').addEventListener('change', (e) => {
-      const cur = state.user.settings || settings;
-      saveUser({ ...state.user, settings: { ...cur, audioLang: e.target.value } });
     });
 
     document.getElementById('settingSubtitles').addEventListener('change', (e) => {
@@ -2986,8 +2996,48 @@
     const cancelBtn = document.getElementById('subCancelBtn');
     if (cancelBtn) {
       cancelBtn.addEventListener('click', () => {
+        openCancelSubscriptionModal();
+      });
+    }
+  }
+
+  function openCancelSubscriptionModal() {
+    openModal(`
+      <div class="modal-card narrow">
+        <button class="modal-close" data-close-modal aria-label="Fermer">✕</button>
+        <div class="auth-panel" style="gap: 1rem;">
+          <div>
+            <div style="font-size:0.74rem; font-weight:700; letter-spacing:0.12em; text-transform:uppercase; color:#ff8596;">Résiliation d'abonnement</div>
+            <h2 style="font-family:var(--font-display); font-size:1.35rem; font-weight:800; margin-top:0.25rem;">Annuler l'abonnement Premium ?</h2>
+            <p style="font-size:0.86rem; color:var(--text-secondary); margin-top:0.45rem; line-height:1.55;">
+              En annulant, votre compte repassera sur l'<strong>Offre Gratuite</strong> (avec publicités, qualité 720p et 1 écran lorsque l'offre payante est active).
+            </p>
+          </div>
+          <label style="display:flex; align-items:flex-start; gap:0.6rem; padding:0.75rem; border-radius:var(--radius-sm); background:rgba(255,255,255,0.04); border:1px solid var(--border-subtle); cursor:pointer; font-size:0.84rem; line-height:1.45;">
+            <input type="checkbox" id="cancelConfirmCheck" style="margin-top:0.2rem; accent-color:var(--crimson);" />
+            <span>Je confirme être sûr(e) de vouloir annuler mon abonnement Premium.</span>
+          </label>
+          <div style="display:flex; gap:0.6rem; flex-wrap:wrap;">
+            <button type="button" class="btn btn-secondary" data-close-modal style="flex:1;">Garder Premium</button>
+            <button type="button" class="btn btn-primary" id="confirmCancelSubBtn" disabled style="flex:1; opacity:0.5; cursor:not-allowed;">Confirmer l'annulation</button>
+          </div>
+        </div>
+      </div>
+    `);
+
+    const checkEl = document.getElementById('cancelConfirmCheck');
+    const confirmBtn = document.getElementById('confirmCancelSubBtn');
+    if (checkEl && confirmBtn) {
+      checkEl.addEventListener('change', () => {
+        confirmBtn.disabled = !checkEl.checked;
+        confirmBtn.style.opacity = checkEl.checked ? '1' : '0.5';
+        confirmBtn.style.cursor = checkEl.checked ? 'pointer' : 'not-allowed';
+      });
+      confirmBtn.addEventListener('click', () => {
+        if (!checkEl.checked) return;
         const profiles = state.user.profiles || [];
         saveUser({ ...state.user, plan: 'free', profiles: profiles.slice(0, 1), activeProfileId: profiles[0]?.id });
+        closeModal();
         renderSubscriptionPage();
       });
     }
@@ -3298,16 +3348,18 @@
     const clean = String(rawUrl || '').trim();
     if (!clean) return '';
 
-    // Conversion automatique des liens Vimeo (vimeo.com/ID, vimeo.com/ID/HASH, channels/.../ID) en lecteur intégré
+    // Conversion automatique des liens Vimeo (vimeo.com/ID, vimeo.com/ID/HASH, channels/.../ID) en lecteur intégré aux couleurs Cinevo
     const vimeoPlayerMatch = clean.match(/^https?:\/\/player\.vimeo\.com\/video\/(\d+)/i);
     if (vimeoPlayerMatch) {
-      return /playsinline=/i.test(clean) ? clean : `${clean}${clean.includes('?') ? '&' : '?'}playsinline=1`;
+      let out = /playsinline=/i.test(clean) ? clean : `${clean}${clean.includes('?') ? '&' : '?'}playsinline=1`;
+      if (!/color=/i.test(out)) out += '&color=e01b24';
+      return out;
     }
     const vimeoMatch = clean.match(/^https?:\/\/(?:www\.)?vimeo\.com\/(?:.*\/)?(\d+)(?:\/([a-zA-Z0-9]+))?(?:[?#].*)?$/i);
     if (vimeoMatch) {
       const id = vimeoMatch[1];
       const hash = vimeoMatch[2];
-      return `https://player.vimeo.com/video/${id}?autoplay=1&playsinline=1&title=0&byline=0&portrait=0${hash ? `&h=${encodeURIComponent(hash)}` : ''}`;
+      return `https://player.vimeo.com/video/${id}?autoplay=1&playsinline=1&color=e01b24&title=0&byline=0&portrait=0${hash ? `&h=${encodeURIComponent(hash)}` : ''}`;
     }
 
     const parsed = parseHovodUrl(clean);

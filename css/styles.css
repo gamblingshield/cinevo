@@ -674,8 +674,8 @@ footer {
 
 .hero-section {
   position: relative;
-  min-height: 78vh;
-  max-height: 780px;
+  min-height: 84vh;
+  max-height: 860px;
   display: flex;
   align-items: flex-end;
   padding: 6.5rem clamp(1.25rem, 4vw, 3.5rem) 10.5rem;
@@ -693,8 +693,24 @@ footer {
   height: 100%;
   object-fit: cover;
   object-position: center 22%;
-  filter: brightness(0.72) contrast(1.06);
+  filter: brightness(0.86) contrast(1.06);
   animation: heroKenBurns 22s ease-in-out infinite alternate;
+}
+
+.poster-platform-badge {
+  position: absolute;
+  top: 0.5rem;
+  left: 0.5rem;
+  z-index: 3;
+  display: inline-flex;
+  border-radius: 6px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.75);
+}
+
+.poster-platform-badge .platform-mark {
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
 }
 
 @keyframes heroKenBurns {
