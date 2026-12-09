@@ -1569,22 +1569,6 @@
                 <label class="form-label" for="admPoster">URL de l'affiche (ou par défaut)</label>
                 <input class="form-input" id="admPoster" type="text" value="assets/posters/hero-eclipse.jpg" />
               </div>
-              <div class="form-group">
-                <label class="form-label" for="admStream">URL vidéo Hovod / HLS / MP4 (VF)</label>
-                <div style="display:flex; gap:0.45rem; align-items:center;">
-                  <input class="form-input" id="admStream" type="text" placeholder="https://hovod.../embed/ID ou .m3u8 / .mp4" style="flex:1;" />
-                  <button type="button" class="btn btn-secondary btn-sm" id="admCheckHovodBtn" title="Vérifier la disponibilité de la vidéo">Vérifier</button>
-                </div>
-                <div id="admHovodCheckStatus" style="font-size:0.76rem; margin-top:0.25rem; color:var(--text-muted);"></div>
-              </div>
-              <div class="form-group">
-                <label class="form-label" for="admStreamVo">URL vidéo Hovod / MP4 (VO optionnel)</label>
-                <input class="form-input" id="admStreamVo" type="text" placeholder="https://hovod.../embed/ID-vo ou .m3u8" />
-              </div>
-              <div class="form-group">
-                <label class="form-label" for="admStreamBackup">URL Source de secours (optionnel)</label>
-                <input class="form-input" id="admStreamBackup" type="text" placeholder="https://.../video-backup.mp4" />
-              </div>
               <div id="admEpisodeFields" style="grid-column: 1 / -1; display:none; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; padding: 0.85rem; border-radius: var(--radius-sm); background: rgba(255,255,255,0.03); border: 1px solid var(--border-subtle);">
                 <div class="form-group">
                   <label class="form-label" for="admSeasonNum">Saison n°</label>
@@ -1657,10 +1641,9 @@
         document.getElementById('admType').dispatchEvent(new Event('change'));
         if (document.getElementById('admFormHeading')) document.getElementById('admFormHeading').textContent = 'Ajouter un Film ou un Épisode de Série';
         if (document.getElementById('admSubmitBtn')) document.getElementById('admSubmitBtn').textContent = 'Publier dans le catalogue';
-        if (document.getElementById('admHovodCheckStatus')) document.getElementById('admHovodCheckStatus').textContent = '';
         document.getElementById('admTitle').value = '';
         document.getElementById('admPoster').value = 'assets/posters/hero-eclipse.jpg';
-        document.getElementById('admStream').value = '';
+        if (document.getElementById('admStream')) document.getElementById('admStream').value = '';
         if (document.getElementById('admStreamVo')) document.getElementById('admStreamVo').value = '';
         if (document.getElementById('admStreamBackup')) document.getElementById('admStreamBackup').value = '';
         document.getElementById('admSynopsis').value = '';
@@ -1776,8 +1759,8 @@
                 const ytEn = (enData.results || []).find((v) => v.site === 'YouTube');
                 const vfUrl = ytFr?.key ? `https://www.youtube.com/embed/${ytFr.key}?autoplay=1&rel=0` : (ytEn?.key ? `https://www.youtube.com/embed/${ytEn.key}?autoplay=1&rel=0` : '');
                 const voUrl = ytEn?.key ? `https://www.youtube.com/embed/${ytEn.key}?autoplay=1&rel=0` : vfUrl;
-                document.getElementById('admStream').value = vfUrl;
-                document.getElementById('admStreamVo').value = voUrl;
+                if (document.getElementById('admStream')) document.getElementById('admStream').value = vfUrl;
+                if (document.getElementById('admStreamVo')) document.getElementById('admStreamVo').value = voUrl;
               } catch {
                 // Ignore si pas de vidéo TMDB disponible
               }
@@ -1818,7 +1801,7 @@
       e.preventDefault();
       const type = document.getElementById('admType').value;
       const title = document.getElementById('admTitle').value.trim();
-      const streamVf = normalizePlayableUrl(document.getElementById('admStream').value.trim());
+      const streamVf = normalizePlayableUrl(document.getElementById('admStream')?.value.trim() || '');
       const streamVo = normalizePlayableUrl(document.getElementById('admStreamVo')?.value.trim() || '');
       const streamBackup = normalizePlayableUrl(document.getElementById('admStreamBackup')?.value.trim() || '');
       const durationVal = document.getElementById('admDuration').value.trim();
@@ -1964,7 +1947,7 @@
         document.getElementById('admGenre').value = item.genres?.[0] || 'Thriller';
         document.getElementById('admQuality').value = item.quality || '4K HDR • Dolby Atmos';
         document.getElementById('admPoster').value = item.poster || 'assets/posters/hero-eclipse.jpg';
-        document.getElementById('admStream').value = item.streamUrl || '';
+        if (document.getElementById('admStream')) document.getElementById('admStream').value = item.streamUrl || '';
         if (document.getElementById('admStreamVo')) document.getElementById('admStreamVo').value = item.streamUrlVo || '';
         if (document.getElementById('admStreamBackup')) document.getElementById('admStreamBackup').value = item.streamBackup || '';
         document.getElementById('admSynopsis').value = item.synopsis || '';
