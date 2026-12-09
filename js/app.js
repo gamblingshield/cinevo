@@ -184,7 +184,7 @@
     list = list
       .filter((a) => a.email.toLowerCase() !== 'premium@nocturne.fr')
       .map((a) =>
-        a.email.toLowerCase() === DEFAULT_PREMIUM_ACCOUNT.email ? { ...a, role: 'admin' } : a
+        a.email.toLowerCase() === DEFAULT_PREMIUM_ACCOUNT.email ? { ...a, role: 'admin', plan: 'premium' } : a
       );
     if (!list.some((a) => a.email.toLowerCase() === DEFAULT_PREMIUM_ACCOUNT.email)) {
       list = [DEFAULT_PREMIUM_ACCOUNT, ...list];
@@ -339,6 +339,7 @@
       const parsed = JSON.parse(raw);
       if (parsed?.email?.toLowerCase() === DEFAULT_PREMIUM_ACCOUNT.email) {
         parsed.role = 'admin';
+        parsed.plan = 'premium';
       }
       return parsed;
     } catch {
