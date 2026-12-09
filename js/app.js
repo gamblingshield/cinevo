@@ -1844,6 +1844,41 @@
                 </select>
               </div>
               <div class="form-group">
+                <label class="form-label" for="admPlatform">Plateforme / Distribution</label>
+                <select class="form-input" id="admPlatform">
+                  <option value="Cinevo Original">Cinevo Original</option>
+                  <option value="Netflix">Netflix</option>
+                  <option value="Prime Video">Prime Video</option>
+                  <option value="Disney+">Disney+</option>
+                  <option value="Apple TV+">Apple TV+</option>
+                  <option value="Max (HBO)">Max (HBO)</option>
+                  <option value="Paramount+">Paramount+</option>
+                  <option value="Canal+">Canal+</option>
+                  <option value="OCS">OCS</option>
+                  <option value="Crunchyroll">Crunchyroll</option>
+                  <option value="Anime Digital Network">Anime Digital Network</option>
+                  <option value="Arte">Arte</option>
+                  <option value="France.tv">France.tv</option>
+                  <option value="Universal Pictures">Universal Pictures</option>
+                  <option value="Warner Bros.">Warner Bros.</option>
+                  <option value="Sony Pictures">Sony Pictures</option>
+                  <option value="20th Century Studios">20th Century Studios</option>
+                  <option value="StudioCanal">StudioCanal</option>
+                  <option value="Pathé">Pathé</option>
+                  <option value="Gaumont">Gaumont</option>
+                  <option value="A24">A24</option>
+                  <option value="Lionsgate">Lionsgate</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="admDirector">Réalisation</label>
+                <input class="form-input" id="admDirector" type="text" placeholder="Ex. Christopher Nolan" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="admCast">Acteurs / Distribution (séparés par virgule)</label>
+                <input class="form-input" id="admCast" type="text" placeholder="Ex. Matt Damon, Tom Holland, Zendaya" />
+              </div>
+              <div class="form-group">
                 <label class="form-label" for="admPoster">URL de l'affiche (ou par défaut)</label>
                 <input class="form-input" id="admPoster" type="text" value="assets/posters/hero-eclipse.jpg" />
               </div>
@@ -1924,6 +1959,9 @@
         if (document.getElementById('admFormHeading')) document.getElementById('admFormHeading').textContent = 'Ajouter un Film ou un Épisode de Série';
         if (document.getElementById('admSubmitBtn')) document.getElementById('admSubmitBtn').textContent = 'Publier dans le catalogue';
         document.getElementById('admTitle').value = '';
+        if (document.getElementById('admPlatform')) document.getElementById('admPlatform').value = 'Cinevo Original';
+        if (document.getElementById('admDirector')) document.getElementById('admDirector').value = '';
+        if (document.getElementById('admCast')) document.getElementById('admCast').value = '';
         if (document.getElementById('admDurationHours')) document.getElementById('admDurationHours').value = 2;
         if (document.getElementById('admDurationMinutes')) document.getElementById('admDurationMinutes').value = 5;
         document.getElementById('admPoster').value = 'assets/posters/hero-eclipse.jpg';
@@ -2033,22 +2071,31 @@
               document.getElementById('admSynopsis').value = info.synopsis;
               document.getElementById('adminAddMediaForm')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 
-              // Récupérer automatiquement les vidéos officielles TMDB (VF + VO)
+              // Récupérer automatiquement les vidéos officielles + réalisation & acteurs depuis TMDB
               try {
-                const [frRes, enRes] = await Promise.all([
+                const [frRes, enRes, credRes] = await Promise.all([
                   fetch(`https://api.themoviedb.org/3/${info.mediaType}/${info.tmdbId}/videos?api_key=${encodeURIComponent(key)}&language=fr-FR`),
-                  fetch(`https://api.themoviedb.org/3/${info.mediaType}/${info.tmdbId}/videos?api_key=${encodeURIComponent(key)}&language=en-US`)
+                  fetch(`https://api.themoviedb.org/3/${info.mediaType}/${info.tmdbId}/videos?api_key=${encodeURIComponent(key)}&language=en-US`),
+                  fetch(`https://api.themoviedb.org/3/${info.mediaType}/${info.tmdbId}/credits?api_key=${encodeURIComponent(key)}&language=fr-FR`)
                 ]);
-                const frData = await frRes.json();
-                const enData = await enRes.json();
+                const [frData, enData, credData] = await Promise.all([frRes.json(), enRes.json(), credRes.json()]);
                 const ytFr = (frData.results || []).find((v) => v.site === 'YouTube');
                 const ytEn = (enData.results || []).find((v) => v.site === 'YouTube');
                 const vfUrl = ytFr?.key ? `https://www.youtube.com/embed/${ytFr.key}?autoplay=1&rel=0` : (ytEn?.key ? `https://www.youtube.com/embed/${ytEn.key}?autoplay=1&rel=0` : '');
                 const voUrl = ytEn?.key ? `https://www.youtube.com/embed/${ytEn.key}?autoplay=1&rel=0` : vfUrl;
                 if (document.getElementById('admStream')) document.getElementById('admStream').value = vfUrl;
                 if (document.getElementById('admStreamVo')) document.getElementById('admStreamVo').value = voUrl;
+
+                const directorObj = (credData.crew || []).find((c) => c.job === 'Director') || (credData.crew || [])[0];
+                const topCast = (credData.cast || []).slice(0, 5).map((c) => c.name).filter(Boolean);
+                if (document.getElementById('admDirector') && directorObj?.name) {
+                  document.getElementById('admDirector').value = directorObj.name;
+                }
+                if (document.getElementById('admCast') && topCast.length) {
+                  document.getElementById('admCast').value = topCast.join(', ');
+                }
               } catch {
-                // Ignore si pas de vidéo TMDB disponible
+                // Ignore si pas de vidéo/crédits TMDB disponibles
               }
             });
           });
@@ -2092,6 +2139,11 @@
       e.preventDefault();
       const type = document.getElementById('admType').value;
       const title = document.getElementById('admTitle').value.trim();
+      const platformVal = document.getElementById('admPlatform')?.value || 'Cinevo Original';
+      const typeLabelVal = `${type === 'film' ? 'Film' : 'Série'}${platformVal && platformVal !== 'Cinevo Original' ? ` • ${platformVal}` : ''}`;
+      const directorVal = document.getElementById('admDirector')?.value.trim() || 'Ajout Studio Cinevo';
+      const castRaw = document.getElementById('admCast')?.value.trim() || '';
+      const castArr = castRaw ? castRaw.split(',').map((s) => s.trim()).filter(Boolean) : ['Distribution originale'];
       const streamVf = normalizePlayableUrl(document.getElementById('admStream')?.value.trim() || '');
       const streamVo = normalizePlayableUrl(document.getElementById('admStreamVo')?.value.trim() || '');
       const streamBackup = normalizePlayableUrl(document.getElementById('admStreamBackup')?.value.trim() || '');
@@ -2129,11 +2181,13 @@
           id: editingItemId,
           title,
           type,
-          typeLabel: type === 'film' ? 'Film' : 'Série',
+          typeLabel: typeLabelVal,
           year: Number(document.getElementById('admYear').value) || 2026,
           duration: durationVal,
           quality: document.getElementById('admQuality').value,
           genres: [document.getElementById('admGenre').value],
+          director: directorVal,
+          cast: castArr,
           poster: document.getElementById('admPoster').value.trim() || 'assets/posters/hero-eclipse.jpg',
           backdrop: document.getElementById('admPoster').value.trim() || 'assets/posters/hero-eclipse.jpg',
           streamUrl: streamVf,
@@ -2198,7 +2252,7 @@
         id: `custom-${Date.now()}`,
         title,
         type,
-        typeLabel: type === 'film' ? 'Film' : 'Série',
+        typeLabel: typeLabelVal,
         year: Number(document.getElementById('admYear').value) || 2026,
         duration: durationVal,
         rating: '16+',
@@ -2206,8 +2260,8 @@
         genres: [document.getElementById('admGenre').value],
         isNew: true,
         isTrending: true,
-        director: 'Ajout Studio Cinevo',
-        cast: ['Distribution originale'],
+        director: directorVal,
+        cast: castArr,
         poster: document.getElementById('admPoster').value.trim() || 'assets/posters/hero-eclipse.jpg',
         backdrop: document.getElementById('admPoster').value.trim() || 'assets/posters/hero-eclipse.jpg',
         streamUrl: streamVf,
@@ -2258,6 +2312,12 @@
         if (document.getElementById('admDurationHours')) document.getElementById('admDurationHours').value = hmMatch ? Number(hmMatch[1]) : 0;
         if (document.getElementById('admDurationMinutes')) document.getElementById('admDurationMinutes').value = hmMatch ? Number(hmMatch[2] || 0) : (minMatch ? Number(minMatch[1]) : 45);
         document.getElementById('admGenre').value = item.genres?.[0] || 'Thriller';
+        if (document.getElementById('admPlatform')) {
+          const platMatch = String(item.typeLabel || '').split('•')[1]?.trim();
+          document.getElementById('admPlatform').value = platMatch || 'Cinevo Original';
+        }
+        if (document.getElementById('admDirector')) document.getElementById('admDirector').value = item.director || '';
+        if (document.getElementById('admCast')) document.getElementById('admCast').value = Array.isArray(item.cast) ? item.cast.join(', ') : '';
         document.getElementById('admQuality').value = item.quality || '4K HDR • Dolby Atmos';
         document.getElementById('admPoster').value = item.poster || 'assets/posters/hero-eclipse.jpg';
         if (document.getElementById('admStream')) document.getElementById('admStream').value = item.streamUrl || '';
