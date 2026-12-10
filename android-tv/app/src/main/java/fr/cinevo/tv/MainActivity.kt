@@ -32,6 +32,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -44,6 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -96,7 +98,7 @@ private val CinevoGold = Color(0xFFFFD984)
 private val CinevoGreen = Color(0xFF7CE8A6)
 
 enum class TvTab { SEARCH, HOME, SERIES, FILMS, MY_LIST, SETTINGS }
-enum class SettingsSection { SETTINGS, PROFILE, SUBSCRIPTION }
+enum class SettingsSection { SETTINGS, SUBSCRIPTION }
 
 data class TvProfile(
     val id: String,
@@ -318,6 +320,15 @@ fun CinevoTvApp(displayInfo: TvDisplayInfo) {
                         saveSession(session!!.copy(name = chosen.name, avatarId = chosen.avatarId))
                         showProfilePicker = false
                     },
+                    onUpdateProfileAvatar = { prof, newAvatar ->
+                        val nextList = profiles.map { if (it.id == prof.id) it.copy(avatarId = newAvatar) else it }
+                        profiles = nextList
+                        saveProfiles(prefs, nextList)
+                        if (activeProfile?.id == prof.id) {
+                            activeProfile = prof.copy(avatarId = newAvatar)
+                            saveSession(session!!.copy(name = prof.name, avatarId = newAvatar))
+                        }
+                    },
                     onAddProfile = { newName, newAvatar ->
                         if (profiles.size < 5 && newName.isNotBlank()) {
                             val created = TvProfile("p-${System.currentTimeMillis()}", newName.trim(), newAvatar)
@@ -457,8 +468,7 @@ fun CinevoTvApp(displayInfo: TvDisplayInfo) {
                             if (tab == TvTab.SETTINGS) settingsSection = SettingsSection.SETTINGS
                         },
                         onOpenProfileShortcut = {
-                            activeTab = TvTab.SETTINGS
-                            settingsSection = SettingsSection.PROFILE
+                            showProfilePicker = true
                         }
                     )
                 }
@@ -641,62 +651,154 @@ fun TvLoginScreen(onSuccess: (TvUserSession) -> Unit) {
 }
 
 @Composable
+fun TvPencilIcon(color: Color, modifier: Modifier = Modifier.size(14.dp)) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val sw = w * 0.12f
+        val stroke = Stroke(width = sw, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val body = Path().apply {
+            moveTo(w * 0.68f, h * 0.14f)
+            lineTo(w * 0.86f, h * 0.32f)
+            lineTo(w * 0.34f, h * 0.84f)
+            lineTo(w * 0.14f, h * 0.86f)
+            lineTo(w * 0.16f, h * 0.66f)
+            close()
+        }
+        drawPath(body, color = color, style = stroke)
+        drawLine(
+            color = color,
+            start = Offset(w * 0.56f, h * 0.26f),
+            end = Offset(w * 0.74f, h * 0.44f),
+            strokeWidth = sw,
+            cap = StrokeCap.Round
+        )
+    }
+}
+
+@Composable
 fun TvProfilePickerScreen(
     profiles: List<TvProfile>,
     onSelectProfile: (TvProfile) -> Unit,
+    onUpdateProfileAvatar: (TvProfile, String) -> Unit,
     onAddProfile: (String, String) -> Unit
 ) {
     var adding by remember { mutableStateOf(false) }
+    var editingProfile by remember { mutableStateOf<TvProfile?>(null) }
     var newName by remember { mutableStateOf("") }
     var newAvatar by remember { mutableStateOf("avatar-m2") }
 
     Box(modifier = Modifier.fillMaxSize().background(CinevoBg), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(28.dp)) {
-            Text("Qui regarde Cinevo TV+ ?", color = Color.White, fontSize = 36.sp, fontWeight = FontWeight.Bold)
-            if (!adding) {
+        if (editingProfile != null) {
+            val target = editingProfile!!
+            var chosenAvatar by remember(target.id) { mutableStateOf(target.avatarId) }
+            Column(
+                modifier = Modifier
+                    .width(720.dp)
+                    .background(CinevoSurface, RoundedCornerShape(20.dp))
+                    .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(20.dp))
+                    .padding(32.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(20.dp)
+            ) {
+                Text("Profil : ${target.name}", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                Text("Choisissez un nouvel avatar", color = CinevoMuted, fontSize = 14.sp)
                 LazyRow(
                     contentPadding = PaddingValues(14.dp),
-                    horizontalArrangement = Arrangement.spacedBy(24.dp)
+                    horizontalArrangement = Arrangement.spacedBy(18.dp)
                 ) {
-                    items(profiles) { prof ->
-                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Card(
-                                onClick = { onSelectProfile(prof) },
-                                colors = CardDefaults.colors(containerColor = CinevoSurface, focusedContainerColor = CinevoSurface),
-                                shape = CardDefaults.shape(RoundedCornerShape(14.dp)),
-                                border = CardDefaults.border(focusedBorder = Border(BorderStroke(3.dp, Color.White))),
-                                modifier = Modifier.padding(4.dp).size(136.dp)
-                            ) {
-                                AsyncImage(
-                                    model = SupabaseClient.avatarUrlFor(prof.avatarId),
-                                    contentDescription = prof.name,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize()
-                                )
-                            }
-                            Text(prof.name, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                        }
-                    }
-                    if (profiles.size < 5) {
-                        item {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Card(
-                                    onClick = { adding = true },
-                                    colors = CardDefaults.colors(containerColor = CinevoSurface, focusedContainerColor = Color.White.copy(alpha = 0.16f)),
-                                    shape = CardDefaults.shape(RoundedCornerShape(14.dp)),
-                                    border = CardDefaults.border(focusedBorder = Border(BorderStroke(3.dp, CinevoCrimson))),
-                                    modifier = Modifier.size(136.dp)
-                                ) {
-                                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                        Text("+", color = Color.White, fontSize = 48.sp, fontWeight = FontWeight.Light)
-                                    }
-                                }
-                                Text("Ajouter un profil", color = CinevoMuted, fontSize = 15.sp)
-                            }
+                    items(SupabaseClient.websiteAvatars) { (id, url) ->
+                        val isSelected = chosenAvatar == id
+                        Card(
+                            onClick = { chosenAvatar = id },
+                            colors = CardDefaults.colors(containerColor = CinevoBg, focusedContainerColor = CinevoBg),
+                            border = CardDefaults.border(
+                                border = if (isSelected) Border(BorderStroke(3.dp, CinevoCrimson)) else Border.None,
+                                focusedBorder = Border(BorderStroke(3.dp, Color.White))
+                            ),
+                            shape = CardDefaults.shape(RoundedCornerShape(16.dp)),
+                            modifier = Modifier.padding(4.dp).size(92.dp)
+                        ) {
+                            AsyncImage(model = url, contentDescription = id, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                         }
                     }
                 }
-            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Button(
+                        onClick = {
+                            onUpdateProfileAvatar(target, chosenAvatar)
+                            editingProfile = null
+                        },
+                        colors = ButtonDefaults.colors(containerColor = CinevoCrimson, focusedContainerColor = Color.White, contentColor = Color.White, focusedContentColor = CinevoBg)
+                    ) { Text("Enregistrer l'avatar", fontWeight = FontWeight.Bold) }
+                    Button(
+                        onClick = { editingProfile = null },
+                        colors = ButtonDefaults.colors(containerColor = Color.White.copy(alpha = 0.14f), focusedContainerColor = Color.White, contentColor = Color.White, focusedContentColor = CinevoBg)
+                    ) { Text("← Retour") }
+                }
+            }
+        } else {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(28.dp)) {
+                Text("Qui regarde Cinevo TV+ ?", color = Color.White, fontSize = 36.sp, fontWeight = FontWeight.Bold)
+                if (!adding) {
+                    LazyRow(
+                        contentPadding = PaddingValues(14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(24.dp)
+                    ) {
+                        items(profiles) { prof ->
+                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Card(
+                                    onClick = { onSelectProfile(prof) },
+                                    colors = CardDefaults.colors(containerColor = CinevoSurface, focusedContainerColor = CinevoSurface),
+                                    shape = CardDefaults.shape(RoundedCornerShape(14.dp)),
+                                    border = CardDefaults.border(focusedBorder = Border(BorderStroke(3.dp, Color.White))),
+                                    modifier = Modifier.padding(4.dp).size(136.dp)
+                                ) {
+                                    AsyncImage(
+                                        model = SupabaseClient.avatarUrlFor(prof.avatarId),
+                                        contentDescription = prof.name,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                }
+                                Text(prof.name, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                                Button(
+                                    onClick = { editingProfile = prof },
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                    colors = ButtonDefaults.colors(
+                                        containerColor = Color.White.copy(alpha = 0.12f),
+                                        focusedContainerColor = Color.White,
+                                        contentColor = Color.White,
+                                        focusedContentColor = CinevoBg
+                                    )
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        TvPencilIcon(color = LocalContentColor.current, modifier = Modifier.size(14.dp))
+                                        Text("Modifier", fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                                    }
+                                }
+                            }
+                        }
+                        if (profiles.size < 5) {
+                            item {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Card(
+                                        onClick = { adding = true },
+                                        colors = CardDefaults.colors(containerColor = CinevoSurface, focusedContainerColor = Color.White.copy(alpha = 0.16f)),
+                                        shape = CardDefaults.shape(RoundedCornerShape(14.dp)),
+                                        border = CardDefaults.border(focusedBorder = Border(BorderStroke(3.dp, CinevoCrimson))),
+                                        modifier = Modifier.padding(4.dp).size(136.dp)
+                                    ) {
+                                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                            Text("+", color = Color.White, fontSize = 48.sp, fontWeight = FontWeight.Light)
+                                        }
+                                    }
+                                    Text("Ajouter un profil", color = CinevoMuted, fontSize = 15.sp)
+                                }
+                            }
+                        }
+                    }
+                } else {
                 Column(
                     modifier = Modifier.width(480.dp).background(CinevoSurface, RoundedCornerShape(16.dp)).padding(28.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -743,6 +845,7 @@ fun TvProfilePickerScreen(
                     }
                 }
             }
+        }
         }
     }
 }
@@ -1081,6 +1184,8 @@ fun TvMainContent(
             val topOneId = visible.firstOrNull()?.id
             var previewItem by remember(tab, visible) { mutableStateOf(visible.firstOrNull() ?: catalog.firstOrNull()) }
             val hero = previewItem ?: visible.firstOrNull()
+            val listState = rememberLazyListState()
+            val rowScope = rememberCoroutineScope()
             var resolvedHeroBackdrop by remember(hero?.id) { mutableStateOf(hero?.backdropUrl ?: "") }
             LaunchedEffect(hero?.id) {
                 if (hero != null && (hero.backdropUrl.isBlank() || hero.backdropUrl == hero.posterUrl)) {
@@ -1089,9 +1194,10 @@ fun TvMainContent(
                 }
             }
             LazyColumn(
+                state = listState,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = 28.dp),
-                verticalArrangement = Arrangement.spacedBy(22.dp)
+                contentPadding = PaddingValues(bottom = 42.dp),
+                verticalArrangement = Arrangement.spacedBy(26.dp)
             ) {
                 if (hero != null) {
                     item {
@@ -1142,17 +1248,24 @@ fun TvMainContent(
                                     Button(
                                         onClick = { onPlayDirect(hero) },
                                         colors = ButtonDefaults.colors(containerColor = Color.White, focusedContainerColor = CinevoCrimson, contentColor = Color.Black, focusedContentColor = Color.White),
-                                        modifier = Modifier.focusRequester(contentFocusRequester).focusProperties { up = topNavFocusRequester }
+                                        modifier = Modifier
+                                            .focusRequester(contentFocusRequester)
+                                            .focusProperties { up = topNavFocusRequester }
+                                            .onFocusChanged { if (it.isFocused) rowScope.launch { listState.animateScrollToItem(0) } }
                                     ) { Text("▶ Lecture", fontWeight = FontWeight.Bold) }
                                     Button(
                                         onClick = { onOpenDetails(hero) },
                                         colors = ButtonDefaults.colors(containerColor = Color.White.copy(alpha = 0.22f), focusedContainerColor = Color.White, contentColor = Color.White, focusedContentColor = Color.Black),
-                                        modifier = Modifier.focusProperties { up = topNavFocusRequester }
+                                        modifier = Modifier
+                                            .focusProperties { up = topNavFocusRequester }
+                                            .onFocusChanged { if (it.isFocused) rowScope.launch { listState.animateScrollToItem(0) } }
                                     ) { Text("Plus d'infos", fontWeight = FontWeight.SemiBold) }
                                     Button(
                                         onClick = { onToggleFav(hero.id) },
                                         colors = ButtonDefaults.colors(containerColor = Color.White.copy(alpha = 0.16f), focusedContainerColor = Color.White, contentColor = Color.White, focusedContentColor = Color.Black),
-                                        modifier = Modifier.focusProperties { up = topNavFocusRequester }
+                                        modifier = Modifier
+                                            .focusProperties { up = topNavFocusRequester }
+                                            .onFocusChanged { if (it.isFocused) rowScope.launch { listState.animateScrollToItem(0) } }
                                     ) { Text(if (favorites.contains(hero.id)) "✓ Ma Liste" else "+ Ma Liste") }
                                 }
                             }
@@ -1160,13 +1273,52 @@ fun TvMainContent(
                     }
                 }
                 if (tab == TvTab.HOME && catalog.isNotEmpty()) {
-                    item { Box(Modifier.padding(horizontal = 40.dp)) { TvCatalogRow("Tendances sur Cinevo TV+ (Top 10)", catalog.take(10), onFocusItem = { previewItem = it }, onOpenDetails = onOpenDetails) } }
+                    item {
+                        Box(Modifier.padding(horizontal = 40.dp)) {
+                            TvCatalogRow(
+                                title = "Tendances sur Cinevo TV+ (Top 10)",
+                                items = catalog.take(10),
+                                upFocusRequester = contentFocusRequester,
+                                onFocusItem = {
+                                    previewItem = it
+                                    rowScope.launch { listState.animateScrollToItem(0) }
+                                },
+                                onOpenDetails = onOpenDetails
+                            )
+                        }
+                    }
                 }
                 if (tab != TvTab.SERIES && films.isNotEmpty()) {
-                    item { Box(Modifier.padding(horizontal = 40.dp)) { TvCatalogRow("Films", films, onFocusItem = { previewItem = it }, onOpenDetails = onOpenDetails) } }
+                    item {
+                        Box(Modifier.padding(horizontal = 40.dp)) {
+                            TvCatalogRow(
+                                title = "Films",
+                                items = films,
+                                upFocusRequester = if (tab == TvTab.FILMS) contentFocusRequester else null,
+                                onFocusItem = {
+                                    previewItem = it
+                                    if (tab == TvTab.FILMS) rowScope.launch { listState.animateScrollToItem(0) }
+                                },
+                                onOpenDetails = onOpenDetails
+                            )
+                        }
+                    }
                 }
                 if (tab != TvTab.FILMS && series.isNotEmpty()) {
-                    item { Box(Modifier.padding(horizontal = 40.dp)) { TvCatalogRow("Séries", series, onFocusItem = { previewItem = it }, onOpenDetails = onOpenDetails) } }
+                    item {
+                        Box(Modifier.padding(horizontal = 40.dp)) {
+                            TvCatalogRow(
+                                title = "Séries",
+                                items = series,
+                                upFocusRequester = if (tab == TvTab.SERIES) contentFocusRequester else null,
+                                onFocusItem = {
+                                    previewItem = it
+                                    if (tab == TvTab.SERIES) rowScope.launch { listState.animateScrollToItem(0) }
+                                },
+                                onOpenDetails = onOpenDetails
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -1192,7 +1344,6 @@ fun TvSettingsHub(
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
             listOf(
                 SettingsSection.SETTINGS to "Paramètres",
-                SettingsSection.PROFILE to "Profil",
                 SettingsSection.SUBSCRIPTION to "Mon Abonnement"
             ).forEachIndexed { idx, (sec, label) ->
                 val sel = section == sec
@@ -1210,11 +1361,6 @@ fun TvSettingsHub(
             }
             Spacer(Modifier.weight(1f))
             Button(
-                onClick = onSwitchProfile,
-                colors = ButtonDefaults.colors(containerColor = Color.White.copy(alpha = 0.12f), focusedContainerColor = Color.White, contentColor = Color.White, focusedContentColor = CinevoBg),
-                modifier = Modifier.focusProperties { up = topNavFocusRequester }
-            ) { Text("Changer de profil", fontSize = 13.sp) }
-            Button(
                 onClick = onLogout,
                 colors = ButtonDefaults.colors(containerColor = Color(0xFF32141C), focusedContainerColor = CinevoCrimson, contentColor = Color(0xFFFF98A6), focusedContentColor = Color.White),
                 modifier = Modifier.focusProperties { up = topNavFocusRequester }
@@ -1227,10 +1373,6 @@ fun TvSettingsHub(
         }
 
         when (section) {
-            SettingsSection.PROFILE -> TvProfileScreen(
-                session = session.copy(name = activeProfile.name, avatarId = activeProfile.avatarId),
-                onUpdateSession = onUpdateSession
-            )
             SettingsSection.SUBSCRIPTION -> TvSubscriptionScreen(session = session, onRefreshStatus = onRefreshSessionPlan)
             SettingsSection.SETTINGS -> TvSettingsScreen(
                 session = session,
@@ -1336,15 +1478,15 @@ fun TvSubscriptionScreen(session: TvUserSession, onRefreshStatus: () -> Unit) {
                 onClick = {
                     onRefreshStatus()
                     refreshedMsg = when {
-                        isUltraPlan -> null
+                        isUltraPlan -> "Vous profitez déjà du meilleur abonnement de Cinevo (Offre Ultra) ✓"
                         isPremiumPlan -> "Vous êtes actuellement en Offre Premium. Passez à l'Offre Ultra pour débloquer l'expérience cinéma ultime et 5 écrans."
                         else -> "Vous êtes actuellement en Offre Standard. Passez à l'Offre Premium ou Ultra pour profiter pleinement de Cinevo TV+."
                     }
                 },
                 colors = ButtonDefaults.colors(containerColor = CinevoCrimson, focusedContainerColor = Color.White, contentColor = Color.White, focusedContentColor = CinevoBg)
             ) { Text("Actualiser mon statut", fontWeight = FontWeight.Bold) }
-            if (refreshedMsg != null && !isUltraPlan) {
-                Text(refreshedMsg!!, color = CinevoGold, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            if (refreshedMsg != null) {
+                Text(refreshedMsg!!, color = if (isUltraPlan) CinevoGreen else CinevoGold, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             }
         }
 
@@ -1543,18 +1685,46 @@ private fun extractYoutubeId(rawUrl: String): String? {
 }
 
 private fun youtubeEmbedHtml(videoId: String, muted: Boolean): String {
-    val muteParam = if (muted) 1 else 0
-    val controlsParam = if (muted) 0 else 1
+    val muteFlag = if (muted) "1" else "0"
+    val controlsFlag = if (muted) "0" else "1"
     return """
         <!DOCTYPE html>
         <html>
         <head>
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <style>html,body{margin:0;padding:0;width:100%;height:100%;background:#000;overflow:hidden;}iframe{width:100%;height:100%;border:0;}</style>
+        <style>html,body,#player{margin:0;padding:0;width:100%;height:100%;background:#000;overflow:hidden;}</style>
         </head>
         <body>
-        <iframe src="https://www.youtube.com/embed/$videoId?autoplay=1&mute=$muteParam&controls=$controlsParam&loop=1&playlist=$videoId&playsinline=1&rel=0&enablejsapi=1&origin=https://gamblingshield.github.io"
-          allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe>
+        <div id="player"></div>
+        <script src="https://www.youtube.com/iframe_api"></script>
+        <script>
+        var player;
+        function onYouTubeIframeAPIReady() {
+          player = new YT.Player('player', {
+            videoId: '$videoId',
+            playerVars: {
+              autoplay: 1,
+              mute: $muteFlag,
+              controls: $controlsFlag,
+              loop: 1,
+              playlist: '$videoId',
+              playsinline: 1,
+              rel: 0,
+              modestbranding: 1,
+              origin: 'https://gamblingshield.github.io'
+            },
+            events: {
+              onReady: function(e) {
+                ${if (muted) "e.target.mute();" else ""}
+                e.target.playVideo();
+              },
+              onError: function() {
+                window.location.href = 'https://m.youtube.com/watch?v=$videoId';
+              }
+            }
+          });
+        }
+        </script>
         </body>
         </html>
     """.trimIndent()
@@ -1571,7 +1741,6 @@ fun TvDetailsScreen(
     onBack: () -> Unit
 ) {
     var previewTrailerUrl by remember(item.id) { mutableStateOf(item.trailerUrl) }
-    var previewTrailerId by remember(item.id) { mutableStateOf(extractYoutubeId(item.trailerUrl)) }
     var resolvedBackdrop by remember(item.id) { mutableStateOf(item.backdropUrl) }
 
     LaunchedEffect(item.id) {
@@ -1581,11 +1750,9 @@ fun TvDetailsScreen(
                 if (!tmdbBg.isNullOrBlank()) resolvedBackdrop = tmdbBg
             }
         }
-        val rawTrailer = item.trailerUrl.ifBlank {
-            SupabaseClient.findTmdbTrailerEmbed(item.title, item.type) ?: ""
+        if (previewTrailerUrl.isBlank()) {
+            previewTrailerUrl = SupabaseClient.findTmdbTrailerEmbed(item.title, item.type) ?: ""
         }
-        previewTrailerUrl = rawTrailer
-        previewTrailerId = extractYoutubeId(rawTrailer)
     }
 
     Box(modifier = Modifier.fillMaxSize().background(CinevoBg)) {
@@ -1596,28 +1763,7 @@ fun TvDetailsScreen(
             alignment = Alignment.TopCenter,
             modifier = Modifier.fillMaxSize().alpha(0.38f)
         )
-        if (previewTrailerId != null) {
-            AndroidView(
-                factory = { ctx ->
-                    WebView(ctx).apply {
-                        setBackgroundColor(android.graphics.Color.TRANSPARENT)
-                        setLayerType(View.LAYER_TYPE_HARDWARE, null)
-                        settings.javaScriptEnabled = true
-                        settings.domStorageEnabled = true
-                        settings.useWideViewPort = true
-                        settings.loadWithOverviewMode = true
-                        settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
-                        settings.mediaPlaybackRequiresUserGesture = false
-                        settings.userAgentString = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
-                        webChromeClient = WebChromeClient()
-                        webViewClient = WebViewClient()
-                        loadDataWithBaseURL("https://gamblingshield.github.io/cinevo/", youtubeEmbedHtml(previewTrailerId!!, muted = true), "text/html", "utf-8", null)
-                    }
-                },
-                modifier = Modifier.fillMaxSize().alpha(0.45f)
-            )
-        }
-        Box(modifier = Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(CinevoBg, CinevoBg.copy(alpha = 0.88f), CinevoBg.copy(alpha = 0.48f)))))
+        Box(modifier = Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(CinevoBg, CinevoBg.copy(alpha = 0.88f), CinevoBg.copy(alpha = 0.45f)))))
         LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(44.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
             item {
                 Button(
@@ -1666,12 +1812,23 @@ fun TvDetailsScreen(
 @Composable
 fun TvTrailerWebViewScreen(url: String, title: String, onBack: () -> Unit) {
     val ytId = remember(url) { extractYoutubeId(url) }
+    var webViewRef by remember { mutableStateOf<WebView?>(null) }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            webViewRef?.apply {
+                stopLoading()
+                loadUrl("about:blank")
+                destroy()
+            }
+        }
+    }
+
     Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
         AndroidView(
             factory = { ctx ->
                 WebView(ctx).apply {
                     setBackgroundColor(android.graphics.Color.BLACK)
-                    setLayerType(View.LAYER_TYPE_HARDWARE, null)
                     settings.javaScriptEnabled = true
                     settings.domStorageEnabled = true
                     settings.useWideViewPort = true
@@ -1679,13 +1836,18 @@ fun TvTrailerWebViewScreen(url: String, title: String, onBack: () -> Unit) {
                     settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
                     settings.mediaPlaybackRequiresUserGesture = false
                     settings.userAgentString = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
-                    webChromeClient = WebChromeClient()
+                    webChromeClient = object : WebChromeClient() {
+                        override fun getDefaultVideoPoster(): android.graphics.Bitmap {
+                            return android.graphics.Bitmap.createBitmap(1, 1, android.graphics.Bitmap.Config.ARGB_8888)
+                        }
+                    }
                     webViewClient = WebViewClient()
                     if (ytId != null) {
                         loadDataWithBaseURL("https://gamblingshield.github.io/cinevo/", youtubeEmbedHtml(ytId, muted = false), "text/html", "utf-8", null)
                     } else {
                         loadUrl(url, mapOf("Referer" to "https://gamblingshield.github.io/cinevo/"))
                     }
+                    webViewRef = this
                 }
             },
             modifier = Modifier.fillMaxSize()
@@ -1731,12 +1893,16 @@ fun TvCatalogRow(
     onFocusItem: (TvCatalogItem) -> Unit,
     onOpenDetails: (TvCatalogItem) -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 18.dp),
+            horizontalArrangement = Arrangement.spacedBy(18.dp)
+        ) {
             itemsIndexed(items) { idx, item ->
                 var isCardFocused by remember { mutableStateOf(false) }
                 var cardMod = Modifier
+                    .zIndex(if (isCardFocused) 10f else 0f)
                     .width(166.dp)
                     .aspectRatio(2f / 3f)
                     .scale(if (isCardFocused) 1.07f else 1f)
@@ -1847,6 +2013,14 @@ fun TvExoPlayerScreen(item: TvCatalogItem, plan: String, displayInfo: TvDisplayI
     var hudVisible by remember { mutableStateOf(true) }
     var lastInteraction by remember { mutableStateOf(System.currentTimeMillis()) }
     var barFocused by remember { mutableStateOf(false) }
+    val pauseFocusRequester = remember { FocusRequester() }
+
+    LaunchedEffect(hudVisible) {
+        if (hudVisible) {
+            delay(60)
+            runCatching { pauseFocusRequester.requestFocus() }
+        }
+    }
 
     // 1er appui Retour : masque les contrôles sans fermer le lecteur ; 2e appui : quitte
     BackHandler {
@@ -1903,9 +2077,34 @@ fun TvExoPlayerScreen(item: TvCatalogItem, plan: String, displayInfo: TvDisplayI
         modifier = Modifier
             .fillMaxSize()
             .background(Color.Black)
+            .focusable()
             .onPreviewKeyEvent { ev ->
                 if (ev.nativeKeyEvent.action == KeyEvent.ACTION_DOWN) {
                     lastInteraction = System.currentTimeMillis()
+                    when (ev.nativeKeyEvent.keyCode) {
+                        KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_SPACE -> {
+                            if (player.isPlaying) player.pause() else player.play()
+                            hudVisible = true
+                            return@onPreviewKeyEvent true
+                        }
+                        KeyEvent.KEYCODE_MEDIA_PAUSE -> {
+                            player.pause()
+                            hudVisible = true
+                            return@onPreviewKeyEvent true
+                        }
+                        KeyEvent.KEYCODE_MEDIA_PLAY -> {
+                            player.play()
+                            hudVisible = true
+                            return@onPreviewKeyEvent true
+                        }
+                        KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
+                            if (!hudVisible) {
+                                if (player.isPlaying) player.pause() else player.play()
+                                hudVisible = true
+                                return@onPreviewKeyEvent true
+                            }
+                        }
+                    }
                     if (!hudVisible) {
                         hudVisible = true
                     }
@@ -1946,9 +2145,6 @@ fun TvExoPlayerScreen(item: TvCatalogItem, plan: String, displayInfo: TvDisplayI
                             colors = ButtonDefaults.colors(containerColor = Color.White.copy(alpha = 0.16f), focusedContainerColor = CinevoCrimson, contentColor = Color.White, focusedContentColor = Color.White)
                         ) { Text("← Retour") }
                         Text(item.title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                    }
-                    if (activeVideoRes.isNotEmpty()) {
-                        Text("Flux : $activeVideoRes", color = CinevoMuted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
 
@@ -2006,7 +2202,8 @@ fun TvExoPlayerScreen(item: TvCatalogItem, plan: String, displayInfo: TvDisplayI
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                             Button(
                                 onClick = { lastInteraction = System.currentTimeMillis(); if (player.isPlaying) player.pause() else player.play() },
-                                colors = ButtonDefaults.colors(containerColor = CinevoCrimson, focusedContainerColor = Color.White, contentColor = Color.White, focusedContentColor = CinevoBg)
+                                colors = ButtonDefaults.colors(containerColor = CinevoCrimson, focusedContainerColor = Color.White, contentColor = Color.White, focusedContentColor = CinevoBg),
+                                modifier = Modifier.focusRequester(pauseFocusRequester)
                             ) { Text(if (isPlaying) "❚❚ Pause" else "▶ Lecture") }
                             Button(
                                 onClick = { lastInteraction = System.currentTimeMillis(); player.seekTo((player.currentPosition - 10_000L).coerceAtLeast(0L)) },

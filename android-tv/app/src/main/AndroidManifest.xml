@@ -13,6 +13,7 @@
     <application
         android:allowBackup="true"
         android:banner="@drawable/tv_banner"
+        android:hardwareAccelerated="true"
         android:icon="@drawable/ic_cinevo_logo"
         android:label="Cinevo TV"
         android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen"
