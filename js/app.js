@@ -4612,6 +4612,22 @@ ON CONFLICT (email) DO NOTHING;`;
 
     if (mainVideo) bindWatchHistory(mainVideo);
 
+    let idleControlsTimer = null;
+    const wakePlayerControls = () => {
+      if (!playerStage) return;
+      playerStage.classList.remove('controls-idle');
+      if (idleControlsTimer) clearTimeout(idleControlsTimer);
+      if (state.isPlaying && !adsActive) {
+        idleControlsTimer = setTimeout(() => {
+          if (state.isPlaying && !adsActive) playerStage.classList.add('controls-idle');
+        }, 3500);
+      }
+    };
+    playerStage?.addEventListener('mousemove', wakePlayerControls, { passive: true });
+    playerStage?.addEventListener('touchstart', wakePlayerControls, { passive: true });
+    playerStage?.addEventListener('keydown', wakePlayerControls);
+    wakePlayerControls();
+
     const handleTogglePlay = () => {
       const vid = document.getElementById('mainVideoPlayer');
       const iframe = document.getElementById('mainIframePlayer');
@@ -4891,9 +4907,12 @@ ON CONFLICT (email) DO NOTHING;`;
       destroyHlsInstance();
       if (!videoEl || !hlsUrl) return;
       if (window.Hls && window.Hls.isSupported()) {
+        const onTv = isSmartTvDevice();
         const hls = new window.Hls({
-          capLevelToPlayerSize: false,
-          maxMaxBufferLength: 60
+          capLevelToPlayerSize: onTv,
+          maxBufferLength: onTv ? 12 : 30,
+          maxMaxBufferLength: onTv ? 20 : 60,
+          maxBufferSize: onTv ? 30 * 1000 * 1000 : 60 * 1000 * 1000
         });
         window._cinevoHls = hls;
         hls.loadSource(hlsUrl);

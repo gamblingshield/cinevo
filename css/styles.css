@@ -3350,3 +3350,12 @@ body.tv-lite :focus-visible {
   outline: 3px solid var(--crimson-hover) !important;
   outline-offset: 3px !important;
 }
+
+.player-stage.controls-idle .player-overlay-ui {
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+
+.player-stage .player-overlay-ui {
+  transition: opacity 0.2s ease;
+}
