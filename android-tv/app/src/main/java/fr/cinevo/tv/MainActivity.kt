@@ -1202,7 +1202,7 @@ fun TvSubscriptionScreen(session: TvUserSession, onRefreshStatus: () -> Unit) {
                         Text("ACTIF", color = CinevoBg, fontSize = 11.sp, fontWeight = FontWeight.Black, modifier = Modifier.background(CinevoGreen, RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 3.dp))
                     }
                     Text("Compte : ${session.email} • Connecté à Offre ${if (isUltraPlan) "Ultra" else "Premium"}", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                    if (isUltraPlan) {
+                    val features = if (isUltraPlan) {
                         listOf(
                             "Application Cinevo TV+ & Site Web inclus",
                             "Qualité maximale 4K UHD (2160p)",
@@ -1216,7 +1216,8 @@ fun TvSubscriptionScreen(session: TvUserSession, onRefreshStatus: () -> Unit) {
                             "Dolby Vision, HDR10+ & Dolby Atmos : — (réservé Ultra)",
                             "3 écrans simultanés • Zéro publicité"
                         )
-                    }.forEach { feat -> Text("• $feat", color = Color(0xFFDCD8E6), fontSize = 13.sp) }
+                    }
+                    features.forEach { feat -> Text("• $feat", color = Color(0xFFDCD8E6), fontSize = 13.sp) }
                     Spacer(Modifier.height(6.dp))
                     Button(
                         onClick = {

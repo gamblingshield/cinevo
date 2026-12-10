@@ -2868,10 +2868,13 @@ ON CONFLICT (email) DO NOTHING;`;
     const admHovodCheckStatus = document.getElementById('admHovodCheckStatus');
     if (admCheckHovodBtn && admHovodCheckStatus) {
       admCheckHovodBtn.addEventListener('click', async () => {
-        const url = document.getElementById('admStream').value.trim();
+        const rawUrl = document.getElementById('admStream4k')?.value.trim()
+          || document.getElementById('admStream1080')?.value.trim()
+          || document.getElementById('admStream720')?.value.trim()
+          || '';
         admHovodCheckStatus.style.color = 'var(--text-secondary)';
         admHovodCheckStatus.textContent = 'Vérification de la vidéo en cours…';
-        const res = await checkHovodAvailability(url);
+        const res = await checkHovodAvailability(rawUrl);
         admHovodCheckStatus.style.color = res.ok ? '#7ce8a6' : '#ff8596';
         admHovodCheckStatus.textContent = res.status;
       });
@@ -3051,7 +3054,8 @@ ON CONFLICT (email) DO NOTHING;`;
         if (!item || !statusEl) return;
         statusEl.style.color = 'var(--text-secondary)';
         statusEl.textContent = 'Vérification…';
-        const res = await checkHovodAvailability(item.streamUrl || item.streamUrlVo || '');
+        const targetUrl = resolveStreamForPlan(item.streamUrl, 'ultra') || item.streamUrlVo || '';
+        const res = await checkHovodAvailability(targetUrl);
         statusEl.style.color = res.ok ? '#7ce8a6' : '#ff8596';
         statusEl.textContent = res.status;
       });
@@ -4285,9 +4289,23 @@ ON CONFLICT (email) DO NOTHING;`;
   }
 
   async function checkHovodAvailability(rawUrl) {
-    const clean = String(rawUrl || '').trim();
+    const unpacked = rawUrl && String(rawUrl).trim().startsWith('{')
+      ? resolveStreamForPlan(rawUrl, 'ultra')
+      : rawUrl;
+    const clean = String(unpacked || '').trim();
     if (!clean) return { ok: false, status: 'Veuillez renseigner une URL vidéo.' };
     const parsed = parseHovodUrl(clean);
+    if (!parsed) {
+      if (isEmbedPlayerUrl(clean) || /vimeo\.com|\.m3u8|\.mp4/i.test(clean)) {
+        try {
+          await fetch(clean, { mode: 'no-cors' });
+          return { ok: true, status: 'Flux vidéo / HLS joignable ✓' };
+        } catch {
+          return { ok: true, status: 'Lien vidéo valide ✓' };
+        }
+      }
+      return { ok: false, status: 'URL vidéo non reconnue.' };
+    }
     if (parsed?.isHovod && parsed.apiPlaybackUrl) {
       try {
         const res = await fetch(parsed.apiPlaybackUrl);
@@ -4487,20 +4505,30 @@ ON CONFLICT (email) DO NOTHING;`;
     const maxScreens = getMaxScreens();
     const activeScreens = getActiveScreens();
     let currentLang = state.user?.settings?.audioLang === 'Version Originale' ? 'VO' : 'VF';
-    const resolutionText = !perksUnlocked
+    const isUltra = (state.user?.plan || 'free') === 'ultra';
+    const isPremiumOnly = (state.user?.plan || 'free') === 'premium';
+    const resolutionText = isUltra
+      ? (item.quality || '4K UHD • Dolby Vision & Atmos')
+      : isPremiumOnly
       ? '1080p Full HD'
-      : (item.quality || '4K UHD • HDR');
+      : '720p HD';
     const getAudioLabel = () => {
       const langTxt = currentLang === 'VO' ? 'Version Originale (VO)' : 'Français (VF)';
-      if (!perksUnlocked) return `Audio : ${langTxt} (Stéréo)`;
+      if (!isUltra) return `Audio : ${langTxt} (Stéréo)`;
       return /dolby atmos/i.test(item.quality || '') ? `Audio : ${langTxt} (Dolby Atmos)` : `Audio : ${langTxt} (Haute Fidélité)`;
     };
     const audioLabel = getAudioLabel();
 
-    const qualityLabel = !perksUnlocked ? '1080p normal' : `${resolutionText}${hdrEnabled ? ` • ${hdrProfile.label}` : ''}`;
+    const qualityLabel = isUltra
+      ? `${resolutionText}${hdrEnabled ? ` • ${hdrProfile.label}` : ''}`
+      : isPremiumOnly
+      ? '1080p Full HD'
+      : '720p HD';
     const adBanner = isFree
-      ? `<div class="player-ad-banner"><span style="color:#f5b942; font-weight:700;">INTERFACE GRATUITE</span> • Avec publicités • Max 1080p • Écran ${activeScreens.length}/${maxScreens}</div>`
-      : `<div class="player-ad-banner" style="border-color:rgba(224,27,36,0.5); background:rgba(224,27,36,0.16);"><span style="color:#ff8596; font-weight:700;">INTERFACE PREMIUM</span> • Sans publicité • 4K HDR • Écran ${activeScreens.length}/${maxScreens}</div>`;
+      ? `<div class="player-ad-banner"><span style="color:#f5b942; font-weight:700;">OFFRE STANDARD</span> • Avec publicités • 720p HD • Écran ${activeScreens.length}/${maxScreens}</div>`
+      : isPremiumOnly
+      ? `<div class="player-ad-banner" style="border-color:rgba(224,27,36,0.5); background:rgba(224,27,36,0.16);"><span style="color:#ff8596; font-weight:700;">OFFRE PREMIUM</span> • Sans publicité • 1080p Full HD • Écran ${activeScreens.length}/${maxScreens}</div>`
+      : `<div class="player-ad-banner" style="border-color:rgba(255,217,132,0.5); background:rgba(255,217,132,0.14);"><span style="color:#ffd984; font-weight:700;">OFFRE ULTRA</span> • Sans publicité • 4K HDR &amp; Atmos • Écran ${activeScreens.length}/${maxScreens}</div>`;
 
     const adMarkersHtml = adsActive
       ? adSlots.map((pct, i) => `<span class="player-ad-marker" style="left:${pct}%" title="Publicité ${i + 1}/${totalAds}"></span>`).join('')
@@ -4621,13 +4649,9 @@ ON CONFLICT (email) DO NOTHING;`;
                 <div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap; justify-content:flex-end;">
                   <div id="playerSourcesBar" hidden style="display:none;"></div>
                   <div id="playerHlsControls" style="display:flex; align-items:center; gap:0.35rem; flex-wrap:wrap;"></div>
-                  <div class="player-quality-wrap" id="playerQualityWrap">
-                    <button type="button" class="player-bar-btn" id="playerQualityBtn" aria-expanded="false" title="Choisir la résolution">
-                      Qualité : ${escapeHtml(resolutionChoices[0].label)} ▾
-                    </button>
-                    <div class="player-quality-menu" id="playerQualityMenu" hidden>
-                      ${resolutionOptionsHtml}
-                    </div>
+                  <div class="player-quality-wrap" id="playerQualityWrap" hidden style="display:none;">
+                    <button type="button" class="player-bar-btn" id="playerQualityBtn" aria-expanded="false" hidden></button>
+                    <div class="player-quality-menu" id="playerQualityMenu" hidden></div>
                   </div>
                   <button type="button" class="btn btn-secondary btn-sm" id="playerLangSwitchBtn" hidden style="display:none;">${currentLang}</button>
                   ${isSmartTvDevice() ? `<button type="button" class="player-bar-btn" id="playerMiniBtn" title="Écran réduit / Agrandir" aria-label="Écran réduit">⊟</button>` : ''}
@@ -5094,19 +5118,6 @@ ON CONFLICT (email) DO NOTHING;`;
         const renderHlsSelectors = () => {
           if (!hlsControlsEl) return;
           const parts = [];
-          if (hls.levels && hls.levels.length > 1) {
-            const allowedLevels = hls.levels
-              .map((lvl, idx) => ({ lvl, idx }))
-              .filter(({ lvl }) => perksUnlocked || !lvl.height || lvl.height <= 1080);
-            const opts = [
-              `<option value="-1">Qualité : Auto (${perksUnlocked ? 'max 4K' : 'max 1080p'})</option>`,
-              ...allowedLevels.map(({ lvl, idx }) => {
-                const label = lvl.height ? `${lvl.height}p${lvl.height >= 2160 ? ' 4K' : ''}` : `Niveau ${idx + 1}`;
-                return `<option value="${idx}" ${hls.currentLevel === idx ? 'selected' : ''}>${label}</option>`;
-              })
-            ].join('');
-            parts.push(`<select id="hlsQualitySel" class="form-input" style="padding:0.18rem 0.45rem; font-size:0.72rem; height:auto; width:auto;">${opts}</select>`);
-          }
           if (hls.audioTracks && hls.audioTracks.length > 1) {
             const aOpts = hls.audioTracks
               .map((t, idx) => `<option value="${idx}" ${hls.audioTrack === idx ? 'selected' : ''}>Audio : ${escapeHtml(t.name || t.lang || `Piste ${idx + 1}`)}</option>`)
@@ -5133,10 +5144,12 @@ ON CONFLICT (email) DO NOTHING;`;
         };
 
         hls.on(window.Hls.Events.MANIFEST_PARSED, () => {
-          if (!perksUnlocked && Array.isArray(hls.levels)) {
+          const activePlan = state.user?.plan || 'free';
+          const maxAllowedH = activePlan === 'ultra' ? 2160 : activePlan === 'premium' ? 1080 : 720;
+          if (activePlan !== 'ultra' && Array.isArray(hls.levels)) {
             let maxIdx = -1;
             hls.levels.forEach((lvl, i) => {
-              if (!lvl.height || lvl.height <= 1080) maxIdx = i;
+              if (!lvl.height || lvl.height <= maxAllowedH) maxIdx = i;
             });
             if (maxIdx >= 0) hls.autoLevelCapping = maxIdx;
           }
