@@ -3345,6 +3345,21 @@ ON CONFLICT (email) DO NOTHING;`;
             </div>
           </div>
 
+          <!-- Connecter ma TV (Code à 6 chiffres Cinevo TV+) -->
+          <div class="profile-box full-width" style="border-color:rgba(255,217,132,0.35); background:rgba(255,217,132,0.04);">
+            <div class="profile-box-title">
+              <span style="color:#ffd984;">Connecter ma TV (Cinevo TV+)</span>
+            </div>
+            <p style="font-size:0.86rem; color:var(--text-secondary); margin-bottom:0.85rem; line-height:1.5;">
+              Saisissez le code à 6 chiffres affiché sur votre téléviseur pour connecter instantanément votre compte Ultra sans taper votre mot de passe à la télécommande.
+            </p>
+            <div style="display:flex; gap:0.75rem; flex-wrap:wrap; align-items:center;">
+              <input class="form-input" id="tvLinkCodeInput" type="text" maxlength="6" placeholder="Ex : 482915" value="${escapeHtml(new URLSearchParams(window.location.search).get('tvcode') || '')}" style="max-width:220px; letter-spacing:0.2em; font-weight:800; text-align:center;" />
+              <button type="button" class="btn btn-primary" id="tvLinkConfirmBtn">Autoriser ce téléviseur</button>
+            </div>
+            <div id="tvLinkStatusMsg" style="font-size:0.84rem; margin-top:0.65rem;" hidden></div>
+          </div>
+
           <!-- Zone de danger : Suppression définitive du compte -->
           <div class="profile-box full-width" style="border-color:rgba(224,27,36,0.35); background:rgba(224,27,36,0.05);">
             <div class="profile-box-title">
@@ -3395,6 +3410,42 @@ ON CONFLICT (email) DO NOTHING;`;
       const cur = state.user.settings || settings;
       saveUser({ ...state.user, settings: { ...cur, autoplay: !cur.autoplay } });
       renderSettingsPage();
+    });
+
+    document.getElementById('tvLinkConfirmBtn')?.addEventListener('click', async () => {
+      const codeEl = document.getElementById('tvLinkCodeInput');
+      const statusEl = document.getElementById('tvLinkStatusMsg');
+      const cleanCode = String(codeEl?.value || '').replace(/\D/g, '').slice(0, 6);
+      if (!statusEl) return;
+      statusEl.hidden = false;
+      if (cleanCode.length !== 6) {
+        statusEl.style.color = '#ff8596';
+        statusEl.textContent = 'Veuillez saisir un code valide à 6 chiffres.';
+        return;
+      }
+      if (!hasUltraFeatures(state.user)) {
+        statusEl.style.color = '#ff8596';
+        statusEl.textContent = 'L’application Cinevo TV+ est réservée à l’Offre Ultra.';
+        return;
+      }
+      statusEl.style.color = '#ffd984';
+      statusEl.textContent = 'Connexion du téléviseur en cours…';
+      const res = await supabaseRequest(`cinevo_tv_codes?code=eq.${encodeURIComponent(cleanCode)}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          email: state.user.email,
+          name: state.user.name || state.user.email.split('@')[0],
+          plan: state.user.plan || 'ultra',
+          verified: true
+        })
+      });
+      if (res.ok) {
+        statusEl.style.color = '#7ce8a6';
+        statusEl.textContent = `Téléviseur connecté avec succès (${cleanCode}) ✓ Regardez votre écran TV.`;
+      } else {
+        statusEl.style.color = '#ff8596';
+        statusEl.textContent = 'Code introuvable ou table cinevo_tv_codes non créée dans Supabase.';
+      }
     });
   }
 

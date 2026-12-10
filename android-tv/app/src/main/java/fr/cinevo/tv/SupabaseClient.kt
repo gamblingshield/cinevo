@@ -105,6 +105,35 @@ object SupabaseClient {
         null
     }
 
+    suspend fun registerTvLinkCode(code: String): Boolean = withContext(Dispatchers.IO) {
+        val body = JSONObject()
+            .put("code", code)
+            .put("verified", false)
+            .toString()
+        val res = request("POST", "$baseUrl/rest/v1/cinevo_tv_codes", body)
+        res.first in 200..299
+    }
+
+    suspend fun pollTvLinkCode(code: String): TvUserSession? = withContext(Dispatchers.IO) {
+        val res = request("GET", "$baseUrl/rest/v1/cinevo_tv_codes?code=eq.$code&verified=eq.true&select=email,name,plan", null)
+        if (res.first !in 200..299) return@withContext null
+        val arr = JSONArray(res.second)
+        if (arr.length() == 0) return@withContext null
+        val obj = arr.getJSONObject(0)
+        val email = obj.optString("email", "").trim().lowercase()
+        if (email.isBlank()) return@withContext null
+        val name = obj.optString("name", email.substringBefore("@"))
+        val plan = obj.optString("plan", "free")
+        TvUserSession(email = email, name = name, plan = plan, isUltra = plan == "ultra")
+    }
+
+    suspend fun measureNetworkStatus(): Pair<Boolean, Long> = withContext(Dispatchers.IO) {
+        val start = System.currentTimeMillis()
+        val res = runCatching { request("GET", "$baseUrl/rest/v1/cinevo_catalog?select=id&limit=1", null) }.getOrNull()
+        val elapsed = (System.currentTimeMillis() - start).coerceAtLeast(1L)
+        ((res?.first ?: 0) in 200..299) to elapsed
+    }
+
     suspend fun updateAccountProfile(
         session: TvUserSession,
         newName: String,
