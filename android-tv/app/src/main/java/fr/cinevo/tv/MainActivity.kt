@@ -347,21 +347,8 @@ fun CinevoTvApp(displayInfo: TvDisplayInfo) {
                     activeTab = TvTab.HOME
                     runCatching { topNavFocusRequester.requestFocus() }
                 }
-                Column(modifier = Modifier.fillMaxSize()) {
-                    TvTopNavBar(
-                        activeTab = activeTab,
-                        activeProfile = activeProfile ?: profiles.first(),
-                        focusRequester = topNavFocusRequester,
-                        onSelectTab = { tab ->
-                            activeTab = tab
-                            if (tab == TvTab.MY_CINEVO) myCinevoSection = MyCinevoSection.OVERVIEW
-                        },
-                        onOpenSettingsShortcut = {
-                            activeTab = TvTab.MY_CINEVO
-                            myCinevoSection = MyCinevoSection.SETTINGS
-                        }
-                    )
-                    Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    Box(modifier = Modifier.fillMaxSize()) {
                         TvMainContent(
                             tab = activeTab,
                             myCinevoSection = myCinevoSection,
@@ -410,6 +397,19 @@ fun CinevoTvApp(displayInfo: TvDisplayInfo) {
                             onLogout = { saveSession(null) }
                         )
                     }
+                    TvTopNavBar(
+                        activeTab = activeTab,
+                        activeProfile = activeProfile ?: profiles.first(),
+                        focusRequester = topNavFocusRequester,
+                        onSelectTab = { tab ->
+                            activeTab = tab
+                            if (tab == TvTab.MY_CINEVO) myCinevoSection = MyCinevoSection.OVERVIEW
+                        },
+                        onOpenSettingsShortcut = {
+                            activeTab = TvTab.MY_CINEVO
+                            myCinevoSection = MyCinevoSection.SETTINGS
+                        }
+                    )
                 }
             }
         }
@@ -429,29 +429,29 @@ fun TvStreamIntroSplash() {
         launch { logoScale.animateTo(1.06f, tween(1100, easing = FastOutSlowInEasing)) }
     }
 
-    Box(modifier = Modifier.fillMaxSize().background(CinevoBg), contentAlignment = Alignment.Center) {
+    Box(modifier = Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             val cx = size.width / 2f
             val cy = size.height / 2f
             val p = progress.value
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(CinevoCrimson.copy(alpha = 0.42f * logoAlpha.value), Color.Transparent),
+                    colors = listOf(CinevoCrimson.copy(alpha = 0.35f * logoAlpha.value), Color.Transparent),
                     center = Offset(cx, cy),
-                    radius = 460f * (0.6f + p * 0.4f)
+                    radius = 440f * (0.6f + p * 0.4f)
                 ),
-                radius = 460f,
+                radius = 440f,
                 center = Offset(cx, cy)
             )
         }
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
+        Text(
+            text = "CINEVO TV+",
+            color = CinevoCrimson,
+            fontSize = 62.sp,
+            fontWeight = FontWeight.Black,
+            letterSpacing = 7.sp,
             modifier = Modifier.scale(logoScale.value).alpha(logoAlpha.value)
-        ) {
-            Text("CINEVO TV+", color = CinevoCrimson, fontSize = 58.sp, fontWeight = FontWeight.Black, letterSpacing = 7.sp)
-            Spacer(Modifier.height(8.dp))
-            Text("EXPÉRIENCE ULTRA • 4K DOLBY VISION & ATMOS", color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 3.sp)
-        }
+        )
     }
 }
 
@@ -775,29 +775,38 @@ fun TvTopNavBar(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(CinevoTopBarBg)
-            .padding(horizontal = 24.dp, vertical = 14.dp),
+            .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.88f), Color.Black.copy(alpha = 0.45f), Color.Transparent)))
+            .padding(horizontal = 36.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("CINEVO TV+", color = CinevoCrimson, fontSize = 20.sp, fontWeight = FontWeight.Black, letterSpacing = 1.5.sp, maxLines = 1)
-            Spacer(Modifier.width(8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("CINEVO", color = CinevoCrimson, fontSize = 24.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp, maxLines = 1)
+            Text("TV+", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Spacer(Modifier.width(18.dp))
             navItems.forEach { (tab, icon, label) ->
                 val selected = activeTab == tab
                 Button(
                     onClick = { onSelectTab(tab) },
                     colors = ButtonDefaults.colors(
-                        containerColor = if (selected) CinevoCrimson else Color.White.copy(alpha = 0.08f),
-                        focusedContainerColor = Color.White,
-                        contentColor = Color.White,
-                        focusedContentColor = CinevoBg
+                        containerColor = Color.Transparent,
+                        focusedContainerColor = Color.White.copy(alpha = 0.18f),
+                        contentColor = if (selected) Color.White else Color.White.copy(alpha = 0.68f),
+                        focusedContentColor = Color.White
                     ),
                     modifier = if (tab == TvTab.HOME) Modifier.focusRequester(focusRequester) else Modifier
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                        TvTopIcon(kind = icon, color = LocalContentColor.current)
-                        Text(label, fontSize = 13.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold, maxLines = 1)
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            TvTopIcon(kind = icon, color = LocalContentColor.current, modifier = Modifier.size(16.dp))
+                            Text(label, fontSize = 14.sp, fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium, maxLines = 1)
+                        }
+                        Box(
+                            modifier = Modifier
+                                .width(26.dp)
+                                .height(2.5.dp)
+                                .background(if (selected) CinevoCrimson else Color.Transparent, RoundedCornerShape(2.dp))
+                        )
                     }
                 }
             }
@@ -805,30 +814,38 @@ fun TvTopNavBar(
             Button(
                 onClick = { onSelectTab(TvTab.MY_CINEVO) },
                 colors = ButtonDefaults.colors(
-                    containerColor = if (mySelected) CinevoCrimson else Color.White.copy(alpha = 0.08f),
-                    focusedContainerColor = Color.White,
-                    contentColor = Color.White,
-                    focusedContentColor = CinevoBg
+                    containerColor = Color.Transparent,
+                    focusedContainerColor = Color.White.copy(alpha = 0.18f),
+                    contentColor = if (mySelected) Color.White else Color.White.copy(alpha = 0.68f),
+                    focusedContentColor = Color.White
                 )
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    AsyncImage(
-                        model = SupabaseClient.avatarUrlFor(activeProfile.avatarId),
-                        contentDescription = activeProfile.name,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.size(18.dp).clip(CircleShape)
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        AsyncImage(
+                            model = SupabaseClient.avatarUrlFor(activeProfile.avatarId),
+                            contentDescription = activeProfile.name,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.size(18.dp).clip(CircleShape)
+                        )
+                        Text("Mon Cinevo", fontSize = 14.sp, fontWeight = if (mySelected) FontWeight.ExtraBold else FontWeight.Medium, maxLines = 1)
+                    }
+                    Box(
+                        modifier = Modifier
+                            .width(26.dp)
+                            .height(2.5.dp)
+                            .background(if (mySelected) CinevoCrimson else Color.Transparent, RoundedCornerShape(2.dp))
                     )
-                    Text("Mon Cinevo", fontSize = 13.sp, fontWeight = if (mySelected) FontWeight.Bold else FontWeight.SemiBold, maxLines = 1)
                 }
             }
         }
         Button(
             onClick = onOpenSettingsShortcut,
-            colors = ButtonDefaults.colors(containerColor = Color.White.copy(alpha = 0.08f), focusedContainerColor = Color.White, contentColor = Color.White, focusedContentColor = CinevoBg)
+            colors = ButtonDefaults.colors(containerColor = Color.Transparent, focusedContainerColor = Color.White.copy(alpha = 0.18f), contentColor = Color.White.copy(alpha = 0.8f), focusedContentColor = Color.White)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                TvTopIcon(kind = "settings", color = LocalContentColor.current)
-                Text("Paramètres", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                TvTopIcon(kind = "settings", color = LocalContentColor.current, modifier = Modifier.size(18.dp))
+                Text("Paramètres", fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
             }
         }
     }
@@ -861,23 +878,25 @@ fun TvMainContent(
 
     when (tab) {
         TvTab.MY_CINEVO -> {
-            TvMyCinevoHub(
-                section = myCinevoSection,
-                onSelectSection = onChangeMyCinevoSection,
-                session = session,
-                activeProfile = activeProfile,
-                displayInfo = displayInfo,
-                catalog = catalog,
-                favorites = favorites,
-                parentalLimit = parentalLimit,
-                onChangeParentalLimit = onChangeParentalLimit,
-                onOpenDetails = onOpenDetails,
-                onSwitchProfile = onSwitchProfile,
-                onRefreshCatalog = onRefreshCatalog,
-                onRefreshSessionPlan = onRefreshSessionPlan,
-                onUpdateSession = onUpdateSession,
-                onLogout = onLogout
-            )
+            Box(modifier = Modifier.fillMaxSize().padding(top = 68.dp)) {
+                TvMyCinevoHub(
+                    section = myCinevoSection,
+                    onSelectSection = onChangeMyCinevoSection,
+                    session = session,
+                    activeProfile = activeProfile,
+                    displayInfo = displayInfo,
+                    catalog = catalog,
+                    favorites = favorites,
+                    parentalLimit = parentalLimit,
+                    onChangeParentalLimit = onChangeParentalLimit,
+                    onOpenDetails = onOpenDetails,
+                    onSwitchProfile = onSwitchProfile,
+                    onRefreshCatalog = onRefreshCatalog,
+                    onRefreshSessionPlan = onRefreshSessionPlan,
+                    onUpdateSession = onUpdateSession,
+                    onLogout = onLogout
+                )
+            }
         }
         TvTab.SEARCH -> {
             val matches = catalog.filter {
@@ -885,7 +904,7 @@ fun TvMainContent(
                     it.genres.any { g -> g.contains(searchQuery, ignoreCase = true) } ||
                     it.cast.any { c -> c.contains(searchQuery, ignoreCase = true) }
             }
-            LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(36.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+            LazyColumn(modifier = Modifier.fillMaxSize().padding(top = 68.dp), contentPadding = PaddingValues(36.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
                 item {
                     Text("Rechercher dans le catalogue", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(10.dp))
@@ -911,7 +930,7 @@ fun TvMainContent(
             val hero = previewItem ?: visible.firstOrNull()
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 32.dp, vertical = 18.dp),
+                contentPadding = PaddingValues(bottom = 28.dp),
                 verticalArrangement = Arrangement.spacedBy(22.dp)
             ) {
                 if (hero != null) {
@@ -919,9 +938,8 @@ fun TvMainContent(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(290.dp)
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(CinevoSurface)
+                                .height(365.dp)
+                                .background(CinevoBg)
                         ) {
                             AsyncImage(
                                 model = hero.backdropUrl,
@@ -932,34 +950,34 @@ fun TvMainContent(
                             )
                             Box(
                                 modifier = Modifier.fillMaxSize().background(
-                                    Brush.horizontalGradient(listOf(CinevoBg.copy(alpha = 0.97f), CinevoBg.copy(alpha = 0.60f), Color.Transparent))
+                                    Brush.horizontalGradient(listOf(CinevoBg, CinevoBg.copy(alpha = 0.72f), Color.Transparent))
                                 )
                             )
                             Box(
                                 modifier = Modifier.fillMaxSize().background(
-                                    Brush.verticalGradient(listOf(Color.Transparent, CinevoBg.copy(alpha = 0.88f)))
+                                    Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.35f), Color.Transparent, CinevoBg))
                                 )
                             )
                             Column(
-                                modifier = Modifier.align(Alignment.CenterStart).padding(28.dp).widthIn(max = 580.dp),
+                                modifier = Modifier.align(Alignment.BottomStart).padding(start = 40.dp, end = 40.dp, bottom = 24.dp).widthIn(max = 580.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Text("${hero.platform.uppercase()} • ${hero.year} • ${hero.duration} • ${hero.quality}", color = CinevoCrimson, fontSize = 13.sp, fontWeight = FontWeight.Black)
-                                Text(hero.title, color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Black)
-                                Text(hero.synopsis, color = CinevoMuted, fontSize = 14.sp, maxLines = 2)
+                                Text(hero.title, color = Color.White, fontSize = 38.sp, fontWeight = FontWeight.Black)
+                                Text(hero.synopsis, color = Color(0xFFDCD8E6), fontSize = 14.sp, maxLines = 2)
                                 Spacer(Modifier.height(6.dp))
                                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                     Button(
                                         onClick = { onPlayDirect(hero) },
-                                        colors = ButtonDefaults.colors(containerColor = CinevoCrimson, focusedContainerColor = Color.White, contentColor = Color.White, focusedContentColor = CinevoBg)
+                                        colors = ButtonDefaults.colors(containerColor = Color.White, focusedContainerColor = CinevoCrimson, contentColor = Color.Black, focusedContentColor = Color.White)
                                     ) { Text("▶ Lecture", fontWeight = FontWeight.Bold) }
                                     Button(
                                         onClick = { onOpenDetails(hero) },
-                                        colors = ButtonDefaults.colors(containerColor = Color.White.copy(alpha = 0.16f), focusedContainerColor = Color.White, contentColor = Color.White, focusedContentColor = CinevoBg)
-                                    ) { Text("Plus d'infos") }
+                                        colors = ButtonDefaults.colors(containerColor = Color.White.copy(alpha = 0.22f), focusedContainerColor = Color.White, contentColor = Color.White, focusedContentColor = Color.Black)
+                                    ) { Text("Plus d'infos", fontWeight = FontWeight.SemiBold) }
                                     Button(
                                         onClick = { onToggleFav(hero.id) },
-                                        colors = ButtonDefaults.colors(containerColor = Color.White.copy(alpha = 0.14f), focusedContainerColor = CinevoCrimson, contentColor = Color.White, focusedContentColor = Color.White)
+                                        colors = ButtonDefaults.colors(containerColor = Color.White.copy(alpha = 0.16f), focusedContainerColor = Color.White, contentColor = Color.White, focusedContentColor = Color.Black)
                                     ) { Text(if (favorites.contains(hero.id)) "✓ Ma Liste" else "+ Ma Liste") }
                                 }
                             }
@@ -967,13 +985,13 @@ fun TvMainContent(
                     }
                 }
                 if (tab == TvTab.HOME && catalog.isNotEmpty()) {
-                    item { TvCatalogRow("Tendances sur Cinevo TV+", catalog, onFocusItem = { previewItem = it }, onOpenDetails = onOpenDetails) }
+                    item { Box(Modifier.padding(horizontal = 40.dp)) { TvCatalogRow("Tendances sur Cinevo TV+", catalog, onFocusItem = { previewItem = it }, onOpenDetails = onOpenDetails) } }
                 }
                 if (tab != TvTab.SERIES && films.isNotEmpty()) {
-                    item { TvCatalogRow("Films", films, onFocusItem = { previewItem = it }, onOpenDetails = onOpenDetails) }
+                    item { Box(Modifier.padding(horizontal = 40.dp)) { TvCatalogRow("Films", films, onFocusItem = { previewItem = it }, onOpenDetails = onOpenDetails) } }
                 }
                 if (tab != TvTab.FILMS && series.isNotEmpty()) {
-                    item { TvCatalogRow("Séries", series, onFocusItem = { previewItem = it }, onOpenDetails = onOpenDetails) }
+                    item { Box(Modifier.padding(horizontal = 40.dp)) { TvCatalogRow("Séries", series, onFocusItem = { previewItem = it }, onOpenDetails = onOpenDetails) } }
                 }
             }
         }
@@ -1453,30 +1471,28 @@ fun TvCatalogRow(
         Text(title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             items(items) { item ->
+                var isCardFocused by remember { mutableStateOf(false) }
                 Card(
                     onClick = { onOpenDetails(item) },
                     colors = CardDefaults.colors(containerColor = CinevoBg, focusedContainerColor = CinevoBg),
-                    shape = CardDefaults.shape(shape = RoundedCornerShape(10.dp)),
-                    border = CardDefaults.border(focusedBorder = Border(BorderStroke(3.dp, CinevoCrimson))),
+                    shape = CardDefaults.shape(shape = RoundedCornerShape(8.dp)),
+                    border = CardDefaults.border(focusedBorder = Border(BorderStroke(2.5.dp, Color.White))),
                     modifier = Modifier
-                        .width(164.dp)
+                        .width(166.dp)
                         .aspectRatio(2f / 3f)
-                        .onFocusChanged { if (it.isFocused) onFocusItem(item) }
-                ) {
-                    Box(modifier = Modifier.fillMaxSize().background(CinevoBg)) {
-                        AsyncImage(
-                            model = item.posterUrl,
-                            contentDescription = item.title,
-                            contentScale = ContentScale.Crop,
-                            alignment = Alignment.TopCenter,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                        Box(modifier = Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent, CinevoBg.copy(alpha = 0.92f)))))
-                        Column(modifier = Modifier.align(Alignment.BottomStart).padding(10.dp)) {
-                            Text(item.title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                            Text("${item.platform} • ${item.year}", color = CinevoMuted, fontSize = 10.sp, maxLines = 1)
+                        .scale(if (isCardFocused) 1.07f else 1f)
+                        .onFocusChanged {
+                            isCardFocused = it.isFocused
+                            if (it.isFocused) onFocusItem(item)
                         }
-                    }
+                ) {
+                    AsyncImage(
+                        model = item.posterUrl,
+                        contentDescription = item.title,
+                        contentScale = ContentScale.Crop,
+                        alignment = Alignment.TopCenter,
+                        modifier = Modifier.fillMaxSize().background(CinevoBg)
+                    )
                 }
             }
         }
