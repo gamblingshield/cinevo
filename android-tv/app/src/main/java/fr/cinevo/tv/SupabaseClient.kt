@@ -15,7 +15,9 @@ data class TvUserSession(
     val isUltra: Boolean,
     val accessToken: String = "",
     val avatarId: String = "avatar-m1"
-)
+) {
+    val isTvAllowed: Boolean get() = plan.equals("ultra", ignoreCase = true) || plan.equals("premium", ignoreCase = true)
+}
 
 data class TvCatalogItem(
     val id: String,
@@ -34,8 +36,19 @@ data class TvCatalogItem(
     val backdropUrl: String,
     val synopsis: String,
     val streamUrl: String,
-    val trailerUrl: String
-)
+    val trailerUrl: String,
+    val stream720: String = "",
+    val stream1080: String = "",
+    val stream4k: String = ""
+) {
+    fun streamForPlan(plan: String): String {
+        return when (plan.lowercase()) {
+            "ultra" -> stream4k.ifBlank { stream1080 }.ifBlank { stream720 }.ifBlank { streamUrl }
+            "premium" -> stream1080.ifBlank { stream720 }.ifBlank { streamUrl }
+            else -> stream720.ifBlank { streamUrl }
+        }
+    }
+}
 
 object SupabaseClient {
     private val baseUrl = BuildConfig.SUPABASE_URL.trimEnd('/')
@@ -182,8 +195,22 @@ object SupabaseClient {
         val raw = buildList {
             for (i in 0 until arr.length()) {
                 val o = arr.getJSONObject(i)
-                val stream = o.optString("streamUrl").trim()
-                if (stream.isBlank() || stream.startsWith("view-source:")) continue
+                val rawStream = o.optString("streamUrl").trim()
+                if (rawStream.isBlank() || rawStream.startsWith("view-source:")) continue
+                var s720 = ""
+                var s1080 = ""
+                var s4k = ""
+                var resolvedDefault = rawStream
+                if (rawStream.startsWith("{")) {
+                    runCatching {
+                        val obj = JSONObject(rawStream)
+                        s720 = obj.optString("720p", "").trim()
+                        s1080 = obj.optString("1080p", "").trim()
+                        s4k = obj.optString("4k", "").trim()
+                        resolvedDefault = s4k.ifBlank { s1080 }.ifBlank { s720 }
+                    }
+                }
+                if (resolvedDefault.isBlank()) continue
                 val typeLabel = o.optString("typeLabel", "Film • Cinevo")
                 val platform = typeLabel.substringAfter("•", "").trim().ifEmpty { "Cinevo Original" }
                 val genresArr = o.optJSONArray("genres")
@@ -223,8 +250,11 @@ object SupabaseClient {
                         posterUrl = poster,
                         backdropUrl = backdrop,
                         synopsis = o.optString("synopsis"),
-                        streamUrl = stream,
-                        trailerUrl = o.optString("trailerUrl", "")
+                        streamUrl = resolvedDefault,
+                        trailerUrl = o.optString("trailerUrl", ""),
+                        stream720 = s720,
+                        stream1080 = s1080,
+                        stream4k = s4k
                     )
                 )
             }

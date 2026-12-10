@@ -236,8 +236,25 @@ fun CinevoTvApp(displayInfo: TvDisplayInfo) {
         }
         delay(1900)
         showIntro = false
-        if (session != null && session!!.isUltra && activeProfile == null) {
+        if (session != null && session!!.isTvAllowed && activeProfile == null) {
             showProfilePicker = true
+        }
+    }
+
+    // Synchronisation temps réel avec le site web / Supabase toutes les 15s
+    LaunchedEffect(session?.email) {
+        val email = session?.email ?: return@LaunchedEffect
+        while (true) {
+            delay(15_000)
+            val livePlan = SupabaseClient.fetchMemberPlan(email)
+            val current = session
+            if (livePlan != null && current != null && livePlan != current.plan) {
+                saveSession(current.copy(plan = livePlan, isUltra = livePlan == "ultra"))
+            }
+            if ((livePlan ?: current?.plan) in listOf("premium", "ultra")) {
+                val fresh = SupabaseClient.fetchCatalog()
+                if (fresh.isNotEmpty()) catalog = fresh
+            }
         }
     }
 
@@ -263,13 +280,13 @@ fun CinevoTvApp(displayInfo: TvDisplayInfo) {
                     val avatar = prefs.getString("avatarId", "avatar-m1") ?: "avatar-m1"
                     val withAvatar = loggedIn.copy(avatarId = avatar)
                     profiles = loadProfiles(prefs, withAvatar.name, avatar)
-                    saveSession(withAvatar, openPicker = withAvatar.isUltra)
-                    if (withAvatar.isUltra) {
+                    saveSession(withAvatar, openPicker = withAvatar.isTvAllowed)
+                    if (withAvatar.isTvAllowed) {
                         scope.launch { catalog = SupabaseClient.fetchCatalog() }
                     }
                 }
             }
-            !session!!.isUltra -> {
+            !session!!.isTvAllowed -> {
                 TvUltraRequiredScreen(
                     email = session!!.email,
                     plan = session!!.plan,
@@ -312,9 +329,9 @@ fun CinevoTvApp(displayInfo: TvDisplayInfo) {
                 )
             }
             playingItem != null -> {
-                BackHandler { playingItem = null }
                 TvExoPlayerScreen(
                     item = playingItem!!,
+                    plan = session!!.plan,
                     displayInfo = displayInfo,
                     onBack = { playingItem = null }
                 )
@@ -1174,18 +1191,32 @@ fun TvSubscriptionScreen(session: TvUserSession, onRefreshStatus: () -> Unit) {
                         .padding(24.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
+                    val isUltraPlan = session.plan.equals("ultra", ignoreCase = true)
                     Row(horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                        Text("OFFRE ULTRA — 19,99 € / MOIS", color = CinevoGold, fontSize = 16.sp, fontWeight = FontWeight.Black)
+                        Text(
+                            if (isUltraPlan) "OFFRE ULTRA — 16,99 € / MOIS" else "OFFRE PREMIUM — 9,99 € / MOIS",
+                            color = if (isUltraPlan) CinevoGold else CinevoCrimson,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Black
+                        )
                         Text("ACTIF", color = CinevoBg, fontSize = 11.sp, fontWeight = FontWeight.Black, modifier = Modifier.background(CinevoGreen, RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 3.dp))
                     }
-                    Text("Compte : ${session.email} • Connecté à Offre Ultra", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                    listOf(
-                        "Accès exclusif Application Cinevo TV+ & Site Web",
-                        "Qualité Cinéma 4K Dolby Vision, HDR10+ & HLG",
-                        "Audio Spatial Dolby Atmos natif (Passthrough)",
-                        "5 écrans simultanés • 5 profils personnalisés",
-                        "Zéro publicité • Avant-premières incluses • Sans engagement"
-                    ).forEach { feat -> Text("• $feat", color = Color(0xFFDCD8E6), fontSize = 13.sp) }
+                    Text("Compte : ${session.email} • Connecté à Offre ${if (isUltraPlan) "Ultra" else "Premium"}", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    if (isUltraPlan) {
+                        listOf(
+                            "Application Cinevo TV+ & Site Web inclus",
+                            "Qualité maximale 4K UHD (2160p)",
+                            "Dolby Vision, HDR10+, HDR & Dolby Atmos : ✓ Inclus",
+                            "5 écrans simultanés • Zéro publicité"
+                        )
+                    } else {
+                        listOf(
+                            "Application Cinevo TV+ & Site Web inclus",
+                            "Qualité maximale : 1080p Full HD uniquement",
+                            "Dolby Vision, HDR10+ & Dolby Atmos : — (réservé Ultra)",
+                            "3 écrans simultanés • Zéro publicité"
+                        )
+                    }.forEach { feat -> Text("• $feat", color = Color(0xFFDCD8E6), fontSize = 13.sp) }
                     Spacer(Modifier.height(6.dp))
                     Button(
                         onClick = {
@@ -1210,7 +1241,7 @@ fun TvSubscriptionScreen(session: TvUserSession, onRefreshStatus: () -> Unit) {
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text("Gérer sur le site web", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                    Text("Pour changer vers Gratuit (0 €) ou Premium (14,99 €), scannez ce QR Code depuis votre téléphone :", color = CinevoMuted, fontSize = 12.sp)
+                    Text("Pour passer à Standard (0 €), Premium (9,99 €) ou Ultra (16,99 €), scannez ce QR Code :", color = CinevoMuted, fontSize = 12.sp)
                     AsyncImage(
                         model = qrManageUrl,
                         contentDescription = "QR Code Gestion Abonnement",
@@ -1444,10 +1475,10 @@ fun TvTrailerWebViewScreen(url: String, title: String, onBack: () -> Unit) {
 @Composable
 fun TvUltraRequiredScreen(email: String, plan: String, onRefreshPlan: () -> Unit, onLogout: () -> Unit) {
     Column(modifier = Modifier.fillMaxSize().padding(48.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("ACCÈS RÉSERVÉ À L'OFFRE ULTRA", color = CinevoCrimson, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
+        Text("ACCÈS RÉSERVÉ AUX OFFRES PREMIUM & ULTRA", color = CinevoCrimson, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
         Spacer(Modifier.height(12.dp))
-        Text("Le compte $email est actuellement en Offre ${if (plan == "premium") "Premium (Web uniquement)" else "Gratuite"}.", color = Color.White, fontSize = 16.sp)
-        Text("Passez à l'Offre Ultra (19,99 €/mois) sur le site web pour débloquer Cinevo TV+.", color = CinevoMuted, fontSize = 14.sp)
+        Text("Le compte $email est actuellement en Offre Standard (0 €, 720p avec pub sur site web).", color = Color.White, fontSize = 16.sp)
+        Text("Passez à l'Offre Premium (9,99 €/mois, 1080p) ou Ultra (16,99 €/mois, 4K HDR & Atmos) pour débloquer Cinevo TV+.", color = CinevoMuted, fontSize = 14.sp)
         Spacer(Modifier.height(24.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Button(onClick = onRefreshPlan, colors = ButtonDefaults.colors(containerColor = CinevoCrimson, focusedContainerColor = Color.White, contentColor = Color.White, focusedContentColor = CinevoBg)) {
@@ -1501,22 +1532,27 @@ fun TvCatalogRow(
 
 @OptIn(UnstableApi::class)
 @Composable
-fun TvExoPlayerScreen(item: TvCatalogItem, displayInfo: TvDisplayInfo, onBack: () -> Unit) {
+fun TvExoPlayerScreen(item: TvCatalogItem, plan: String, displayInfo: TvDisplayInfo, onBack: () -> Unit) {
     val context = LocalContext.current
     val activity = context as? Activity
     val sp = remember { context.getSharedPreferences("cinevo_tv_prefs", Context.MODE_PRIVATE) }
-    val hdrAuto = remember { sp.getBoolean("hdrAuto", true) }
-    val atmosPassthrough = remember { sp.getBoolean("atmosPassthrough", true) }
+    val isUltraPlan = plan.equals("ultra", ignoreCase = true)
+    val hdrAuto = remember { sp.getBoolean("hdrAuto", true) } && isUltraPlan
+    val atmosPassthrough = remember { sp.getBoolean("atmosPassthrough", true) } && isUltraPlan
     val savedPos = remember { sp.getLong("pos_${item.id}", 0L) }
+    val resolvedUrl = remember(item.id, plan) { item.streamForPlan(plan) }
 
-    val player = remember(item.streamUrl) {
+    val player = remember(resolvedUrl) {
         val trackSelector = DefaultTrackSelector(context).apply {
-            setParameters(
-                buildUponParameters()
-                    .setTunnelingEnabled(true)
-                    .setAllowAudioMixedMimeTypeAdaptiveness(true)
-                    .setAllowAudioMixedChannelCountAdaptiveness(true)
-            )
+            val paramsBuilder = buildUponParameters()
+                .setTunnelingEnabled(isUltraPlan)
+                .setAllowAudioMixedMimeTypeAdaptiveness(true)
+                .setAllowAudioMixedChannelCountAdaptiveness(true)
+            if (!isUltraPlan) {
+                // Offre Premium strictement plafonnée à 1080p (sans 4K ni HDR)
+                paramsBuilder.setMaxVideoSize(1920, 1080)
+            }
+            setParameters(paramsBuilder)
         }
         val audioAttrs = AudioAttributes.Builder()
             .setUsage(C.USAGE_MEDIA)
@@ -1526,7 +1562,7 @@ fun TvExoPlayerScreen(item: TvCatalogItem, displayInfo: TvDisplayInfo, onBack: (
             .setTrackSelector(trackSelector)
             .setAudioAttributes(audioAttrs, atmosPassthrough)
             .build().apply {
-                setMediaItem(MediaItem.fromUri(item.streamUrl))
+                setMediaItem(MediaItem.fromUri(resolvedUrl))
                 prepare()
                 if (savedPos > 5000L) seekTo(savedPos)
                 playWhenReady = true
@@ -1536,11 +1572,19 @@ fun TvExoPlayerScreen(item: TvCatalogItem, displayInfo: TvDisplayInfo, onBack: (
     var isPlaying by remember { mutableStateOf(true) }
     var posMs by remember { mutableStateOf(0L) }
     var durMs by remember { mutableStateOf(0L) }
-    var selectedRes by remember { mutableStateOf("Auto") }
     var activeVideoRes by remember { mutableStateOf("") }
     var hudVisible by remember { mutableStateOf(true) }
     var lastInteraction by remember { mutableStateOf(System.currentTimeMillis()) }
     var barFocused by remember { mutableStateOf(false) }
+
+    // 1er appui Retour : masque les contrôles sans fermer le lecteur ; 2e appui : quitte
+    BackHandler {
+        if (hudVisible && isPlaying) {
+            hudVisible = false
+        } else {
+            onBack()
+        }
+    }
 
     DisposableEffect(player) {
         val listener = object : Player.Listener {
@@ -1693,18 +1737,6 @@ fun TvExoPlayerScreen(item: TvCatalogItem, displayInfo: TvDisplayInfo, onBack: (
                         ) {
                             Box(modifier = Modifier.fillMaxWidth(pct).fillMaxHeight().background(CinevoCrimson))
                         }
-                        if (barFocused) {
-                            Text(
-                                text = "◄  ${fmt(posMs)} / ${fmt(durMs)}  ►",
-                                color = Color.White,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier
-                                    .align(Alignment.TopEnd)
-                                    .background(CinevoCrimson, RoundedCornerShape(4.dp))
-                                    .padding(horizontal = 6.dp, vertical = 1.dp)
-                            )
-                        }
                     }
 
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -1723,25 +1755,12 @@ fun TvExoPlayerScreen(item: TvCatalogItem, displayInfo: TvDisplayInfo, onBack: (
                             ) { Text("+10s") }
                             Text("${fmt(posMs)} / ${fmt(durMs)}", color = CinevoMuted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf(
-                                Triple("Auto", Int.MAX_VALUE, Int.MAX_VALUE),
-                                Triple("4K", 3840, 2160),
-                                Triple("1080p", 1920, 1080),
-                                Triple("720p", 1280, 720)
-                            ).forEach { (lbl, w, h) ->
-                                val active = selectedRes == lbl
-                                Button(
-                                    onClick = { lastInteraction = System.currentTimeMillis(); applyMaxRes(lbl, w, h) },
-                                    colors = ButtonDefaults.colors(
-                                        containerColor = if (active) CinevoCrimson else Color.White.copy(alpha = 0.14f),
-                                        focusedContainerColor = Color.White,
-                                        contentColor = Color.White,
-                                        focusedContentColor = CinevoBg
-                                    )
-                                ) { Text(lbl, fontSize = 12.sp) }
-                            }
-                        }
+                        Text(
+                            text = if (isUltraPlan) "OFFRE ULTRA • 4K HDR" else "OFFRE PREMIUM • 1080P",
+                            color = if (isUltraPlan) CinevoGold else CinevoMuted,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
                     }
                 }
             }

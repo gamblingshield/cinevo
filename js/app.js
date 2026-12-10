@@ -2222,39 +2222,41 @@ ON CONFLICT (email) DO NOTHING;`;
           </div>
 
           <div class="plans-grid-3">
-            <!-- Offre Gratuite -->
+            <!-- Offre Standard -->
             <div class="plan-card">
               <div>
                 <div style="font-size:0.72rem; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:var(--text-muted); margin-bottom:0.25rem;">ESSENTIEL</div>
-                <h3 class="plan-name">Offre Gratuite</h3>
+                <h3 class="plan-name">Offre Standard</h3>
                 <p style="font-size: 0.85rem; color: var(--text-muted);">Catalogue web gratuit avec publicités.</p>
                 <div class="plan-price">0 € <span>/ mois</span></div>
                 <div class="sub-spec-list">
                   <div class="sub-spec-row"><span>Publicités</span><strong>Avec publicités</strong></div>
-                  <div class="sub-spec-row"><span>Qualité vidéo</span><strong>1080p normal</strong></div>
-                  <div class="sub-spec-row"><span>HDR</span><strong>Non inclus</strong></div>
+                  <div class="sub-spec-row"><span>Qualité vidéo</span><strong>720p HD</strong></div>
+                  <div class="sub-spec-row"><span>Dolby Vision &amp; HDR10+</span><strong>—</strong></div>
+                  <div class="sub-spec-row"><span>Dolby Atmos</span><strong>—</strong></div>
                   <div class="sub-spec-row"><span>Écrans simultanés</span><strong>1 écran</strong></div>
-                  <div class="sub-spec-row"><span>App Cinevo TV</span><strong>Non incluse</strong></div>
+                  <div class="sub-spec-row"><span>App Cinevo TV+</span><strong>—</strong></div>
                 </div>
               </div>
               <button class="btn btn-secondary btn-lg btn-block" id="chooseFreePlanBtn">
-                Choisir Gratuit
+                Choisir Standard
               </button>
             </div>
 
             <!-- Offre Premium -->
             <div class="plan-card premium">
               <div>
-                <div style="font-size:0.72rem; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:#ff8596; margin-bottom:0.25rem;">WEB 4K SANS PUB</div>
+                <div style="font-size:0.72rem; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:#ff8596; margin-bottom:0.25rem;">TV + WEB 1080P SANS PUB</div>
                 <h3 class="plan-name">Offre Premium</h3>
-                <p style="font-size: 0.85rem; color: #e2cfd4;">Site web 4K HDR sans aucune interruption.</p>
-                <div class="plan-price">14,99 € <span>/ mois</span></div>
+                <p style="font-size: 0.85rem; color: #e2cfd4;">App Cinevo TV+ &amp; Site web en 1080p sans coupure.</p>
+                <div class="plan-price">9,99 € <span>/ mois</span></div>
                 <div class="sub-spec-list">
                   <div class="sub-spec-row"><span>Publicités</span><strong>Aucune publicité</strong></div>
-                  <div class="sub-spec-row"><span>Qualité maximale</span><strong>4K UHD • HDR10</strong></div>
+                  <div class="sub-spec-row"><span>Qualité maximale</span><strong>1080p Full HD</strong></div>
+                  <div class="sub-spec-row"><span>Dolby Vision &amp; HDR10+</span><strong>—</strong></div>
+                  <div class="sub-spec-row"><span>Dolby Atmos</span><strong>—</strong></div>
                   <div class="sub-spec-row"><span>Écrans simultanés</span><strong>3 écrans</strong></div>
-                  <div class="sub-spec-row"><span>App Cinevo TV</span><strong>Non incluse</strong></div>
-                  <div class="sub-spec-row"><span>Engagement</span><strong>Résiliable</strong></div>
+                  <div class="sub-spec-row"><span>App Cinevo TV+</span><strong style="color:#7ce8a6;">✓ Incluse (1080p)</strong></div>
                 </div>
               </div>
               ${
@@ -2266,18 +2268,19 @@ ON CONFLICT (email) DO NOTHING;`;
 
             <!-- Offre Ultra -->
             <div class="plan-card ultra">
-              <span class="plan-ribbon" style="background:linear-gradient(135deg,#ffd984,#d99b26); color:#070607;">TV + WEB ULTIME</span>
+              <span class="plan-ribbon" style="background:linear-gradient(135deg,#ffd984,#d99b26); color:#070607;">4K DOLBY VISION &amp; ATMOS</span>
               <div>
                 <div style="font-size:0.72rem; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:#ffd984; margin-bottom:0.25rem;">CINÉMA ULTRA</div>
                 <h3 class="plan-name">Offre Ultra</h3>
-                <p style="font-size: 0.85rem; color: #f4e3b8;">Site web + Application Android TV Cinevo incluse.</p>
-                <div class="plan-price">19,99 € <span>/ mois</span></div>
+                <p style="font-size: 0.85rem; color: #f4e3b8;">Qualité maximale 4K HDR10+ &amp; Atmos sur TV et Web.</p>
+                <div class="plan-price">16,99 € <span>/ mois</span></div>
                 <div class="sub-spec-list">
                   <div class="sub-spec-row"><span>Publicités</span><strong>Aucune publicité</strong></div>
-                  <div class="sub-spec-row"><span>Qualité ultime</span><strong>4K • Dolby Vision &amp; Atmos</strong></div>
-                  <div class="sub-spec-row"><span>Écrans simultanés</span><strong>5 écrans • 5 profils</strong></div>
-                  <div class="sub-spec-row"><span>App Cinevo TV</span><strong style="color:#ffd984;">✓ Incluse (APK TV)</strong></div>
-                  <div class="sub-spec-row"><span>Engagement</span><strong>Résiliable</strong></div>
+                  <div class="sub-spec-row"><span>Qualité ultime</span><strong>4K UHD (2160p)</strong></div>
+                  <div class="sub-spec-row"><span>Dolby Vision &amp; HDR10+</span><strong style="color:#ffd984;">✓ Inclus</strong></div>
+                  <div class="sub-spec-row"><span>Dolby Atmos</span><strong style="color:#ffd984;">✓ Inclus</strong></div>
+                  <div class="sub-spec-row"><span>Écrans simultanés</span><strong>5 écrans</strong></div>
+                  <div class="sub-spec-row"><span>App Cinevo TV+</span><strong style="color:#ffd984;">✓ Incluse (4K HDR)</strong></div>
                 </div>
               </div>
               ${
@@ -2533,9 +2536,19 @@ ON CONFLICT (email) DO NOTHING;`;
                 <label class="form-label" for="admPoster">URL de l'affiche (ou par défaut)</label>
                 <input class="form-input" id="admPoster" type="text" value="assets/posters/hero-eclipse.jpg" />
               </div>
-              <div class="form-group">
-                <label class="form-label" for="admStream">URL vidéo Vimeo / MP4 officielle</label>
-                <input class="form-input" id="admStream" type="url" placeholder="https://vimeo.com/... ou https://.../video.mp4" />
+              <div class="form-group" style="grid-column: 1 / -1; display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.85rem; padding: 0.9rem; border-radius: var(--radius-sm); background: rgba(255,255,255,0.03); border: 1px solid var(--border-subtle);">
+                <div class="form-group" style="margin:0;">
+                  <label class="form-label" for="admStream720">Lien Offre Standard (720p uniquement)</label>
+                  <input class="form-input" id="admStream720" type="url" placeholder="https://player.vimeo.com/.../720p/..." />
+                </div>
+                <div class="form-group" style="margin:0;">
+                  <label class="form-label" for="admStream1080">Lien Offre Premium (1080p uniquement)</label>
+                  <input class="form-input" id="admStream1080" type="url" placeholder="https://player.vimeo.com/.../1080p/..." />
+                </div>
+                <div class="form-group" style="margin:0;">
+                  <label class="form-label" for="admStream4k">Lien Offre Ultra (4K / 2160p uniquement)</label>
+                  <input class="form-input" id="admStream4k" type="url" placeholder="https://player.vimeo.com/.../2160p/..." />
+                </div>
               </div>
               <div id="admEpisodeFields" style="grid-column: 1 / -1; display:none; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; padding: 0.85rem; border-radius: var(--radius-sm); background: rgba(255,255,255,0.03); border: 1px solid var(--border-subtle);">
                 <div class="form-group">
@@ -2683,9 +2696,9 @@ ON CONFLICT (email) DO NOTHING;`;
         if (document.getElementById('admDurationHours')) document.getElementById('admDurationHours').value = 2;
         if (document.getElementById('admDurationMinutes')) document.getElementById('admDurationMinutes').value = 5;
         document.getElementById('admPoster').value = 'assets/posters/hero-eclipse.jpg';
-        if (document.getElementById('admStream')) document.getElementById('admStream').value = '';
-        if (document.getElementById('admStreamVo')) document.getElementById('admStreamVo').value = '';
-        if (document.getElementById('admStreamBackup')) document.getElementById('admStreamBackup').value = '';
+        if (document.getElementById('admStream720')) document.getElementById('admStream720').value = '';
+        if (document.getElementById('admStream1080')) document.getElementById('admStream1080').value = '';
+        if (document.getElementById('admStream4k')) document.getElementById('admStream4k').value = '';
         document.getElementById('admSynopsis').value = '';
         if (document.getElementById('tmdbQueryInput')) document.getElementById('tmdbQueryInput').value = '';
         if (document.getElementById('tmdbResultsBox')) document.getElementById('tmdbResultsBox').innerHTML = '';
@@ -2873,9 +2886,28 @@ ON CONFLICT (email) DO NOTHING;`;
       const directorVal = document.getElementById('admDirector')?.value.trim() || 'Ajout Studio Cinevo';
       addActorFromInput();
       const castArr = admActorsList.length ? [...admActorsList] : ['Distribution originale'];
-      const streamVf = normalizePlayableUrl(document.getElementById('admStream')?.value.trim() || '');
-      const streamVo = normalizePlayableUrl(document.getElementById('admStreamVo')?.value.trim() || '');
-      const streamBackup = normalizePlayableUrl(document.getElementById('admStreamBackup')?.value.trim() || '');
+      const s720 = normalizePlayableUrl(document.getElementById('admStream720')?.value.trim() || '');
+      const s1080 = normalizePlayableUrl(document.getElementById('admStream1080')?.value.trim() || '');
+      const s4k = normalizePlayableUrl(document.getElementById('admStream4k')?.value.trim() || '');
+
+      if (s720 && /(1080p|2160p|4k)/i.test(s720)) {
+        alert('Erreur : vous avez saisi un lien 1080p ou 4K dans la case Offre Standard (720p).');
+        return;
+      }
+      if (s1080 && /(720p|2160p|4k)/i.test(s1080)) {
+        alert('Erreur : vous avez saisi un lien 720p ou 4K dans la case Offre Premium (1080p).');
+        return;
+      }
+      if (s4k && /(720p|1080p)/i.test(s4k) && !/(2160p|4k|\.m3u8)/i.test(s4k)) {
+        alert('Erreur : vous avez saisi un lien 720p ou 1080p dans la case Offre Ultra (4K).');
+        return;
+      }
+
+      const streamVf = (s720 || s1080 || s4k)
+        ? JSON.stringify({ '720p': s720, '1080p': s1080, '4k': s4k })
+        : '';
+      const streamVo = '';
+      const streamBackup = '';
       const dHours = Math.max(0, Number(document.getElementById('admDurationHours')?.value || 0));
       const dMinutes = Math.max(0, Math.min(59, Number(document.getElementById('admDurationMinutes')?.value || 0)));
       const durationVal = dHours > 0 ? `${dHours}h ${String(dMinutes).padStart(2, '0')}` : `${dMinutes} min`;
@@ -3050,9 +3082,10 @@ ON CONFLICT (email) DO NOTHING;`;
         renderActorsTags();
         document.getElementById('admQuality').value = item.quality || '4K HDR • Dolby Atmos';
         document.getElementById('admPoster').value = item.poster || 'assets/posters/hero-eclipse.jpg';
-        if (document.getElementById('admStream')) document.getElementById('admStream').value = item.streamUrl || '';
-        if (document.getElementById('admStreamVo')) document.getElementById('admStreamVo').value = item.streamUrlVo || '';
-        if (document.getElementById('admStreamBackup')) document.getElementById('admStreamBackup').value = item.streamBackup || '';
+        const parsedStreams = parseTierStreams(item.streamUrl);
+        if (document.getElementById('admStream720')) document.getElementById('admStream720').value = parsedStreams['720p'] || '';
+        if (document.getElementById('admStream1080')) document.getElementById('admStream1080').value = parsedStreams['1080p'] || '';
+        if (document.getElementById('admStream4k')) document.getElementById('admStream4k').value = parsedStreams['4k'] || '';
         document.getElementById('admSynopsis').value = item.synopsis || '';
         const heading = document.getElementById('admFormHeading');
         const submitBtn = document.getElementById('admSubmitBtn');
@@ -3423,9 +3456,9 @@ ON CONFLICT (email) DO NOTHING;`;
         statusEl.textContent = 'Veuillez saisir un code valide à 6 chiffres.';
         return;
       }
-      if (!hasUltraFeatures(state.user)) {
+      if (!hasPremiumFeatures(state.user)) {
         statusEl.style.color = '#ff8596';
-        statusEl.textContent = 'L’application Cinevo TV+ est réservée à l’Offre Ultra.';
+        statusEl.textContent = 'L’application Cinevo TV+ est réservée aux offres Premium et Ultra.';
         return;
       }
       statusEl.style.color = '#ffd984';
@@ -3558,19 +3591,19 @@ ON CONFLICT (email) DO NOTHING;`;
         <div class="sub-pro-banner">
           <div>
             <div style="display:flex; align-items:center; gap:0.65rem; flex-wrap:wrap; margin-bottom:0.35rem;">
-              <span class="meta-badge accent">${isUltra ? 'OFFRE ULTRA ACTIVE' : isPremium ? 'OFFRE PREMIUM ACTIVE' : 'OFFRE GRATUITE ACTIVE'}</span>
+              <span class="meta-badge accent">${isUltra ? 'OFFRE ULTRA ACTIVE' : isPremium ? 'OFFRE PREMIUM ACTIVE' : 'OFFRE STANDARD ACTIVE'}</span>
               <span style="font-size:0.85rem; color:var(--text-secondary);">Écrans : <strong style="color:#fff;">${state.user.profiles.length} / ${maxScreens}</strong></span>
             </div>
             <div style="font-family:var(--font-display); font-size:1.35rem; font-weight:800;">
-              ${isUltra ? '19,99 € / mois — App TV + Web Ultime' : isPremium ? '14,99 € / mois — Web 4K Sans Pub' : '0 € / mois — Avec publicités'}
+              ${isUltra ? '16,99 € / mois — Cinéma Ultra 4K' : isPremium ? '9,99 € / mois — TV + Web 1080p' : '0 € / mois — Standard (avec publicités)'}
             </div>
             <div style="font-size:0.86rem; color:var(--text-secondary); margin-top:0.2rem;">
               ${
                 isUltra
-                  ? 'Application Cinevo Android TV incluse • Dolby Vision & Atmos • 5 écrans simultanés'
+                  ? 'Application Cinevo TV+ & Site web • 4K UHD, Dolby Vision, HDR10+ & Dolby Atmos • 5 écrans'
                   : isPremium
-                  ? 'Site web sans publicité • Qualité 4K UHD & HDR10 • 3 écrans simultanés'
-                  : 'Avec publicités • Qualité 1080p normal • 1 écran par compte'
+                  ? 'Application Cinevo TV+ & Site web • 1080p Full HD sans publicité • 3 écrans'
+                  : 'Avec publicités • 720p HD • 1 écran • App Cinevo TV+ non incluse'
               }
             </div>
           </div>
@@ -3589,33 +3622,35 @@ ON CONFLICT (email) DO NOTHING;`;
             ${!isPaid ? `<span class="plan-ribbon">Formule actuelle</span>` : ''}
             <div>
               <div style="font-size:0.72rem; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:var(--text-muted); margin-bottom:0.25rem;">ESSENTIEL</div>
-              <h3 class="plan-name">Offre Gratuite</h3>
-              <p style="font-size:0.86rem; color:var(--text-muted);">Catalogue web financé par la publicité.</p>
+              <h3 class="plan-name">Offre Standard</h3>
+              <p style="font-size:0.86rem; color:var(--text-muted);">Catalogue web gratuit financé par la publicité.</p>
               <div class="plan-price">0 € <span>/ mois</span></div>
               <div class="sub-spec-list">
                 <div class="sub-spec-row"><span>Publicités</span><strong>Avec publicités</strong></div>
-                <div class="sub-spec-row"><span>Résolution</span><strong>1080p normal</strong></div>
+                <div class="sub-spec-row"><span>Résolution</span><strong>720p HD</strong></div>
+                <div class="sub-spec-row"><span>Dolby Vision &amp; Atmos</span><strong>—</strong></div>
                 <div class="sub-spec-row"><span>Écrans</span><strong>1 écran</strong></div>
-                <div class="sub-spec-row"><span>App Cinevo TV</span><strong>Non incluse</strong></div>
+                <div class="sub-spec-row"><span>App Cinevo TV+</span><strong>—</strong></div>
               </div>
             </div>
             <button class="btn ${!isPaid ? 'btn-ghost' : 'btn-secondary'} btn-block" id="subChooseFreeDirectBtn" ${!isPaid ? 'disabled' : ''}>
-              ${!isPaid ? 'Offre actuelle' : 'Passer en Gratuit'}
+              ${!isPaid ? 'Offre actuelle' : 'Passer en Standard'}
             </button>
           </div>
 
           <div class="plan-card premium">
             ${isPremium ? `<span class="plan-ribbon">Formule actuelle</span>` : ''}
             <div>
-              <div style="font-size:0.72rem; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:#ff8596; margin-bottom:0.25rem;">WEB 4K SANS PUB</div>
+              <div style="font-size:0.72rem; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:#ff8596; margin-bottom:0.25rem;">TV + WEB 1080P SANS PUB</div>
               <h3 class="plan-name">Offre Premium</h3>
-              <p style="font-size:0.86rem; color:#e2cfd4;">Navigation web fluide en 4K HDR sans coupure.</p>
-              <div class="plan-price">14,99 € <span>/ mois</span></div>
+              <p style="font-size:0.86rem; color:#e2cfd4;">App Cinevo TV+ &amp; Site web en 1080p sans coupure.</p>
+              <div class="plan-price">9,99 € <span>/ mois</span></div>
               <div class="sub-spec-list">
                 <div class="sub-spec-row"><span>Publicités</span><strong>Aucune publicité</strong></div>
-                <div class="sub-spec-row"><span>Résolution</span><strong>4K UHD • HDR10</strong></div>
+                <div class="sub-spec-row"><span>Résolution</span><strong>1080p Full HD</strong></div>
+                <div class="sub-spec-row"><span>Dolby Vision &amp; Atmos</span><strong>—</strong></div>
                 <div class="sub-spec-row"><span>Écrans</span><strong>3 écrans</strong></div>
-                <div class="sub-spec-row"><span>App Cinevo TV</span><strong>Non incluse</strong></div>
+                <div class="sub-spec-row"><span>App Cinevo TV+</span><strong style="color:#7ce8a6;">✓ Incluse (1080p)</strong></div>
               </div>
             </div>
             <button class="btn ${isPremium ? 'btn-ghost' : 'btn-primary'} btn-block" id="subChoosePremiumDirectBtn" ${isPremium || !premiumAvailable ? 'disabled' : ''}>
@@ -3624,17 +3659,18 @@ ON CONFLICT (email) DO NOTHING;`;
           </div>
 
           <div class="plan-card ultra">
-            <span class="plan-ribbon" style="background:linear-gradient(135deg,#ffd984,#d99b26); color:#070607;">${isUltra ? 'Formule actuelle' : 'TV + WEB'}</span>
+            <span class="plan-ribbon" style="background:linear-gradient(135deg,#ffd984,#d99b26); color:#070607;">${isUltra ? 'Formule actuelle' : '4K DOLBY VISION'}</span>
             <div>
               <div style="font-size:0.72rem; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:#ffd984; margin-bottom:0.25rem;">CINÉMA ULTRA</div>
               <h3 class="plan-name">Offre Ultra</h3>
-              <p style="font-size:0.86rem; color:#f4e3b8;">Accès total : Site Web + Application Android TV.</p>
-              <div class="plan-price">19,99 € <span>/ mois</span></div>
+              <p style="font-size:0.86rem; color:#f4e3b8;">Site Web + App Cinevo TV+ en 4K HDR10+ &amp; Atmos.</p>
+              <div class="plan-price">16,99 € <span>/ mois</span></div>
               <div class="sub-spec-list">
                 <div class="sub-spec-row"><span>Publicités</span><strong>Aucune publicité</strong></div>
-                <div class="sub-spec-row"><span>Qualité</span><strong>4K • Dolby Vision &amp; Atmos</strong></div>
-                <div class="sub-spec-row"><span>Écrans</span><strong>5 écrans • 5 profils</strong></div>
-                <div class="sub-spec-row"><span>App Cinevo TV</span><strong style="color:#ffd984;">✓ Incluse (APK TV)</strong></div>
+                <div class="sub-spec-row"><span>Qualité</span><strong>4K UHD (2160p)</strong></div>
+                <div class="sub-spec-row"><span>Dolby Vision &amp; Atmos</span><strong style="color:#ffd984;">✓ Inclus</strong></div>
+                <div class="sub-spec-row"><span>Écrans</span><strong>5 écrans</strong></div>
+                <div class="sub-spec-row"><span>App Cinevo TV+</span><strong style="color:#ffd984;">✓ Incluse (4K HDR)</strong></div>
               </div>
             </div>
             <button class="btn ${isUltra ? 'btn-ghost' : 'btn-primary'} btn-block" id="subChooseUltraDirectBtn" ${isUltra || !premiumAvailable ? 'disabled' : ''}>
@@ -3651,18 +3687,20 @@ ON CONFLICT (email) DO NOTHING;`;
             <thead>
               <tr>
                 <th>Avantage</th>
-                <th>Gratuite</th>
-                <th>Premium</th>
-                <th class="sub-compare-premium-col">Ultra</th>
+                <th>Offre Standard</th>
+                <th>Offre Premium</th>
+                <th class="sub-compare-premium-col">Offre Ultra</th>
               </tr>
             </thead>
             <tbody>
-              <tr><td>Tarif mensuel</td><td>0 € / mois</td><td>14,99 € / mois</td><td class="sub-compare-premium-col">19,99 € / mois</td></tr>
+              <tr><td>Tarif mensuel</td><td>0 € / mois</td><td>9,99 € / mois</td><td class="sub-compare-premium-col">16,99 € / mois</td></tr>
               <tr><td>Publicités</td><td>Avec publicités</td><td>Aucune</td><td class="sub-compare-premium-col">Aucune</td></tr>
-              <tr><td>Qualité vidéo</td><td>1080p normal</td><td>4K UHD • HDR10</td><td class="sub-compare-premium-col">4K • Dolby Vision &amp; Atmos</td></tr>
+              <tr><td>Qualité vidéo</td><td>720p HD</td><td>1080p Full HD</td><td class="sub-compare-premium-col">4K UHD (2160p)</td></tr>
+              <tr><td>HDR &amp; HDR10+</td><td>—</td><td>—</td><td class="sub-compare-premium-col">✓ Inclus</td></tr>
+              <tr><td>Dolby Vision</td><td>—</td><td>—</td><td class="sub-compare-premium-col">✓ Inclus</td></tr>
+              <tr><td>Dolby Atmos</td><td>—</td><td>—</td><td class="sub-compare-premium-col">✓ Inclus</td></tr>
               <tr><td>Écrans simultanés</td><td>1 écran</td><td>3 écrans</td><td class="sub-compare-premium-col">5 écrans</td></tr>
-              <tr><td>Application Cinevo Android TV</td><td>—</td><td>—</td><td class="sub-compare-premium-col">✓ Incluse</td></tr>
-              <tr><td>Avatars &amp; photo personnalisée</td><td>✓ Inclus</td><td>✓ Inclus</td><td class="sub-compare-premium-col">✓ Inclus</td></tr>
+              <tr><td>Application Cinevo TV+</td><td>—</td><td>✓ Incluse (1080p)</td><td class="sub-compare-premium-col">✓ Incluse (4K HDR)</td></tr>
             </tbody>
           </table>
         </div>
@@ -3742,7 +3780,7 @@ ON CONFLICT (email) DO NOTHING;`;
                 <span style="display:flex; gap:0.45rem; align-items:center; flex-wrap:wrap;">
                   <span class="meta-badge">${acc.role === 'admin' ? 'Administrateur' : 'Membre'}</span>
                   <button type="button" class="btn btn-sm ${acc.plan !== 'premium' && acc.plan !== 'ultra' ? 'btn-primary' : 'btn-ghost'}" data-set-plan-idx="${idx}" data-plan-val="free">
-                    Gratuit
+                    Standard
                   </button>
                   <button type="button" class="btn btn-sm ${acc.plan === 'premium' ? 'btn-primary' : 'btn-ghost'}" data-set-plan-idx="${idx}" data-plan-val="premium">
                     Premium
@@ -4289,9 +4327,34 @@ ON CONFLICT (email) DO NOTHING;`;
     }
   }
 
+  function parseTierStreams(raw) {
+    const str = String(raw || '').trim();
+    if (str.startsWith('{')) {
+      try {
+        const obj = JSON.parse(str);
+        return {
+          '720p': String(obj['720p'] || '').trim(),
+          '1080p': String(obj['1080p'] || '').trim(),
+          '4k': String(obj['4k'] || '').trim()
+        };
+      } catch {
+        // Fallback plain string
+      }
+    }
+    return { '720p': str, '1080p': str, '4k': str };
+  }
+
+  function resolveStreamForPlan(raw, plan = 'free') {
+    const map = parseTierStreams(raw);
+    if (plan === 'ultra') return map['4k'] || map['1080p'] || map['720p'] || '';
+    if (plan === 'premium') return map['1080p'] || map['720p'] || '';
+    return map['720p'] || map['1080p'] || map['4k'] || '';
+  }
+
   function collectInitialSources(item, episodeObj = null) {
     const list = [];
     const seen = new Set();
+    const activePlan = state.user?.plan || 'free';
     const pushSource = (id, label, lang, url) => {
       const clean = normalizePlayableUrl(url);
       if (!clean || seen.has(clean)) return;
@@ -4300,17 +4363,17 @@ ON CONFLICT (email) DO NOTHING;`;
     };
 
     if (episodeObj) {
-      pushSource('ep-vf', `${episodeObj.num} (VF)`, 'VF', episodeObj.streamUrl);
-      pushSource('ep-vo', `${episodeObj.num} (VO)`, 'VO', episodeObj.streamUrlVo);
+      pushSource('ep-vf', `${episodeObj.num} (VF)`, 'VF', resolveStreamForPlan(episodeObj.streamUrl, activePlan));
+      pushSource('ep-vo', `${episodeObj.num} (VO)`, 'VO', resolveStreamForPlan(episodeObj.streamUrlVo, activePlan));
     }
     if (Array.isArray(item.sources)) {
       item.sources.forEach((s, i) => {
-        pushSource(s.id || `src-${i}`, s.label || `Source ${i + 1}`, s.lang || 'VF', s.url);
+        pushSource(s.id || `src-${i}`, s.label || `Source ${i + 1}`, s.lang || 'VF', resolveStreamForPlan(s.url, activePlan));
       });
     }
-    pushSource('main-vf', 'Source 1 (VF)', 'VF', item.streamUrl);
-    pushSource('main-vo', 'Source 2 (VO)', 'VO', item.streamUrlVo);
-    pushSource('backup', 'Source Secours', 'VF', item.streamBackup);
+    pushSource('main-vf', 'Source 1 (VF)', 'VF', resolveStreamForPlan(item.streamUrl, activePlan));
+    pushSource('main-vo', 'Source 2 (VO)', 'VO', resolveStreamForPlan(item.streamUrlVo, activePlan));
+    pushSource('backup', 'Source Secours', 'VF', resolveStreamForPlan(item.streamBackup, activePlan));
 
     const demoUrl = window.NOCTURNE_AD_CONFIG?.demoStreamUrl;
     if (!list.length && demoUrl) {
