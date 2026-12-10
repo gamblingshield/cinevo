@@ -23,6 +23,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -436,17 +437,27 @@ fun TvMainContent(
                 if (hero != null) {
                     item {
                         Box(
-                            modifier = Modifier.fillMaxWidth().height(290.dp).background(CinevoSurface, RoundedCornerShape(14.dp))
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(300.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(CinevoSurface)
                         ) {
                             AsyncImage(
                                 model = hero.posterUrl,
                                 contentDescription = hero.title,
                                 contentScale = ContentScale.Crop,
+                                alignment = Alignment.TopCenter,
                                 modifier = Modifier.fillMaxSize()
                             )
                             Box(
                                 modifier = Modifier.fillMaxSize().background(
-                                    Brush.horizontalGradient(listOf(CinevoBg.copy(alpha = 0.95f), Color.Transparent))
+                                    Brush.horizontalGradient(listOf(CinevoBg.copy(alpha = 0.96f), CinevoBg.copy(alpha = 0.55f), Color.Transparent))
+                                )
+                            )
+                            Box(
+                                modifier = Modifier.fillMaxSize().background(
+                                    Brush.verticalGradient(listOf(Color.Transparent, CinevoBg.copy(alpha = 0.88f)))
                                 )
                             )
                             Column(
@@ -458,8 +469,14 @@ fun TvMainContent(
                                 Text(hero.synopsis, color = CinevoMuted, fontSize = 14.sp, maxLines = 2)
                                 Spacer(Modifier.height(6.dp))
                                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    Button(onClick = { onPlay(hero) }) { Text("▶ Regarder") }
-                                    Button(onClick = { onToggleFav(hero.id) }) {
+                                    Button(
+                                        onClick = { onPlay(hero) },
+                                        colors = ButtonDefaults.colors(containerColor = CinevoCrimson, focusedContainerColor = Color.White, contentColor = Color.White, focusedContentColor = CinevoBg)
+                                    ) { Text("▶ Regarder") }
+                                    Button(
+                                        onClick = { onToggleFav(hero.id) },
+                                        colors = ButtonDefaults.colors(containerColor = Color.White.copy(alpha = 0.14f), focusedContainerColor = CinevoCrimson, contentColor = Color.White, focusedContentColor = Color.White)
+                                    ) {
                                         Text(if (favorites.contains(hero.id)) "♥ Favoris" else "♡ Favoris")
                                     }
                                 }
@@ -506,14 +523,26 @@ fun TvCatalogRow(title: String, items: List<TvCatalogItem>, onPlay: (TvCatalogIt
                 Card(
                     onClick = { onPlay(item) },
                     border = CardDefaults.border(focusedBorder = Border(BorderStroke(3.dp, CinevoCrimson))),
-                    modifier = Modifier.width(160.dp).height(240.dp)
+                    modifier = Modifier.width(156.dp).aspectRatio(2f / 3f).clip(RoundedCornerShape(10.dp))
                 ) {
-                    AsyncImage(
-                        model = item.posterUrl,
-                        contentDescription = item.title,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                    )
+                    Box(modifier = Modifier.fillMaxSize().background(CinevoSurface)) {
+                        AsyncImage(
+                            model = item.posterUrl,
+                            contentDescription = item.title,
+                            contentScale = ContentScale.Crop,
+                            alignment = Alignment.TopCenter,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                        Box(
+                            modifier = Modifier.fillMaxSize().background(
+                                Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent, CinevoBg.copy(alpha = 0.92f)))
+                            )
+                        )
+                        Column(modifier = Modifier.align(Alignment.BottomStart).padding(10.dp)) {
+                            Text(item.title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            Text("${item.year}", color = CinevoMuted, fontSize = 10.sp)
+                        }
+                    }
                 }
             }
         }
@@ -531,8 +560,37 @@ fun TvExoPlayerScreen(item: TvCatalogItem, displayInfo: TvDisplayInfo, onBack: (
             playWhenReady = true
         }
     }
+    var isPlaying by remember { mutableStateOf(true) }
+    var posMs by remember { mutableStateOf(0L) }
+    var durMs by remember { mutableStateOf(0L) }
+    var selectedRes by remember { mutableStateOf("Auto") }
+
+    LaunchedEffect(player) {
+        while (true) {
+            isPlaying = player.isPlaying
+            posMs = player.currentPosition.coerceAtLeast(0L)
+            durMs = player.duration.coerceAtLeast(0L)
+            delay(500)
+        }
+    }
     DisposableEffect(Unit) {
         onDispose { player.release() }
+    }
+
+    fun fmt(ms: Long): String {
+        val total = ms / 1000
+        val h = total / 3600
+        val m = (total % 3600) / 60
+        val s = total % 60
+        return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%02d:%02d".format(m, s)
+    }
+
+    fun applyMaxRes(label: String, maxW: Int, maxH: Int) {
+        selectedRes = label
+        player.trackSelectionParameters = player.trackSelectionParameters
+            .buildUpon()
+            .setMaxVideoSize(maxW, maxH)
+            .build()
     }
 
     Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
@@ -540,18 +598,81 @@ fun TvExoPlayerScreen(item: TvCatalogItem, displayInfo: TvDisplayInfo, onBack: (
             factory = { ctx ->
                 PlayerView(ctx).apply {
                     this.player = player
-                    useController = true
+                    useController = false
                 }
             },
             modifier = Modifier.fillMaxSize()
         )
+        // Top Cinevo HUD
         Row(
-            modifier = Modifier.align(Alignment.TopStart).padding(20.dp),
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .fillMaxWidth()
+                .background(Brush.verticalGradient(listOf(CinevoBg.copy(alpha = 0.9f), Color.Transparent)))
+                .padding(20.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Button(onClick = onBack) { Text("← Retour") }
-            Text("${item.title} • ${displayInfo.summaryBadge}", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Button(
+                    onClick = onBack,
+                    colors = ButtonDefaults.colors(containerColor = Color.White.copy(alpha = 0.14f), focusedContainerColor = CinevoCrimson, contentColor = Color.White, focusedContentColor = Color.White)
+                ) { Text("← Retour") }
+                Text(item.title, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            }
+            Text("$selectedRes • ${displayInfo.summaryBadge}", color = CinevoGold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        }
+
+        // Bottom Cinevo Red Playback Bar
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .background(Brush.verticalGradient(listOf(Color.Transparent, CinevoBg.copy(alpha = 0.95f))))
+                .padding(horizontal = 28.dp, vertical = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            val pct = if (durMs > 0) (posMs.toFloat() / durMs.toFloat()).coerceIn(0f, 1f) else 0f
+            Box(modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(Color.White.copy(alpha = 0.2f))) {
+                Box(modifier = Modifier.fillMaxWidth(pct).fillMaxHeight().background(CinevoCrimson))
+            }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Button(
+                        onClick = { if (player.isPlaying) player.pause() else player.play() },
+                        colors = ButtonDefaults.colors(containerColor = CinevoCrimson, focusedContainerColor = Color.White, contentColor = Color.White, focusedContentColor = CinevoBg)
+                    ) { Text(if (isPlaying) "❚❚ Pause" else "▶ Lecture") }
+                    Button(
+                        onClick = { player.seekTo((player.currentPosition - 10_000L).coerceAtLeast(0L)) },
+                        colors = ButtonDefaults.colors(containerColor = Color.White.copy(alpha = 0.12f), focusedContainerColor = CinevoCrimson, contentColor = Color.White, focusedContentColor = Color.White)
+                    ) { Text("-10s") }
+                    Button(
+                        onClick = { player.seekTo(player.currentPosition + 10_000L) },
+                        colors = ButtonDefaults.colors(containerColor = Color.White.copy(alpha = 0.12f), focusedContainerColor = CinevoCrimson, contentColor = Color.White, focusedContentColor = Color.White)
+                    ) { Text("+10s") }
+                    Text("${fmt(posMs)} / ${fmt(durMs)}", color = CinevoMuted, fontSize = 13.sp)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val resButtons = listOf(
+                        Triple("Auto", Int.MAX_VALUE, Int.MAX_VALUE),
+                        Triple("4K", 3840, 2160),
+                        Triple("1080p", 1920, 1080),
+                        Triple("720p", 1280, 720)
+                    )
+                    resButtons.forEach { (lbl, w, h) ->
+                        val active = selectedRes == lbl
+                        Button(
+                            onClick = { applyMaxRes(lbl, w, h) },
+                            colors = ButtonDefaults.colors(
+                                containerColor = if (active) CinevoCrimson else Color.White.copy(alpha = 0.12f),
+                                focusedContainerColor = Color.White,
+                                contentColor = Color.White,
+                                focusedContentColor = CinevoBg
+                            )
+                        ) { Text(lbl, fontSize = 12.sp) }
+                    }
+                }
+            }
         }
     }
 }
