@@ -5378,7 +5378,15 @@ ON CONFLICT (email) DO NOTHING;`;
     document.body.classList.add('tv-lite');
   }
   renderAuthHeader();
-  renderPage();
+  const initialTvCode = new URLSearchParams(window.location.search).get('tvcode');
+  if (initialTvCode && state.user) {
+    setRoute('parametres');
+  } else {
+    renderPage();
+    if (initialTvCode && !state.user) {
+      openAuthModal('login');
+    }
+  }
   syncCatalogFromSupabase();
   syncMembersFromSupabase();
 })();
