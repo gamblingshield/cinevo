@@ -39,7 +39,7 @@ data class TvCatalogItem(
     val trailerUrl: String,
     val stream720: String = "",
     val stream1080: String = "",
-    val stream4k: String = ""
+    val stream4k: String = "",
     val rawJsonStream: Boolean = false
 ) {
     fun streamForPlan(plan: String): String {
