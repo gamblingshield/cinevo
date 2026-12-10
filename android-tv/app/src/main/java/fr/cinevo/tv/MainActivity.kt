@@ -28,8 +28,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -86,11 +92,12 @@ fun CinevoTvApp(displayInfo: TvDisplayInfo) {
     var session by remember {
         mutableStateOf(
             prefs.getString("email", null)?.let { savedEmail ->
+                val savedPlan = prefs.getString("plan", "free") ?: "free"
                 TvUserSession(
                     email = savedEmail,
                     name = prefs.getString("name", savedEmail.substringBefore("@")) ?: savedEmail.substringBefore("@"),
-                    plan = prefs.getString("plan", "free") ?: "free",
-                    isPremium = prefs.getBoolean("isPremium", false)
+                    plan = savedPlan,
+                    isUltra = savedPlan == "ultra"
                 )
             }
         )
@@ -115,14 +122,23 @@ fun CinevoTvApp(displayInfo: TvDisplayInfo) {
                 putString("email", s.email)
                 putString("name", s.name)
                 putString("plan", s.plan)
-                putBoolean("isPremium", s.isPremium)
+                putBoolean("isUltra", s.isUltra)
             }
         }.apply()
     }
 
     LaunchedEffect(Unit) {
-        if (session?.isPremium == true) {
-            launch { catalog = SupabaseClient.fetchCatalog() }
+        val current = session
+        if (current != null) {
+            launch {
+                val livePlan = SupabaseClient.fetchMemberPlan(current.email)
+                if (livePlan != null && livePlan != current.plan) {
+                    saveSession(current.copy(plan = livePlan, isUltra = livePlan == "ultra"))
+                }
+                if ((livePlan ?: current.plan) == "ultra") {
+                    catalog = SupabaseClient.fetchCatalog()
+                }
+            }
         }
         delay(2400)
         showIntro = false
@@ -138,14 +154,15 @@ fun CinevoTvApp(displayInfo: TvDisplayInfo) {
             session == null -> {
                 TvLoginScreen { loggedIn ->
                     saveSession(loggedIn)
-                    if (loggedIn.isPremium) {
+                    if (loggedIn.isUltra) {
                         scope.launch { catalog = SupabaseClient.fetchCatalog() }
                     }
                 }
             }
-            !session!!.isPremium -> {
+            !session!!.isUltra -> {
                 TvPremiumRequiredScreen(
                     email = session!!.email,
+                    plan = session!!.plan,
                     onLogout = { saveSession(null) }
                 )
             }
@@ -328,31 +345,121 @@ fun TvLoginScreen(onSuccess: (TvUserSession) -> Unit) {
 }
 
 @Composable
+fun TvRailIcon(tab: TvTab?, color: Color, modifier: Modifier = Modifier.size(18.dp)) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val stroke = Stroke(width = w * 0.11f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        when (tab) {
+            TvTab.HOME -> {
+                val p = Path().apply {
+                    moveTo(w * 0.14f, h * 0.46f)
+                    lineTo(w * 0.50f, h * 0.14f)
+                    lineTo(w * 0.86f, h * 0.46f)
+                    moveTo(w * 0.24f, h * 0.42f)
+                    lineTo(w * 0.24f, h * 0.84f)
+                    lineTo(w * 0.76f, h * 0.84f)
+                    lineTo(w * 0.76f, h * 0.42f)
+                }
+                drawPath(p, color = color, style = stroke)
+            }
+            TvTab.SEARCH -> {
+                drawCircle(color = color, radius = w * 0.28f, center = Offset(w * 0.42f, h * 0.42f), style = stroke)
+                drawLine(color = color, start = Offset(w * 0.63f, h * 0.63f), end = Offset(w * 0.86f, h * 0.86f), strokeWidth = stroke.width, cap = StrokeCap.Round)
+            }
+            TvTab.FILMS -> {
+                drawRect(color = color, topLeft = Offset(w * 0.14f, h * 0.20f), size = Size(w * 0.72f, h * 0.60f), style = stroke)
+                val play = Path().apply {
+                    moveTo(w * 0.42f, h * 0.36f)
+                    lineTo(w * 0.65f, h * 0.50f)
+                    lineTo(w * 0.42f, h * 0.64f)
+                    close()
+                }
+                drawPath(play, color = color)
+            }
+            TvTab.SERIES -> {
+                drawRect(color = color, topLeft = Offset(w * 0.14f, h * 0.22f), size = Size(w * 0.72f, h * 0.48f), style = stroke)
+                drawLine(color = color, start = Offset(w * 0.32f, h * 0.82f), end = Offset(w * 0.68f, h * 0.82f), strokeWidth = stroke.width, cap = StrokeCap.Round)
+            }
+            TvTab.FAVORITES -> {
+                val heart = Path().apply {
+                    moveTo(w * 0.50f, h * 0.80f)
+                    cubicTo(w * 0.14f, h * 0.56f, w * 0.14f, h * 0.24f, w * 0.34f, h * 0.22f)
+                    cubicTo(w * 0.44f, h * 0.21f, w * 0.50f, h * 0.30f, w * 0.50f, h * 0.34f)
+                    cubicTo(w * 0.50f, h * 0.30f, w * 0.56f, h * 0.21f, w * 0.66f, h * 0.22f)
+                    cubicTo(w * 0.86f, h * 0.24f, w * 0.86f, h * 0.56f, w * 0.50f, h * 0.80f)
+                }
+                drawPath(heart, color = color, style = stroke)
+            }
+            TvTab.PROFILE -> {
+                drawCircle(color = color, radius = w * 0.17f, center = Offset(w * 0.50f, h * 0.33f), style = stroke)
+                drawArc(
+                    color = color,
+                    startAngle = 195f,
+                    sweepAngle = 150f,
+                    useCenter = false,
+                    topLeft = Offset(w * 0.20f, h * 0.56f),
+                    size = Size(w * 0.60f, h * 0.46f),
+                    style = stroke
+                )
+            }
+            TvTab.SUBSCRIPTION -> {
+                drawRect(color = color, topLeft = Offset(w * 0.12f, h * 0.24f), size = Size(w * 0.76f, h * 0.52f), style = stroke)
+                drawLine(color = color, start = Offset(w * 0.14f, h * 0.42f), end = Offset(w * 0.86f, h * 0.42f), strokeWidth = stroke.width)
+            }
+            TvTab.SETTINGS -> {
+                drawCircle(color = color, radius = w * 0.16f, center = Offset(w * 0.50f, h * 0.50f), style = stroke)
+                for (i in 0 until 6) {
+                    val angle = i * (Math.PI / 3.0)
+                    val sx = (w * 0.50f + kotlin.math.cos(angle) * w * 0.27f).toFloat()
+                    val sy = (h * 0.50f + kotlin.math.sin(angle) * h * 0.27f).toFloat()
+                    val ex = (w * 0.50f + kotlin.math.cos(angle) * w * 0.39f).toFloat()
+                    val ey = (h * 0.50f + kotlin.math.sin(angle) * h * 0.39f).toFloat()
+                    drawLine(color = color, start = Offset(sx, sy), end = Offset(ex, ey), strokeWidth = stroke.width, cap = StrokeCap.Round)
+                }
+            }
+            null -> {
+                drawArc(
+                    color = color,
+                    startAngle = -50f,
+                    sweepAngle = 280f,
+                    useCenter = false,
+                    topLeft = Offset(w * 0.18f, h * 0.20f),
+                    size = Size(w * 0.64f, h * 0.64f),
+                    style = stroke
+                )
+                drawLine(color = color, start = Offset(w * 0.50f, h * 0.12f), end = Offset(w * 0.50f, h * 0.46f), strokeWidth = stroke.width, cap = StrokeCap.Round)
+            }
+        }
+    }
+}
+
+@Composable
 fun TvLeftRail(activeTab: TvTab, onSelectTab: (TvTab) -> Unit, onLogout: () -> Unit) {
     var railFocused by remember { mutableStateOf(false) }
     val railWidth by animateDpAsState(
-        targetValue = if (railFocused) 215.dp else 78.dp,
+        targetValue = if (railFocused) 220.dp else 74.dp,
         animationSpec = tween(220, easing = FastOutSlowInEasing),
         label = "railWidth"
     )
     val navItems = listOf(
-        Triple(TvTab.HOME, "🏠", "Accueil"),
-        Triple(TvTab.SEARCH, "🔍", "Rechercher"),
-        Triple(TvTab.FILMS, "🎬", "Films"),
-        Triple(TvTab.SERIES, "📺", "Séries"),
-        Triple(TvTab.FAVORITES, "♥", "Favoris"),
-        Triple(TvTab.PROFILE, "👤", "Profil"),
-        Triple(TvTab.SUBSCRIPTION, "💳", "Abonnement"),
-        Triple(TvTab.SETTINGS, "⚙", "Paramètres")
+        TvTab.HOME to "Accueil",
+        TvTab.SEARCH to "Rechercher",
+        TvTab.FILMS to "Films",
+        TvTab.SERIES to "Séries",
+        TvTab.FAVORITES to "Favoris",
+        TvTab.PROFILE to "Profil",
+        TvTab.SUBSCRIPTION to "Abonnement",
+        TvTab.SETTINGS to "Paramètres"
     )
     Row(modifier = Modifier.fillMaxHeight()) {
         Column(
             modifier = Modifier
                 .width(railWidth)
                 .fillMaxHeight()
-                .background(Color(0xFF0E0C12))
+                .background(Color(0xFF0B0A0F))
                 .onFocusChanged { railFocused = it.hasFocus }
-                .padding(vertical = 22.dp, horizontal = 12.dp),
+                .padding(vertical = 22.dp, horizontal = 10.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
             horizontalAlignment = if (railFocused) Alignment.Start else Alignment.CenterHorizontally
         ) {
@@ -361,15 +468,15 @@ fun TvLeftRail(activeTab: TvTab, onSelectTab: (TvTab) -> Unit, onLogout: () -> U
                 color = CinevoCrimson,
                 fontSize = 26.sp,
                 fontWeight = FontWeight.Black,
-                letterSpacing = if (railFocused) 2.sp else 0.sp,
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp)
+                letterSpacing = if (railFocused) 2.5.sp else 0.sp,
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp)
             )
-            navItems.forEach { (tab, iconTxt, label) ->
+            navItems.forEach { (tab, label) ->
                 val selected = activeTab == tab
                 Button(
                     onClick = { onSelectTab(tab) },
                     colors = ButtonDefaults.colors(
-                        containerColor = if (selected) CinevoCrimson else Color.White.copy(alpha = 0.08f),
+                        containerColor = if (selected) CinevoCrimson else Color.White.copy(alpha = 0.06f),
                         focusedContainerColor = Color.White,
                         contentColor = Color.White,
                         focusedContentColor = CinevoBg
@@ -378,10 +485,10 @@ fun TvLeftRail(activeTab: TvTab, onSelectTab: (TvTab) -> Unit, onLogout: () -> U
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = if (railFocused) Arrangement.spacedBy(10.dp) else Arrangement.Center,
+                        horizontalArrangement = if (railFocused) Arrangement.spacedBy(12.dp) else Arrangement.Center,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text(iconTxt, fontSize = 15.sp)
+                        TvRailIcon(tab = tab, color = LocalContentColor.current)
                         if (railFocused) {
                             Text(label, fontSize = 14.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
                         }
@@ -392,7 +499,7 @@ fun TvLeftRail(activeTab: TvTab, onSelectTab: (TvTab) -> Unit, onLogout: () -> U
             Button(
                 onClick = onLogout,
                 colors = ButtonDefaults.colors(
-                    containerColor = Color.White.copy(alpha = 0.08f),
+                    containerColor = Color.White.copy(alpha = 0.06f),
                     focusedContainerColor = CinevoCrimson,
                     contentColor = Color(0xFFFF8596),
                     focusedContentColor = Color.White
@@ -401,17 +508,17 @@ fun TvLeftRail(activeTab: TvTab, onSelectTab: (TvTab) -> Unit, onLogout: () -> U
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = if (railFocused) Arrangement.spacedBy(10.dp) else Arrangement.Center,
+                    horizontalArrangement = if (railFocused) Arrangement.spacedBy(12.dp) else Arrangement.Center,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("⏻", fontSize = 15.sp)
+                    TvRailIcon(tab = null, color = LocalContentColor.current)
                     if (railFocused) {
                         Text("Déconnexion", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                     }
                 }
             }
         }
-        Box(modifier = Modifier.width(1.dp).fillMaxHeight().background(Color.White.copy(alpha = 0.16f)))
+        Box(modifier = Modifier.width(1.dp).fillMaxHeight().background(Color.White.copy(alpha = 0.14f)))
     }
 }
 
@@ -450,20 +557,46 @@ fun TvMainContent(
         TvTab.SUBSCRIPTION -> {
             Column(modifier = Modifier.fillMaxSize().padding(40.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text("Mon Abonnement", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
-                Column(modifier = Modifier.background(CinevoSurface, RoundedCornerShape(14.dp)).padding(24.dp).width(600.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("OFFRE PREMIUM — 19,99 € / mois", color = CinevoGold, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
-                    Text("Aucune publicité • Qualité maximale 4K Ultra HD & Dolby Atmos • HDR automatique (HDR10, HDR10+, Dolby Vision, HLG) • 5 écrans simultanés", color = Color.White, fontSize = 15.sp)
-                    Text("Statut actif ✓ Accès TV autorisé", color = Color(0xFF7CE8A6), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Column(modifier = Modifier.background(CinevoSurface, RoundedCornerShape(14.dp)).padding(24.dp).width(620.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("OFFRE ULTRA — 19,99 € / mois", color = CinevoGold, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("Application Android TV + Site web • Aucune publicité • Qualité ultime 4K Dolby Vision & Dolby Atmos • 5 écrans / 5 profils simultanés • Résiliable à tout moment", color = Color.White, fontSize = 15.sp)
+                    Text("Statut actif ✓ Accès Cinevo TV autorisé", color = Color(0xFF7CE8A6), fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
         TvTab.SETTINGS -> {
+            val ctx = LocalContext.current
+            val sp = remember { ctx.getSharedPreferences("cinevo_tv_prefs", Context.MODE_PRIVATE) }
+            var defQuality by remember { mutableStateOf(sp.getString("defQuality", "Auto (4K)") ?: "Auto (4K)") }
+            var autoPlayNext by remember { mutableStateOf(sp.getBoolean("autoPlayNext", true)) }
+            var subtitlesOn by remember { mutableStateOf(sp.getBoolean("subtitlesOn", false)) }
+
             Column(modifier = Modifier.fillMaxSize().padding(40.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text("Paramètres TV", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
-                Column(modifier = Modifier.background(CinevoSurface, RoundedCornerShape(14.dp)).padding(24.dp).width(600.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(modifier = Modifier.background(CinevoSurface, RoundedCornerShape(14.dp)).padding(24.dp).width(640.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Text("Résolution & HDR détectés : ${displayInfo.summaryBadge}", color = CinevoGold, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                     Text("Décodeur matériel ExoPlayer : Activé (4K HEVC / HDR)", color = Color(0xFF7CE8A6), fontSize = 14.sp)
-                    Text("Compte : ${session.email}", color = CinevoMuted, fontSize = 14.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Qualité par défaut :", color = Color.White, fontSize = 14.sp)
+                        listOf("Auto (4K)", "1080p", "720p").forEach { q ->
+                            val act = defQuality == q
+                            Button(
+                                onClick = { defQuality = q; sp.edit().putString("defQuality", q).apply() },
+                                colors = ButtonDefaults.colors(containerColor = if (act) CinevoCrimson else Color.White.copy(alpha = 0.12f), focusedContainerColor = Color.White, contentColor = Color.White, focusedContentColor = CinevoBg)
+                            ) { Text(q, fontSize = 12.sp) }
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Button(
+                            onClick = { autoPlayNext = !autoPlayNext; sp.edit().putBoolean("autoPlayNext", autoPlayNext).apply() },
+                            colors = ButtonDefaults.colors(containerColor = if (autoPlayNext) CinevoCrimson else Color.White.copy(alpha = 0.12f), focusedContainerColor = Color.White, contentColor = Color.White, focusedContentColor = CinevoBg)
+                        ) { Text("Lecture auto : ${if (autoPlayNext) "Activée" else "Désactivée"}", fontSize = 13.sp) }
+                        Button(
+                            onClick = { subtitlesOn = !subtitlesOn; sp.edit().putBoolean("subtitlesOn", subtitlesOn).apply() },
+                            colors = ButtonDefaults.colors(containerColor = if (subtitlesOn) CinevoCrimson else Color.White.copy(alpha = 0.12f), focusedContainerColor = Color.White, contentColor = Color.White, focusedContentColor = CinevoBg)
+                        ) { Text("Sous-titres : ${if (subtitlesOn) "Français" else "Désactivés"}", fontSize = 13.sp) }
+                    }
+                    Text("Compte : ${session.email}", color = CinevoMuted, fontSize = 13.sp)
                 }
             }
         }
@@ -574,18 +707,21 @@ fun TvMainContent(
 }
 
 @Composable
-fun TvPremiumRequiredScreen(email: String, onLogout: () -> Unit) {
+fun TvPremiumRequiredScreen(email: String, plan: String, onLogout: () -> Unit) {
     Column(
         modifier = Modifier.fillMaxSize().padding(48.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text("ACCÈS RÉSERVÉ À L'OFFRE PREMIUM", color = CinevoCrimson, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
+        Text("ACCÈS RÉSERVÉ À L'OFFRE ULTRA", color = CinevoCrimson, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
         Spacer(Modifier.height(12.dp))
-        Text("Le compte $email est actuellement en Offre Gratuite.", color = Color.White, fontSize = 16.sp)
-        Text("Passez à l'Offre Premium (19,99 €/mois) pour profiter de l'application TV en 4K HDR.", color = CinevoMuted, fontSize = 14.sp)
+        Text("Le compte $email est actuellement en Offre ${if (plan == "premium") "Premium (Web uniquement)" else "Gratuite"}.", color = Color.White, fontSize = 16.sp)
+        Text("Passez à l'Offre Ultra (19,99 €/mois) pour débloquer l'application Cinevo TV en 4K HDR.", color = CinevoMuted, fontSize = 14.sp)
         Spacer(Modifier.height(24.dp))
-        Button(onClick = onLogout) { Text("Changer de compte") }
+        Button(
+            onClick = onLogout,
+            colors = ButtonDefaults.colors(containerColor = CinevoCrimson, focusedContainerColor = Color.White, contentColor = Color.White, focusedContentColor = CinevoBg)
+        ) { Text("Changer de compte") }
     }
 }
 

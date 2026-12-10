@@ -277,7 +277,7 @@ ON CONFLICT (email) DO NOTHING;`;
     email: 'premium@cinevo.fr',
     password: 'cinevo2026',
     role: 'admin',
-    plan: 'premium',
+    plan: 'ultra',
     screens: ['Cet appareil (Navigateur actif)'],
     profiles: [
       { id: 'p1', name: 'Lucas', color: 'linear-gradient(135deg, #e01b24, #5e0e1e)', wallpaper: 'eclipse' },
@@ -625,7 +625,11 @@ ON CONFLICT (email) DO NOTHING;`;
   }
 
   function hasPremiumFeatures() {
-    return state.user?.plan === 'premium';
+    return state.user?.plan === 'premium' || state.user?.plan === 'ultra';
+  }
+
+  function hasUltraFeatures() {
+    return state.user?.plan === 'ultra';
   }
 
   function hasProfileImage(profile) {
@@ -646,7 +650,9 @@ ON CONFLICT (email) DO NOTHING;`;
       const displayName = activeProfile?.name || state.user.name || 'Membre';
       const initial = displayName.charAt(0).toUpperCase();
       const planLabel =
-        state.user.plan === 'premium'
+        state.user.plan === 'ultra'
+          ? 'Ultra'
+          : state.user.plan === 'premium'
           ? 'Premium'
           : state.user.plan === 'free'
           ? 'Gratuit'
@@ -2215,47 +2221,69 @@ ON CONFLICT (email) DO NOTHING;`;
             <p style="color: var(--text-secondary);">${subtitle}</p>
           </div>
 
-          <div class="plans-grid">
+          <div class="plans-grid-3">
             <!-- Offre Gratuite -->
             <div class="plan-card">
               <div>
                 <div style="font-size:0.72rem; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:var(--text-muted); margin-bottom:0.25rem;">ESSENTIEL</div>
                 <h3 class="plan-name">Offre Gratuite</h3>
-                <p style="font-size: 0.88rem; color: var(--text-muted);">Regardez tout le catalogue gratuitement avec publicités.</p>
+                <p style="font-size: 0.85rem; color: var(--text-muted);">Catalogue web gratuit avec publicités.</p>
                 <div class="plan-price">0 € <span>/ mois</span></div>
                 <div class="sub-spec-list">
                   <div class="sub-spec-row"><span>Publicités</span><strong>Avec publicités</strong></div>
                   <div class="sub-spec-row"><span>Qualité vidéo</span><strong>1080p normal</strong></div>
                   <div class="sub-spec-row"><span>HDR</span><strong>Non inclus</strong></div>
-                  <div class="sub-spec-row"><span>Écrans simultanés</span><strong>1 écran par compte</strong></div>
-                  <div class="sub-spec-row"><span>Avatars de profil</span><strong>Inclus</strong></div>
+                  <div class="sub-spec-row"><span>Écrans simultanés</span><strong>1 écran</strong></div>
+                  <div class="sub-spec-row"><span>App Cinevo TV</span><strong>Non incluse</strong></div>
                 </div>
               </div>
               <button class="btn btn-secondary btn-lg btn-block" id="chooseFreePlanBtn">
-                Choisir l'offre gratuite
+                Choisir Gratuit
               </button>
             </div>
 
             <!-- Offre Premium -->
             <div class="plan-card premium">
-              <span class="plan-ribbon">${window.NOCTURNE_PAYMENT_CONFIG?.premiumAvailable ? 'Recommandé' : 'Bientôt disponible'}</span>
               <div>
-                <div style="font-size:0.72rem; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:#ff8596; margin-bottom:0.25rem;">CINÉMA ULTRA HD</div>
+                <div style="font-size:0.72rem; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:#ff8596; margin-bottom:0.25rem;">WEB 4K SANS PUB</div>
                 <h3 class="plan-name">Offre Premium</h3>
-                <p style="font-size: 0.88rem; color: #e2cfd4;">L'expérience streaming ultime, sans aucune interruption.</p>
-                <div class="plan-price">19,99 € <span>/ mois</span></div>
+                <p style="font-size: 0.85rem; color: #e2cfd4;">Site web 4K HDR sans aucune interruption.</p>
+                <div class="plan-price">14,99 € <span>/ mois</span></div>
                 <div class="sub-spec-list">
                   <div class="sub-spec-row"><span>Publicités</span><strong>Aucune publicité</strong></div>
-                  <div class="sub-spec-row"><span>Qualité maximale</span><strong>4K Ultra HD &amp; Dolby Atmos</strong></div>
-                  <div class="sub-spec-row"><span>HDR automatique</span><strong>HDR10, HDR10+, Dolby Vision, HLG</strong></div>
-                  <div class="sub-spec-row"><span>Écrans simultanés</span><strong>5 écrans simultanés</strong></div>
-                  <div class="sub-spec-row"><span>Engagement</span><strong>Résiliable à tout moment</strong></div>
+                  <div class="sub-spec-row"><span>Qualité maximale</span><strong>4K UHD • HDR10</strong></div>
+                  <div class="sub-spec-row"><span>Écrans simultanés</span><strong>3 écrans</strong></div>
+                  <div class="sub-spec-row"><span>App Cinevo TV</span><strong>Non incluse</strong></div>
+                  <div class="sub-spec-row"><span>Engagement</span><strong>Résiliable</strong></div>
                 </div>
               </div>
               ${
                 window.NOCTURNE_PAYMENT_CONFIG?.premiumAvailable
-                  ? `<button class="btn btn-primary btn-lg btn-block" id="choosePremiumPlanBtn">Passer à l'offre Premium</button>`
-                  : `<button class="btn btn-secondary btn-lg btn-block" id="choosePremiumPlanBtn" disabled style="opacity:0.65; cursor:not-allowed;">Bientôt disponible (en cours de développement)</button>`
+                  ? `<button class="btn btn-primary btn-lg btn-block" id="choosePremiumPlanBtn">Choisir Premium</button>`
+                  : `<button class="btn btn-secondary btn-lg btn-block" id="choosePremiumPlanBtn" disabled style="opacity:0.65; cursor:not-allowed;">Bientôt disponible</button>`
+              }
+            </div>
+
+            <!-- Offre Ultra -->
+            <div class="plan-card ultra">
+              <span class="plan-ribbon" style="background:linear-gradient(135deg,#ffd984,#d99b26); color:#070607;">TV + WEB ULTIME</span>
+              <div>
+                <div style="font-size:0.72rem; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:#ffd984; margin-bottom:0.25rem;">CINÉMA ULTRA</div>
+                <h3 class="plan-name">Offre Ultra</h3>
+                <p style="font-size: 0.85rem; color: #f4e3b8;">Site web + Application Android TV Cinevo incluse.</p>
+                <div class="plan-price">19,99 € <span>/ mois</span></div>
+                <div class="sub-spec-list">
+                  <div class="sub-spec-row"><span>Publicités</span><strong>Aucune publicité</strong></div>
+                  <div class="sub-spec-row"><span>Qualité ultime</span><strong>4K • Dolby Vision &amp; Atmos</strong></div>
+                  <div class="sub-spec-row"><span>Écrans simultanés</span><strong>5 écrans • 5 profils</strong></div>
+                  <div class="sub-spec-row"><span>App Cinevo TV</span><strong style="color:#ffd984;">✓ Incluse (APK TV)</strong></div>
+                  <div class="sub-spec-row"><span>Engagement</span><strong>Résiliable</strong></div>
+                </div>
+              </div>
+              ${
+                window.NOCTURNE_PAYMENT_CONFIG?.premiumAvailable
+                  ? `<button class="btn btn-primary btn-lg btn-block" id="chooseUltraPlanBtn">Passer à Ultra</button>`
+                  : `<button class="btn btn-secondary btn-lg btn-block" id="chooseUltraPlanBtn" disabled style="opacity:0.65; cursor:not-allowed;">Bientôt disponible</button>`
               }
             </div>
           </div>
@@ -2325,7 +2353,9 @@ ON CONFLICT (email) DO NOTHING;`;
   }
 
   function getMaxScreens() {
-    return hasPremiumFeatures() ? 5 : 1;
+    if (state.user?.plan === 'ultra') return 5;
+    if (state.user?.plan === 'premium') return 3;
+    return 1;
   }
 
   function getActiveScreens() {
@@ -3454,7 +3484,10 @@ ON CONFLICT (email) DO NOTHING;`;
       return;
     }
     ensureUserProfiles(state.user);
-    const isPremium = hasPremiumFeatures();
+    const plan = state.user.plan || 'free';
+    const isUltra = plan === 'ultra';
+    const isPremium = plan === 'premium';
+    const isPaid = isUltra || isPremium;
     const maxScreens = getMaxScreens();
     const premiumAvailable = Boolean(window.NOCTURNE_PAYMENT_CONFIG?.premiumAvailable);
 
@@ -3472,68 +3505,87 @@ ON CONFLICT (email) DO NOTHING;`;
         <div class="sub-pro-banner">
           <div>
             <div style="display:flex; align-items:center; gap:0.65rem; flex-wrap:wrap; margin-bottom:0.35rem;">
-              <span class="meta-badge accent">${isPremium ? 'OFFRE PREMIUM ACTIVE' : 'OFFRE GRATUITE ACTIVE'}</span>
+              <span class="meta-badge accent">${isUltra ? 'OFFRE ULTRA ACTIVE' : isPremium ? 'OFFRE PREMIUM ACTIVE' : 'OFFRE GRATUITE ACTIVE'}</span>
               <span style="font-size:0.85rem; color:var(--text-secondary);">Écrans : <strong style="color:#fff;">${state.user.profiles.length} / ${maxScreens}</strong></span>
             </div>
             <div style="font-family:var(--font-display); font-size:1.35rem; font-weight:800;">
-              ${isPremium ? '19,99 € / mois — Sans engagement' : '0 € / mois — Avec publicités'}
+              ${isUltra ? '19,99 € / mois — App TV + Web Ultime' : isPremium ? '14,99 € / mois — Web 4K Sans Pub' : '0 € / mois — Avec publicités'}
             </div>
             <div style="font-size:0.86rem; color:var(--text-secondary); margin-top:0.2rem;">
               ${
-                isPremium
-                  ? 'Aucune publicité • Qualité 4K Ultra HD & HDR automatique • 5 écrans simultanés'
+                isUltra
+                  ? 'Application Cinevo Android TV incluse • Dolby Vision & Atmos • 5 écrans simultanés'
+                  : isPremium
+                  ? 'Site web sans publicité • Qualité 4K UHD & HDR10 • 3 écrans simultanés'
                   : 'Avec publicités • Qualité 1080p normal • 1 écran par compte'
               }
             </div>
           </div>
           <div style="display:flex; flex-wrap:wrap; gap:0.75rem;">
-            <button class="btn btn-primary" id="subChangePlanBtn">${isPremium ? 'Changer d’offre' : 'Passer à Premium'}</button>
+            <button class="btn btn-primary" id="subChangePlanBtn">${isPaid ? 'Changer d’offre' : 'Découvrir Premium & Ultra'}</button>
             ${
-              isPremium
-                ? `<button class="btn btn-ghost" id="subCancelBtn" style="color:#ff8596; border-color:rgba(224,27,36,0.35);">Annuler l'abonnement Premium</button>`
+              isPaid
+                ? `<button class="btn btn-ghost" id="subCancelBtn" style="color:#ff8596; border-color:rgba(224,27,36,0.35);">Annuler l'abonnement</button>`
                 : ''
             }
           </div>
         </div>
 
-        <div class="plans-grid" style="margin-bottom:2rem;">
+        <div class="plans-grid-3" style="margin-bottom:2rem;">
           <div class="plan-card">
-            ${!isPremium ? `<span class="plan-ribbon">Formule actuelle</span>` : ''}
+            ${!isPaid ? `<span class="plan-ribbon">Formule actuelle</span>` : ''}
             <div>
               <div style="font-size:0.72rem; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:var(--text-muted); margin-bottom:0.25rem;">ESSENTIEL</div>
               <h3 class="plan-name">Offre Gratuite</h3>
-              <p style="font-size:0.88rem; color:var(--text-muted);">Tout le catalogue Cinevo avec déverrouillage publicitaire.</p>
+              <p style="font-size:0.86rem; color:var(--text-muted);">Catalogue web financé par la publicité.</p>
               <div class="plan-price">0 € <span>/ mois</span></div>
               <div class="sub-spec-list">
                 <div class="sub-spec-row"><span>Publicités</span><strong>Avec publicités</strong></div>
-                <div class="sub-spec-row"><span>Résolution vidéo</span><strong>1080p normal</strong></div>
-                <div class="sub-spec-row"><span>HDR</span><strong>Non inclus</strong></div>
-                <div class="sub-spec-row"><span>Écrans simultanés</span><strong>1 écran par compte</strong></div>
-                <div class="sub-spec-row"><span>Avatars de profil</span><strong>Inclus</strong></div>
+                <div class="sub-spec-row"><span>Résolution</span><strong>1080p normal</strong></div>
+                <div class="sub-spec-row"><span>Écrans</span><strong>1 écran</strong></div>
+                <div class="sub-spec-row"><span>App Cinevo TV</span><strong>Non incluse</strong></div>
               </div>
             </div>
-            <button class="btn ${!isPremium ? 'btn-ghost' : 'btn-secondary'} btn-block" id="subChooseFreeDirectBtn" ${!isPremium ? 'disabled' : ''}>
-              ${!isPremium ? 'Offre actuelle' : 'Passer à l’offre Gratuite'}
+            <button class="btn ${!isPaid ? 'btn-ghost' : 'btn-secondary'} btn-block" id="subChooseFreeDirectBtn" ${!isPaid ? 'disabled' : ''}>
+              ${!isPaid ? 'Offre actuelle' : 'Passer en Gratuit'}
             </button>
           </div>
 
           <div class="plan-card premium">
-            <span class="plan-ribbon">${isPremium ? 'Formule actuelle' : 'Recommandé'}</span>
+            ${isPremium ? `<span class="plan-ribbon">Formule actuelle</span>` : ''}
             <div>
-              <div style="font-size:0.72rem; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:#ff8596; margin-bottom:0.25rem;">CINÉMA ULTRA HD</div>
+              <div style="font-size:0.72rem; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:#ff8596; margin-bottom:0.25rem;">WEB 4K SANS PUB</div>
               <h3 class="plan-name">Offre Premium</h3>
-              <p style="font-size:0.88rem; color:#e2cfd4;">Qualité cinéma 4K HDR, son spatial et zéro publicité.</p>
-              <div class="plan-price">19,99 € <span>/ mois</span></div>
+              <p style="font-size:0.86rem; color:#e2cfd4;">Navigation web fluide en 4K HDR sans coupure.</p>
+              <div class="plan-price">14,99 € <span>/ mois</span></div>
               <div class="sub-spec-list">
                 <div class="sub-spec-row"><span>Publicités</span><strong>Aucune publicité</strong></div>
-                <div class="sub-spec-row"><span>Résolution vidéo</span><strong>4K Ultra HD + Dolby Atmos</strong></div>
-                <div class="sub-spec-row"><span>HDR automatique</span><strong>HDR10, HDR10+, Dolby Vision, HLG</strong></div>
-                <div class="sub-spec-row"><span>Écrans simultanés</span><strong>5 écrans simultanés</strong></div>
-                <div class="sub-spec-row"><span>Résiliation</span><strong>À tout moment en 1 clic</strong></div>
+                <div class="sub-spec-row"><span>Résolution</span><strong>4K UHD • HDR10</strong></div>
+                <div class="sub-spec-row"><span>Écrans</span><strong>3 écrans</strong></div>
+                <div class="sub-spec-row"><span>App Cinevo TV</span><strong>Non incluse</strong></div>
               </div>
             </div>
             <button class="btn ${isPremium ? 'btn-ghost' : 'btn-primary'} btn-block" id="subChoosePremiumDirectBtn" ${isPremium || !premiumAvailable ? 'disabled' : ''}>
-              ${isPremium ? 'Offre actuelle' : premiumAvailable ? 'Passer à l’offre Premium' : 'Bientôt disponible'}
+              ${isPremium ? 'Offre actuelle' : premiumAvailable ? 'Choisir Premium' : 'Bientôt disponible'}
+            </button>
+          </div>
+
+          <div class="plan-card ultra">
+            <span class="plan-ribbon" style="background:linear-gradient(135deg,#ffd984,#d99b26); color:#070607;">${isUltra ? 'Formule actuelle' : 'TV + WEB'}</span>
+            <div>
+              <div style="font-size:0.72rem; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:#ffd984; margin-bottom:0.25rem;">CINÉMA ULTRA</div>
+              <h3 class="plan-name">Offre Ultra</h3>
+              <p style="font-size:0.86rem; color:#f4e3b8;">Accès total : Site Web + Application Android TV.</p>
+              <div class="plan-price">19,99 € <span>/ mois</span></div>
+              <div class="sub-spec-list">
+                <div class="sub-spec-row"><span>Publicités</span><strong>Aucune publicité</strong></div>
+                <div class="sub-spec-row"><span>Qualité</span><strong>4K • Dolby Vision &amp; Atmos</strong></div>
+                <div class="sub-spec-row"><span>Écrans</span><strong>5 écrans • 5 profils</strong></div>
+                <div class="sub-spec-row"><span>App Cinevo TV</span><strong style="color:#ffd984;">✓ Incluse (APK TV)</strong></div>
+              </div>
+            </div>
+            <button class="btn ${isUltra ? 'btn-ghost' : 'btn-primary'} btn-block" id="subChooseUltraDirectBtn" ${isUltra || !premiumAvailable ? 'disabled' : ''}>
+              ${isUltra ? 'Offre actuelle' : premiumAvailable ? 'Passer à Ultra' : 'Bientôt disponible'}
             </button>
           </div>
         </div>
@@ -3546,41 +3598,18 @@ ON CONFLICT (email) DO NOTHING;`;
             <thead>
               <tr>
                 <th>Avantage</th>
-                <th>Offre Gratuite</th>
-                <th class="sub-compare-premium-col">Offre Premium</th>
+                <th>Gratuite</th>
+                <th>Premium</th>
+                <th class="sub-compare-premium-col">Ultra</th>
               </tr>
             </thead>
             <tbody>
-              <tr>
-                <td>Tarif mensuel</td>
-                <td>0 € / mois</td>
-                <td class="sub-compare-premium-col">19,99 € / mois</td>
-              </tr>
-              <tr>
-                <td>Publicités</td>
-                <td>Avec publicités</td>
-                <td class="sub-compare-premium-col">Aucune publicité</td>
-              </tr>
-              <tr>
-                <td>Qualité vidéo maximale</td>
-                <td>1080p normal</td>
-                <td class="sub-compare-premium-col">4K Ultra HD</td>
-              </tr>
-              <tr>
-                <td>HDR (HDR10, HDR10+, Dolby Vision, HLG)</td>
-                <td>—</td>
-                <td class="sub-compare-premium-col">✓ Automatique selon appareil</td>
-              </tr>
-              <tr>
-                <td>Écrans simultanés</td>
-                <td>1 écran</td>
-                <td class="sub-compare-premium-col">5 écrans</td>
-              </tr>
-              <tr>
-                <td>Avatars &amp; photo personnalisée</td>
-                <td>✓ Inclus</td>
-                <td class="sub-compare-premium-col">✓ Inclus</td>
-              </tr>
+              <tr><td>Tarif mensuel</td><td>0 € / mois</td><td>14,99 € / mois</td><td class="sub-compare-premium-col">19,99 € / mois</td></tr>
+              <tr><td>Publicités</td><td>Avec publicités</td><td>Aucune</td><td class="sub-compare-premium-col">Aucune</td></tr>
+              <tr><td>Qualité vidéo</td><td>1080p normal</td><td>4K UHD • HDR10</td><td class="sub-compare-premium-col">4K • Dolby Vision &amp; Atmos</td></tr>
+              <tr><td>Écrans simultanés</td><td>1 écran</td><td>3 écrans</td><td class="sub-compare-premium-col">5 écrans</td></tr>
+              <tr><td>Application Cinevo Android TV</td><td>—</td><td>—</td><td class="sub-compare-premium-col">✓ Incluse</td></tr>
+              <tr><td>Avatars &amp; photo personnalisée</td><td>✓ Inclus</td><td>✓ Inclus</td><td class="sub-compare-premium-col">✓ Inclus</td></tr>
             </tbody>
           </table>
         </div>
@@ -3594,7 +3623,7 @@ ON CONFLICT (email) DO NOTHING;`;
     });
 
     document.getElementById('subChooseFreeDirectBtn')?.addEventListener('click', () => {
-      if (!isPremium) return;
+      if (!isPaid) return;
       openCancelSubscriptionModal();
     });
 
@@ -3659,11 +3688,14 @@ ON CONFLICT (email) DO NOTHING;`;
                 </div>
                 <span style="display:flex; gap:0.45rem; align-items:center; flex-wrap:wrap;">
                   <span class="meta-badge">${acc.role === 'admin' ? 'Administrateur' : 'Membre'}</span>
-                  <button type="button" class="btn btn-sm ${acc.plan !== 'premium' ? 'btn-primary' : 'btn-ghost'}" data-set-plan-idx="${idx}" data-plan-val="free">
+                  <button type="button" class="btn btn-sm ${acc.plan !== 'premium' && acc.plan !== 'ultra' ? 'btn-primary' : 'btn-ghost'}" data-set-plan-idx="${idx}" data-plan-val="free">
                     Gratuit
                   </button>
                   <button type="button" class="btn btn-sm ${acc.plan === 'premium' ? 'btn-primary' : 'btn-ghost'}" data-set-plan-idx="${idx}" data-plan-val="premium">
                     Premium
+                  </button>
+                  <button type="button" class="btn btn-sm ${acc.plan === 'ultra' ? 'btn-primary' : 'btn-ghost'}" data-set-plan-idx="${idx}" data-plan-val="ultra" style="${acc.plan === 'ultra' ? 'background:#d99b26; border-color:#ffd984; color:#070607;' : ''}">
+                    Ultra
                   </button>
                 </span>
               </div>
@@ -3720,7 +3752,8 @@ ON CONFLICT (email) DO NOTHING;`;
     appRoot.querySelectorAll('[data-set-plan-idx]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         const idx = Number(btn.getAttribute('data-set-plan-idx'));
-        const nextPlan = btn.getAttribute('data-plan-val') === 'premium' ? 'premium' : 'free';
+        const rawPlan = btn.getAttribute('data-plan-val');
+        const nextPlan = rawPlan === 'ultra' ? 'ultra' : rawPlan === 'premium' ? 'premium' : 'free';
         const list = loadAccounts();
         const target = list[idx];
         if (!target) return;
