@@ -332,14 +332,17 @@ object SupabaseClient {
         if (results.length() == 0) return@withContext null
         val tmdbId = results.getJSONObject(0).optInt("id", 0)
         if (tmdbId <= 0) return@withContext null
-        val videosUrl = "https://api.themoviedb.org/3/$media/$tmdbId/videos?api_key=$TMDB_API_KEY&language=fr-FR"
-        val vidRes = simpleGet(videosUrl) ?: return@withContext null
-        val vArr = JSONObject(vidRes).optJSONArray("results") ?: return@withContext null
-        for (i in 0 until vArr.length()) {
-            val v = vArr.getJSONObject(i)
-            if (v.optString("site").equals("YouTube", ignoreCase = true)) {
-                val key = v.optString("key")
-                if (key.isNotBlank()) return@withContext "https://www.youtube.com/embed/$key?autoplay=1&rel=0"
+        val videosFr = "https://api.themoviedb.org/3/$media/$tmdbId/videos?api_key=$TMDB_API_KEY&language=fr-FR"
+        val videosAny = "https://api.themoviedb.org/3/$media/$tmdbId/videos?api_key=$TMDB_API_KEY"
+        for (videosUrl in listOf(videosFr, videosAny)) {
+            val vidRes = simpleGet(videosUrl) ?: continue
+            val vArr = JSONObject(vidRes).optJSONArray("results") ?: continue
+            for (i in 0 until vArr.length()) {
+                val v = vArr.getJSONObject(i)
+                if (v.optString("site").equals("YouTube", ignoreCase = true)) {
+                    val key = v.optString("key")
+                    if (key.isNotBlank()) return@withContext "https://www.youtube.com/embed/$key?autoplay=1&rel=0"
+                }
             }
         }
         null

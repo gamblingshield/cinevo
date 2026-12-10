@@ -7,7 +7,9 @@ import android.content.pm.ActivityInfo
 import android.os.Build
 import android.os.Bundle
 import android.view.KeyEvent
+import android.view.View
 import android.webkit.WebChromeClient
+import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
@@ -69,6 +71,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.VideoSize
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.ui.PlayerView
@@ -370,12 +373,16 @@ fun CinevoTvApp(displayInfo: TvDisplayInfo) {
                         recordItemClick(detailItem!!)
                         playingItem = detailItem
                     },
-                    onWatchTrailer = {
-                        scope.launch {
-                            val tUrl = detailItem!!.trailerUrl.ifBlank {
-                                SupabaseClient.findTmdbTrailerEmbed(detailItem!!.title, detailItem!!.type) ?: ""
+                    onWatchTrailer = { preloadedUrl ->
+                        if (preloadedUrl.isNotBlank()) {
+                            trailerUrl = preloadedUrl
+                        } else {
+                            scope.launch {
+                                val tUrl = detailItem!!.trailerUrl.ifBlank {
+                                    SupabaseClient.findTmdbTrailerEmbed(detailItem!!.title, detailItem!!.type) ?: ""
+                                }
+                                if (tUrl.isNotBlank()) trailerUrl = tUrl
                             }
-                            if (tUrl.isNotBlank()) trailerUrl = tUrl
                         }
                     },
                     onBack = { detailItem = null }
@@ -442,11 +449,16 @@ fun CinevoTvApp(displayInfo: TvDisplayInfo) {
                     }
                     TvTopNavBar(
                         activeTab = activeTab,
+                        activeProfile = activeProfile ?: profiles.first(),
                         focusRequester = topNavFocusRequester,
                         contentFocusRequester = contentFocusRequester,
                         onSelectTab = { tab ->
                             activeTab = tab
                             if (tab == TvTab.SETTINGS) settingsSection = SettingsSection.SETTINGS
+                        },
+                        onOpenProfileShortcut = {
+                            activeTab = TvTab.SETTINGS
+                            settingsSection = SettingsSection.PROFILE
                         }
                     )
                 }
@@ -808,9 +820,11 @@ fun TvTopIcon(kind: String, color: Color, modifier: Modifier = Modifier.size(18.
 @Composable
 fun TvTopNavBar(
     activeTab: TvTab,
+    activeProfile: TvProfile,
     focusRequester: FocusRequester,
     contentFocusRequester: FocusRequester,
-    onSelectTab: (TvTab) -> Unit
+    onSelectTab: (TvTab) -> Unit,
+    onOpenProfileShortcut: () -> Unit
 ) {
     val navItems = listOf(
         Triple(TvTab.SEARCH, "search", "Rechercher"),
@@ -823,19 +837,19 @@ fun TvTopNavBar(
         modifier = Modifier
             .fillMaxWidth()
             .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.88f), Color.Black.copy(alpha = 0.45f), Color.Transparent)))
-            .padding(horizontal = 24.dp, vertical = 12.dp),
+            .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text("CINEVO", color = CinevoCrimson, fontSize = 22.sp, fontWeight = FontWeight.Black, letterSpacing = 1.5.sp, maxLines = 1)
-            Text("TV+", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-            Spacer(Modifier.width(10.dp))
+            Text("CINEVO", color = CinevoCrimson, fontSize = 20.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp, maxLines = 1)
+            Text("TV+", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Spacer(Modifier.width(8.dp))
             navItems.forEach { (tab, icon, label) ->
                 val selected = activeTab == tab
                 Button(
                     onClick = { onSelectTab(tab) },
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                     colors = ButtonDefaults.colors(
                         containerColor = Color.Transparent,
                         focusedContainerColor = Color.White.copy(alpha = 0.18f),
@@ -846,13 +860,13 @@ fun TvTopNavBar(
                         .focusProperties { down = contentFocusRequester }
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                            TvTopIcon(kind = icon, color = LocalContentColor.current, modifier = Modifier.size(15.dp))
-                            Text(label, fontSize = 13.sp, fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium, maxLines = 1)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            TvTopIcon(kind = icon, color = LocalContentColor.current, modifier = Modifier.size(14.dp))
+                            Text(label, fontSize = 12.sp, fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium, maxLines = 1)
                         }
                         Box(
                             modifier = Modifier
-                                .width(24.dp)
+                                .width(22.dp)
                                 .height(2.5.dp)
                                 .background(if (selected) CinevoCrimson else Color.Transparent, RoundedCornerShape(2.dp))
                         )
@@ -860,29 +874,52 @@ fun TvTopNavBar(
                 }
             }
         }
-        val settingsSelected = activeTab == TvTab.SETTINGS
-        Button(
-            onClick = { onSelectTab(TvTab.SETTINGS) },
-            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-            colors = ButtonDefaults.colors(
-                containerColor = Color.Transparent,
-                focusedContainerColor = Color.White.copy(alpha = 0.18f),
-                contentColor = if (settingsSelected) Color.White else Color.White.copy(alpha = 0.8f),
-                focusedContentColor = Color.White
-            ),
-            modifier = Modifier.focusProperties { down = contentFocusRequester }
-        ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    TvTopIcon(kind = "settings", color = LocalContentColor.current, modifier = Modifier.size(16.dp))
-                    Text("Paramètres", fontSize = 13.sp, fontWeight = if (settingsSelected) FontWeight.ExtraBold else FontWeight.Medium, maxLines = 1)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Button(
+                onClick = onOpenProfileShortcut,
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                colors = ButtonDefaults.colors(
+                    containerColor = Color.Transparent,
+                    focusedContainerColor = Color.White.copy(alpha = 0.18f),
+                    contentColor = Color.White,
+                    focusedContentColor = Color.White
+                ),
+                modifier = Modifier.focusProperties { down = contentFocusRequester }
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    AsyncImage(
+                        model = SupabaseClient.avatarUrlFor(activeProfile.avatarId),
+                        contentDescription = activeProfile.name,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.size(20.dp).clip(RoundedCornerShape(4.dp))
+                    )
+                    Text(activeProfile.name, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 }
-                Box(
-                    modifier = Modifier
-                        .width(24.dp)
-                        .height(2.5.dp)
-                        .background(if (settingsSelected) CinevoCrimson else Color.Transparent, RoundedCornerShape(2.dp))
-                )
+            }
+            val settingsSelected = activeTab == TvTab.SETTINGS
+            Button(
+                onClick = { onSelectTab(TvTab.SETTINGS) },
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                colors = ButtonDefaults.colors(
+                    containerColor = Color.Transparent,
+                    focusedContainerColor = Color.White.copy(alpha = 0.18f),
+                    contentColor = if (settingsSelected) Color.White else Color.White.copy(alpha = 0.8f),
+                    focusedContentColor = Color.White
+                ),
+                modifier = Modifier.focusProperties { down = contentFocusRequester }
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        TvTopIcon(kind = "settings", color = LocalContentColor.current, modifier = Modifier.size(15.dp))
+                        Text("Paramètres", fontSize = 12.sp, fontWeight = if (settingsSelected) FontWeight.ExtraBold else FontWeight.Medium, maxLines = 1)
+                    }
+                    Box(
+                        modifier = Modifier
+                            .width(22.dp)
+                            .height(2.5.dp)
+                            .background(if (settingsSelected) CinevoCrimson else Color.Transparent, RoundedCornerShape(2.dp))
+                    )
+                }
             }
         }
     }
@@ -1298,12 +1335,16 @@ fun TvSubscriptionScreen(session: TvUserSession, onRefreshStatus: () -> Unit) {
             Button(
                 onClick = {
                     onRefreshStatus()
-                    refreshedMsg = "Statut vérifié en direct ✓"
+                    refreshedMsg = when {
+                        isUltraPlan -> null
+                        isPremiumPlan -> "Vous êtes actuellement en Offre Premium. Passez à l'Offre Ultra pour débloquer l'expérience cinéma ultime et 5 écrans."
+                        else -> "Vous êtes actuellement en Offre Standard. Passez à l'Offre Premium ou Ultra pour profiter pleinement de Cinevo TV+."
+                    }
                 },
                 colors = ButtonDefaults.colors(containerColor = CinevoCrimson, focusedContainerColor = Color.White, contentColor = Color.White, focusedContentColor = CinevoBg)
             ) { Text("Actualiser mon statut", fontWeight = FontWeight.Bold) }
-            if (refreshedMsg != null) {
-                Text(refreshedMsg!!, color = CinevoGreen, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            if (refreshedMsg != null && !isUltraPlan) {
+                Text(refreshedMsg!!, color = CinevoGold, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             }
         }
 
@@ -1526,21 +1567,24 @@ fun TvDetailsScreen(
     isFav: Boolean,
     onToggleFav: (String) -> Unit,
     onPlay: () -> Unit,
-    onWatchTrailer: () -> Unit,
+    onWatchTrailer: (String) -> Unit,
     onBack: () -> Unit
 ) {
-    var previewTrailerId by remember(item.id) { mutableStateOf<String?>(null) }
+    var previewTrailerUrl by remember(item.id) { mutableStateOf(item.trailerUrl) }
+    var previewTrailerId by remember(item.id) { mutableStateOf(extractYoutubeId(item.trailerUrl)) }
     var resolvedBackdrop by remember(item.id) { mutableStateOf(item.backdropUrl) }
 
     LaunchedEffect(item.id) {
-        if (item.backdropUrl.isBlank() || item.backdropUrl == item.posterUrl) {
-            val tmdbBg = SupabaseClient.findTmdbBackdrop(item.title, item.type)
-            if (!tmdbBg.isNullOrBlank()) resolvedBackdrop = tmdbBg
+        launch {
+            if (item.backdropUrl.isBlank() || item.backdropUrl == item.posterUrl) {
+                val tmdbBg = SupabaseClient.findTmdbBackdrop(item.title, item.type)
+                if (!tmdbBg.isNullOrBlank()) resolvedBackdrop = tmdbBg
+            }
         }
-        delay(1000)
         val rawTrailer = item.trailerUrl.ifBlank {
             SupabaseClient.findTmdbTrailerEmbed(item.title, item.type) ?: ""
         }
+        previewTrailerUrl = rawTrailer
         previewTrailerId = extractYoutubeId(rawTrailer)
     }
 
@@ -1556,8 +1600,13 @@ fun TvDetailsScreen(
             AndroidView(
                 factory = { ctx ->
                     WebView(ctx).apply {
+                        setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                        setLayerType(View.LAYER_TYPE_HARDWARE, null)
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
+                        settings.useWideViewPort = true
+                        settings.loadWithOverviewMode = true
+                        settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
                         settings.mediaPlaybackRequiresUserGesture = false
                         settings.userAgentString = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
                         webChromeClient = WebChromeClient()
@@ -1565,7 +1614,7 @@ fun TvDetailsScreen(
                         loadDataWithBaseURL("https://gamblingshield.github.io/cinevo/", youtubeEmbedHtml(previewTrailerId!!, muted = true), "text/html", "utf-8", null)
                     }
                 },
-                modifier = Modifier.fillMaxSize().alpha(0.42f)
+                modifier = Modifier.fillMaxSize().alpha(0.45f)
             )
         }
         Box(modifier = Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(CinevoBg, CinevoBg.copy(alpha = 0.88f), CinevoBg.copy(alpha = 0.48f)))))
@@ -1599,7 +1648,7 @@ fun TvDetailsScreen(
                             Button(onClick = onPlay, colors = ButtonDefaults.colors(containerColor = CinevoCrimson, focusedContainerColor = Color.White, contentColor = Color.White, focusedContentColor = CinevoBg)) {
                                 Text("▶ Regarder", fontWeight = FontWeight.Bold)
                             }
-                            Button(onClick = onWatchTrailer, colors = ButtonDefaults.colors(containerColor = Color.White.copy(alpha = 0.16f), focusedContainerColor = Color.White, contentColor = Color.White, focusedContentColor = CinevoBg)) {
+                            Button(onClick = { onWatchTrailer(previewTrailerUrl) }, colors = ButtonDefaults.colors(containerColor = Color.White.copy(alpha = 0.16f), focusedContainerColor = Color.White, contentColor = Color.White, focusedContentColor = CinevoBg)) {
                                 Text("Bande-annonce")
                             }
                             Button(onClick = { onToggleFav(item.id) }, colors = ButtonDefaults.colors(containerColor = Color.White.copy(alpha = 0.14f), focusedContainerColor = CinevoCrimson, contentColor = Color.White, focusedContentColor = Color.White)) {
@@ -1621,8 +1670,13 @@ fun TvTrailerWebViewScreen(url: String, title: String, onBack: () -> Unit) {
         AndroidView(
             factory = { ctx ->
                 WebView(ctx).apply {
+                    setBackgroundColor(android.graphics.Color.BLACK)
+                    setLayerType(View.LAYER_TYPE_HARDWARE, null)
                     settings.javaScriptEnabled = true
                     settings.domStorageEnabled = true
+                    settings.useWideViewPort = true
+                    settings.loadWithOverviewMode = true
+                    settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
                     settings.mediaPlaybackRequiresUserGesture = false
                     settings.userAgentString = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
                     webChromeClient = WebChromeClient()
@@ -1630,7 +1684,7 @@ fun TvTrailerWebViewScreen(url: String, title: String, onBack: () -> Unit) {
                     if (ytId != null) {
                         loadDataWithBaseURL("https://gamblingshield.github.io/cinevo/", youtubeEmbedHtml(ytId, muted = false), "text/html", "utf-8", null)
                     } else {
-                        loadUrl(url)
+                        loadUrl(url, mapOf("Referer" to "https://gamblingshield.github.io/cinevo/"))
                     }
                 }
             },
@@ -1654,8 +1708,8 @@ fun TvUltraRequiredScreen(email: String, plan: String, onRefreshPlan: () -> Unit
     Column(modifier = Modifier.fillMaxSize().padding(48.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
         Text("ACCÈS RÉSERVÉ AUX OFFRES PREMIUM & ULTRA", color = CinevoCrimson, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
         Spacer(Modifier.height(12.dp))
-        Text("Le compte $email est actuellement en Offre Standard (0 €, 720p avec pub sur site web).", color = Color.White, fontSize = 16.sp)
-        Text("Passez à l'Offre Premium (9,99 €/mois, 1080p) ou Ultra (16,99 €/mois, 4K HDR & Atmos) pour débloquer Cinevo TV+.", color = CinevoMuted, fontSize = 14.sp)
+        Text("Le compte $email est actuellement en Offre Standard.", color = Color.White, fontSize = 16.sp)
+        Text("Passez à l'Offre Premium ou Ultra sur le site web pour débloquer Cinevo TV+.", color = CinevoMuted, fontSize = 14.sp)
         Spacer(Modifier.height(24.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Button(onClick = onRefreshPlan, colors = ButtonDefaults.colors(containerColor = CinevoCrimson, focusedContainerColor = Color.White, contentColor = Color.White, focusedContentColor = CinevoBg)) {
@@ -1742,7 +1796,7 @@ fun TvExoPlayerScreen(item: TvCatalogItem, plan: String, displayInfo: TvDisplayI
             )
             Spacer(Modifier.height(12.dp))
             Text(
-                text = "Aucun lien ${if (isUltraPlan) "Offre Ultra (4K)" else "Offre Premium (1080p)"} n'a été configuré pour « ${item.title} ».",
+                text = "Aucun lien ${if (isUltraPlan) "Offre Ultra" else "Offre Premium"} n'a été configuré pour « ${item.title} ».",
                 color = Color.White,
                 fontSize = 16.sp
             )
@@ -1771,7 +1825,11 @@ fun TvExoPlayerScreen(item: TvCatalogItem, plan: String, displayInfo: TvDisplayI
             .setUsage(C.USAGE_MEDIA)
             .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
             .build()
+        val loadControl = DefaultLoadControl.Builder()
+            .setBufferDurationsMs(15_000, 50_000, 400, 800)
+            .build()
         ExoPlayer.Builder(context)
+            .setLoadControl(loadControl)
             .setTrackSelector(trackSelector)
             .setAudioAttributes(audioAttrs, atmosPassthrough)
             .build().apply {
