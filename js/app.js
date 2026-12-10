@@ -125,11 +125,9 @@
       deduped.push(item);
     };
 
-    if (Array.isArray(rows) && rows.length) {
-      // Priorité aux entrées Supabase les plus récentes, puis aux ajouts locaux non encore synchronisés
+    if (Array.isArray(rows)) {
       const prevSig = cleanedLocal.map((i) => `${i.id}:${i.title}:${i.streamUrl || ''}`).join('|');
       rows.forEach(addUnique);
-      cleanedLocal.forEach(addUnique);
       const nextSig = deduped.map((i) => `${i.id}:${i.title}:${i.streamUrl || ''}`).join('|');
       saveCustomCatalog(deduped);
       CATALOG.length = 0;

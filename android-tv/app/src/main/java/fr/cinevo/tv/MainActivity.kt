@@ -3,6 +3,7 @@ package fr.cinevo.tv
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
+import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.os.Build
 import android.os.Bundle
@@ -385,14 +386,20 @@ fun CinevoTvApp(displayInfo: TvDisplayInfo) {
                         playingItem = detailItem
                     },
                     onWatchTrailer = { preloadedUrl ->
+                        val openTrailer: (String) -> Unit = { u ->
+                            val intent = Intent(context, TrailerActivity::class.java)
+                                .putExtra("url", u)
+                                .putExtra("title", detailItem?.title ?: "Bande-annonce")
+                            context.startActivity(intent)
+                        }
                         if (preloadedUrl.isNotBlank()) {
-                            trailerUrl = preloadedUrl
+                            openTrailer(preloadedUrl)
                         } else {
                             scope.launch {
                                 val tUrl = detailItem!!.trailerUrl.ifBlank {
                                     SupabaseClient.findTmdbTrailerEmbed(detailItem!!.title, detailItem!!.type) ?: ""
                                 }
-                                if (tUrl.isNotBlank()) trailerUrl = tUrl
+                                if (tUrl.isNotBlank()) openTrailer(tUrl)
                             }
                         }
                     },
@@ -1037,11 +1044,8 @@ fun TvPlatformBadge(platform: String, modifier: Modifier = Modifier) {
             contentDescription = platform,
             contentScale = ContentScale.Fit,
             modifier = modifier
-                .height(26.dp)
+                .height(28.dp)
                 .widthIn(max = 110.dp)
-                .clip(RoundedCornerShape(4.dp))
-                .background(Color.White.copy(alpha = 0.92f))
-                .padding(horizontal = 6.dp, vertical = 3.dp)
         )
     } else {
         Text(
@@ -1196,15 +1200,15 @@ fun TvMainContent(
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = 42.dp),
-                verticalArrangement = Arrangement.spacedBy(26.dp)
+                contentPadding = PaddingValues(bottom = 80.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp)
             ) {
                 if (hero != null) {
                     item {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(365.dp)
+                                .height(320.dp)
                                 .background(CinevoBg)
                         ) {
                             AsyncImage(
@@ -1893,19 +1897,20 @@ fun TvCatalogRow(
     onFocusItem: (TvCatalogItem) -> Unit,
     onOpenDetails: (TvCatalogItem) -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(title, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
         LazyRow(
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 18.dp),
-            horizontalArrangement = Arrangement.spacedBy(18.dp)
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             itemsIndexed(items) { idx, item ->
                 var isCardFocused by remember { mutableStateOf(false) }
                 var cardMod = Modifier
                     .zIndex(if (isCardFocused) 10f else 0f)
-                    .width(166.dp)
+                    .padding(4.dp)
+                    .width(136.dp)
                     .aspectRatio(2f / 3f)
-                    .scale(if (isCardFocused) 1.07f else 1f)
+                    .scale(if (isCardFocused) 1.05f else 1f)
                 if (idx == 0 && firstItemFocusRequester != null) {
                     cardMod = cardMod.focusRequester(firstItemFocusRequester)
                 }
@@ -2100,6 +2105,13 @@ fun TvExoPlayerScreen(item: TvCatalogItem, plan: String, displayInfo: TvDisplayI
                         KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
                             if (!hudVisible) {
                                 if (player.isPlaying) player.pause() else player.play()
+                                hudVisible = true
+                                return@onPreviewKeyEvent true
+                            }
+                        }
+                        KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN,
+                        KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                            if (!hudVisible) {
                                 hudVisible = true
                                 return@onPreviewKeyEvent true
                             }
