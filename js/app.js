@@ -4363,10 +4363,14 @@ ON CONFLICT (email) DO NOTHING;`;
   }
 
   function resolveStreamForPlan(raw, plan = 'free') {
-    const map = parseTierStreams(raw);
-    if (plan === 'ultra') return map['4k'] || map['1080p'] || map['720p'] || '';
-    if (plan === 'premium') return map['1080p'] || map['720p'] || '';
-    return map['720p'] || map['1080p'] || map['4k'] || '';
+    const str = String(raw || '').trim();
+    if (str.startsWith('{')) {
+      const map = parseTierStreams(str);
+      if (plan === 'ultra') return map['4k'] || '';
+      if (plan === 'premium') return map['1080p'] || '';
+      return map['720p'] || '';
+    }
+    return str;
   }
 
   function collectInitialSources(item, episodeObj = null) {
@@ -4403,8 +4407,9 @@ ON CONFLICT (email) DO NOTHING;`;
   async function resolveAvailableSources(item, episodeObj = null) {
     const baseSources = collectInitialSources(item, episodeObj);
     const hasCustomStream = baseSources.some((s) => s.id !== 'demo');
+    const hasTierMap = String(item.streamUrl || '').trim().startsWith('{');
     const tmdbKey = window.NOCTURNE_TMDB_CONFIG?.apiKey;
-    if (!tmdbKey || hasCustomStream) return baseSources;
+    if (!tmdbKey || hasCustomStream || hasTierMap) return baseSources;
 
     try {
       const mediaType = item.type === 'serie' ? 'tv' : 'movie';

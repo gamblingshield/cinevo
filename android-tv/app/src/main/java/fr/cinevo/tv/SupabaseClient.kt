@@ -40,12 +40,14 @@ data class TvCatalogItem(
     val stream720: String = "",
     val stream1080: String = "",
     val stream4k: String = ""
+    val rawJsonStream: Boolean = false
 ) {
     fun streamForPlan(plan: String): String {
+        if (!rawJsonStream) return streamUrl
         return when (plan.lowercase()) {
-            "ultra" -> stream4k.ifBlank { stream1080 }.ifBlank { stream720 }.ifBlank { streamUrl }
-            "premium" -> stream1080.ifBlank { stream720 }.ifBlank { streamUrl }
-            else -> stream720.ifBlank { streamUrl }
+            "ultra" -> stream4k
+            "premium" -> stream1080
+            else -> stream720
         }
     }
 }
@@ -201,7 +203,9 @@ object SupabaseClient {
                 var s1080 = ""
                 var s4k = ""
                 var resolvedDefault = rawStream
+                var isJsonMap = false
                 if (rawStream.startsWith("{")) {
+                    isJsonMap = true
                     runCatching {
                         val obj = JSONObject(rawStream)
                         s720 = obj.optString("720p", "").trim()
@@ -254,7 +258,8 @@ object SupabaseClient {
                         trailerUrl = o.optString("trailerUrl", ""),
                         stream720 = s720,
                         stream1080 = s1080,
-                        stream4k = s4k
+                        stream4k = s4k,
+                        rawJsonStream = isJsonMap
                     )
                 )
             }

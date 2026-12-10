@@ -1543,6 +1543,34 @@ fun TvExoPlayerScreen(item: TvCatalogItem, plan: String, displayInfo: TvDisplayI
     val savedPos = remember { sp.getLong("pos_${item.id}", 0L) }
     val resolvedUrl = remember(item.id, plan) { item.streamForPlan(plan) }
 
+    if (resolvedUrl.isBlank()) {
+        BackHandler { onBack() }
+        Column(
+            modifier = Modifier.fillMaxSize().background(CinevoBg).padding(48.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = "FLUX NON DISPONIBLE POUR VOTRE FORMULE",
+                color = CinevoCrimson,
+                fontSize = 24.sp,
+                fontWeight = FontWeight.ExtraBold
+            )
+            Spacer(Modifier.height(12.dp))
+            Text(
+                text = "Aucun lien ${if (isUltraPlan) "Offre Ultra (4K)" else "Offre Premium (1080p)"} n'a été configuré pour « ${item.title} ».",
+                color = Color.White,
+                fontSize = 16.sp
+            )
+            Spacer(Modifier.height(22.dp))
+            Button(
+                onClick = onBack,
+                colors = ButtonDefaults.colors(containerColor = CinevoCrimson, focusedContainerColor = Color.White, contentColor = Color.White, focusedContentColor = CinevoBg)
+            ) { Text("← Retour", fontWeight = FontWeight.Bold) }
+        }
+        return
+    }
+
     val player = remember(resolvedUrl) {
         val trackSelector = DefaultTrackSelector(context).apply {
             val paramsBuilder = buildUponParameters()
@@ -1627,14 +1655,6 @@ fun TvExoPlayerScreen(item: TvCatalogItem, plan: String, displayInfo: TvDisplayI
         val m = (total % 3600) / 60
         val s = total % 60
         return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%02d:%02d".format(m, s)
-    }
-
-    fun applyMaxRes(label: String, maxW: Int, maxH: Int) {
-        selectedRes = label
-        player.trackSelectionParameters = player.trackSelectionParameters
-            .buildUpon()
-            .setMaxVideoSize(maxW, maxH)
-            .build()
     }
 
     Box(
