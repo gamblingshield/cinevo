@@ -776,13 +776,13 @@ fun TvTopNavBar(
         modifier = Modifier
             .fillMaxWidth()
             .background(CinevoTopBarBg)
-            .padding(horizontal = 32.dp, vertical = 14.dp),
+            .padding(horizontal = 24.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("CINEVO TV+", color = CinevoCrimson, fontSize = 22.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
-            Spacer(Modifier.width(12.dp))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("CINEVO TV+", color = CinevoCrimson, fontSize = 20.sp, fontWeight = FontWeight.Black, letterSpacing = 1.5.sp, maxLines = 1)
+            Spacer(Modifier.width(8.dp))
             navItems.forEach { (tab, icon, label) ->
                 val selected = activeTab == tab
                 Button(
@@ -795,9 +795,9 @@ fun TvTopNavBar(
                     ),
                     modifier = if (tab == TvTab.HOME) Modifier.focusRequester(focusRequester) else Modifier
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                         TvTopIcon(kind = icon, color = LocalContentColor.current)
-                        Text(label, fontSize = 14.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold)
+                        Text(label, fontSize = 13.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold, maxLines = 1)
                     }
                 }
             }
@@ -811,26 +811,24 @@ fun TvTopNavBar(
                     focusedContentColor = CinevoBg
                 )
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     AsyncImage(
                         model = SupabaseClient.avatarUrlFor(activeProfile.avatarId),
                         contentDescription = activeProfile.name,
                         contentScale = ContentScale.Crop,
-                        modifier = Modifier.size(20.dp).clip(CircleShape)
+                        modifier = Modifier.size(18.dp).clip(CircleShape)
                     )
-                    Text("Mon Cinevo", fontSize = 14.sp, fontWeight = if (mySelected) FontWeight.Bold else FontWeight.SemiBold)
+                    Text("Mon Cinevo", fontSize = 13.sp, fontWeight = if (mySelected) FontWeight.Bold else FontWeight.SemiBold, maxLines = 1)
                 }
             }
         }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Button(
-                onClick = onOpenSettingsShortcut,
-                colors = ButtonDefaults.colors(containerColor = Color.White.copy(alpha = 0.08f), focusedContainerColor = Color.White, contentColor = Color.White, focusedContentColor = CinevoBg)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    TvTopIcon(kind = "settings", color = LocalContentColor.current)
-                    Text("Paramètres", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                }
+        Button(
+            onClick = onOpenSettingsShortcut,
+            colors = ButtonDefaults.colors(containerColor = Color.White.copy(alpha = 0.08f), focusedContainerColor = Color.White, contentColor = Color.White, focusedContentColor = CinevoBg)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                TvTopIcon(kind = "settings", color = LocalContentColor.current)
+                Text("Paramètres", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
             }
         }
     }
