@@ -1581,7 +1581,7 @@ fun TvExoPlayerScreen(item: TvCatalogItem, plan: String, displayInfo: TvDisplayI
                 // Offre Premium strictement plafonnée à 1080p (sans 4K ni HDR)
                 paramsBuilder.setMaxVideoSize(1920, 1080)
             }
-            setParameters(paramsBuilder)
+            setParameters(paramsBuilder.build())
         }
         val audioAttrs = AudioAttributes.Builder()
             .setUsage(C.USAGE_MEDIA)
