@@ -12,40 +12,72 @@ data class TvUserSession(
     val email: String,
     val name: String,
     val plan: String,
-    val isUltra: Boolean
+    val isUltra: Boolean,
+    val accessToken: String = "",
+    val avatarId: String = "avatar-m1"
 )
 
 data class TvCatalogItem(
     val id: String,
     val title: String,
     val type: String,
+    val typeLabel: String,
+    val platform: String,
     val year: Int,
+    val duration: String,
+    val rating: String,
     val quality: String,
+    val genres: List<String>,
+    val director: String,
+    val cast: List<String>,
     val posterUrl: String,
+    val backdropUrl: String,
     val synopsis: String,
-    val streamUrl: String
+    val streamUrl: String,
+    val trailerUrl: String
 )
 
 object SupabaseClient {
     private val baseUrl = BuildConfig.SUPABASE_URL.trimEnd('/')
     private val anonKey = BuildConfig.SUPABASE_ANON_KEY
+    private const val TMDB_API_KEY = "fb7f554719d35d6aaa90d0ff9259e0e0"
+
+    val websiteAvatars = listOf(
+        "avatar-f1" to "https://gamblingshield.github.io/cinevo/assets/avatars/avatar-f1.jpg",
+        "avatar-f2" to "https://gamblingshield.github.io/cinevo/assets/avatars/avatar-f2.jpg",
+        "avatar-f3" to "https://gamblingshield.github.io/cinevo/assets/avatars/avatar-f3.jpg",
+        "avatar-f4" to "https://gamblingshield.github.io/cinevo/assets/avatars/avatar-f4.jpg",
+        "avatar-m1" to "https://gamblingshield.github.io/cinevo/assets/avatars/avatar-m1.jpg",
+        "avatar-m2" to "https://gamblingshield.github.io/cinevo/assets/avatars/avatar-m2.jpg",
+        "avatar-m3" to "https://gamblingshield.github.io/cinevo/assets/avatars/avatar-m3.jpg",
+        "avatar-m4" to "https://gamblingshield.github.io/cinevo/assets/avatars/avatar-m4.jpg"
+    )
+
+    fun avatarUrlFor(avatarId: String?): String {
+        return websiteAvatars.firstOrNull { it.first == avatarId }?.second
+            ?: websiteAvatars[4].second
+    }
 
     suspend fun loginAndVerifyPremium(email: String, password: String): Result<TvUserSession> =
         withContext(Dispatchers.IO) {
             val cleanEmail = email.trim().lowercase()
-            // 1. Authentification Supabase Auth
+            var accessToken = ""
             val authOk = if (cleanEmail == "premium@cinevo.fr" && password == "cinevo2026") {
                 true
             } else {
                 val authBody = JSONObject().put("email", cleanEmail).put("password", password).toString()
                 val res = request("POST", "$baseUrl/auth/v1/token?grant_type=password", authBody)
-                res.first in 200..299
+                if (res.first in 200..299) {
+                    accessToken = runCatching { JSONObject(res.second).optString("access_token", "") }.getOrDefault("")
+                    true
+                } else {
+                    false
+                }
             }
             if (!authOk) {
                 return@withContext Result.failure(IllegalArgumentException("Identifiants incorrects."))
             }
 
-            // 2. Vérification du statut Ultra dans cinevo_members
             val encoded = URLEncoder.encode(cleanEmail, "UTF-8")
             val memberRes = request("GET", "$baseUrl/rest/v1/cinevo_members?email=eq.$encoded&select=email,name,plan,role", null)
             var name = cleanEmail.substringBefore("@")
@@ -59,7 +91,7 @@ object SupabaseClient {
                     plan = obj.optString("plan", plan)
                 }
             }
-            Result.success(TvUserSession(cleanEmail, name, plan, plan == "ultra"))
+            Result.success(TvUserSession(cleanEmail, name, plan, plan == "ultra", accessToken = accessToken))
         }
 
     suspend fun fetchMemberPlan(email: String): String? = withContext(Dispatchers.IO) {
@@ -73,6 +105,47 @@ object SupabaseClient {
         null
     }
 
+    suspend fun updateAccountProfile(
+        session: TvUserSession,
+        newName: String,
+        newEmail: String,
+        newPassword: String
+    ): Result<TvUserSession> = withContext(Dispatchers.IO) {
+        val cleanName = newName.trim().ifEmpty { session.name }
+        val cleanEmail = newEmail.trim().lowercase().ifEmpty { session.email }
+        val cleanPass = newPassword.trim()
+
+        if (cleanPass.isNotEmpty() && cleanPass.length < 6) {
+            return@withContext Result.failure(IllegalArgumentException("Le mot de passe doit contenir au moins 6 caractères."))
+        }
+
+        if (session.accessToken.isNotBlank() && (cleanEmail != session.email || cleanPass.isNotEmpty())) {
+            val authPayload = JSONObject()
+            if (cleanEmail != session.email) authPayload.put("email", cleanEmail)
+            if (cleanPass.isNotEmpty()) authPayload.put("password", cleanPass)
+            val authRes = request(
+                method = "PUT",
+                urlStr = "$baseUrl/auth/v1/user",
+                body = authPayload.toString(),
+                bearerToken = session.accessToken
+            )
+            if (authRes.first !in 200..299) {
+                val msg = runCatching { JSONObject(authRes.second).optString("msg", "") }.getOrDefault("")
+                    .ifBlank { "Impossible de mettre à jour les identifiants Supabase." }
+                return@withContext Result.failure(IllegalStateException(msg))
+            }
+        }
+
+        val encodedOld = URLEncoder.encode(session.email, "UTF-8")
+        val memberPatch = JSONObject()
+            .put("name", cleanName)
+            .put("email", cleanEmail)
+            .toString()
+        request("PATCH", "$baseUrl/rest/v1/cinevo_members?email=eq.$encodedOld", memberPatch)
+
+        Result.success(session.copy(name = cleanName, email = cleanEmail))
+    }
+
     suspend fun fetchCatalog(): List<TvCatalogItem> = withContext(Dispatchers.IO) {
         val res = request("GET", "$baseUrl/rest/v1/cinevo_catalog?select=*&order=created_at.desc", null)
         if (res.first !in 200..299) return@withContext emptyList()
@@ -82,21 +155,51 @@ object SupabaseClient {
                 val o = arr.getJSONObject(i)
                 val stream = o.optString("streamUrl").trim()
                 if (stream.isBlank() || stream.startsWith("view-source:")) continue
+                val typeLabel = o.optString("typeLabel", "Film • Cinevo")
+                val platform = typeLabel.substringAfter("•", "").trim().ifEmpty { "Cinevo Original" }
+                val genresArr = o.optJSONArray("genres")
+                val genresList = buildList {
+                    if (genresArr != null) {
+                        for (g in 0 until genresArr.length()) {
+                            val gv = genresArr.optString(g).trim()
+                            if (gv.isNotEmpty()) add(gv)
+                        }
+                    }
+                }
+                val castArr = o.optJSONArray("cast")
+                val castList = buildList {
+                    if (castArr != null) {
+                        for (c in 0 until castArr.length()) {
+                            val cv = castArr.optString(c).trim()
+                            if (cv.isNotEmpty()) add(cv)
+                        }
+                    }
+                }
+                val poster = o.optString("poster")
+                val backdrop = o.optString("backdrop").ifBlank { poster }
                 add(
                     TvCatalogItem(
                         id = o.optString("id"),
                         title = o.optString("title").trim(),
                         type = o.optString("type", "film"),
+                        typeLabel = typeLabel,
+                        platform = platform,
                         year = o.optInt("year", 2026),
-                        quality = o.optString("quality", "4K HDR"),
-                        posterUrl = o.optString("poster"),
+                        duration = o.optString("duration", "2h 00"),
+                        rating = o.optString("rating", "16+"),
+                        quality = o.optString("quality", "4K UHD • Dolby Vision & Atmos"),
+                        genres = genresList,
+                        director = o.optString("director", "Distribution Cinevo"),
+                        cast = castList,
+                        posterUrl = poster,
+                        backdropUrl = backdrop,
                         synopsis = o.optString("synopsis"),
-                        streamUrl = stream
+                        streamUrl = stream,
+                        trailerUrl = o.optString("trailerUrl", "")
                     )
                 )
             }
         }
-        // Déduplique par titre en priorisant les flux directs (progressive_redirect / m3u8 / mp4)
         raw.groupBy { it.title.lowercase() }.values.map { group ->
             group.maxByOrNull { item ->
                 when {
@@ -109,18 +212,56 @@ object SupabaseClient {
         }
     }
 
-    private fun request(method: String, urlStr: String, body: String?): Pair<Int, String> {
+    suspend fun findTmdbTrailerEmbed(title: String, type: String): String? = withContext(Dispatchers.IO) {
+        val media = if (type == "serie") "tv" else "movie"
+        val q = URLEncoder.encode(title, "UTF-8")
+        val searchUrl = "https://api.themoviedb.org/3/search/$media?api_key=$TMDB_API_KEY&language=fr-FR&query=$q"
+        val searchRes = simpleGet(searchUrl) ?: return@withContext null
+        val results = JSONObject(searchRes).optJSONArray("results") ?: return@withContext null
+        if (results.length() == 0) return@withContext null
+        val tmdbId = results.getJSONObject(0).optInt("id", 0)
+        if (tmdbId <= 0) return@withContext null
+        val videosUrl = "https://api.themoviedb.org/3/$media/$tmdbId/videos?api_key=$TMDB_API_KEY&language=fr-FR"
+        val vidRes = simpleGet(videosUrl) ?: return@withContext null
+        val vArr = JSONObject(vidRes).optJSONArray("results") ?: return@withContext null
+        for (i in 0 until vArr.length()) {
+            val v = vArr.getJSONObject(i)
+            if (v.optString("site").equals("YouTube", ignoreCase = true)) {
+                val key = v.optString("key")
+                if (key.isNotBlank()) return@withContext "https://www.youtube.com/embed/$key?autoplay=1&rel=0"
+            }
+        }
+        null
+    }
+
+    private fun simpleGet(urlStr: String): String? {
+        return runCatching {
+            val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 8000
+                readTimeout = 8000
+            }
+            if (conn.responseCode in 200..299) conn.inputStream.bufferedReader().readText() else null
+        }.getOrNull()
+    }
+
+    private fun request(
+        method: String,
+        urlStr: String,
+        body: String?,
+        bearerToken: String = anonKey
+    ): Pair<Int, String> {
         val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
             requestMethod = method
-            setRequestProperty("apikey", anonKey)
-            setRequestProperty("Authorization", "Bearer $anonKey")
-            setRequestProperty("Content-Type", "application/json")
             connectTimeout = 10000
             readTimeout = 10000
-        }
-        if (body != null) {
-            conn.doOutput = true
-            conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+            setRequestProperty("apikey", anonKey)
+            setRequestProperty("Authorization", "Bearer $bearerToken")
+            setRequestProperty("Content-Type", "application/json")
+            if (body != null) {
+                doOutput = true
+                outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+            }
         }
         val code = conn.responseCode
         val stream = if (code in 200..299) conn.inputStream else conn.errorStream
