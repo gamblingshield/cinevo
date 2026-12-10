@@ -823,18 +823,19 @@ fun TvTopNavBar(
         modifier = Modifier
             .fillMaxWidth()
             .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.88f), Color.Black.copy(alpha = 0.45f), Color.Transparent)))
-            .padding(horizontal = 36.dp, vertical = 14.dp),
+            .padding(horizontal = 24.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("CINEVO", color = CinevoCrimson, fontSize = 24.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp, maxLines = 1)
-            Text("TV+", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-            Spacer(Modifier.width(18.dp))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text("CINEVO", color = CinevoCrimson, fontSize = 22.sp, fontWeight = FontWeight.Black, letterSpacing = 1.5.sp, maxLines = 1)
+            Text("TV+", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Spacer(Modifier.width(10.dp))
             navItems.forEach { (tab, icon, label) ->
                 val selected = activeTab == tab
                 Button(
                     onClick = { onSelectTab(tab) },
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                     colors = ButtonDefaults.colors(
                         containerColor = Color.Transparent,
                         focusedContainerColor = Color.White.copy(alpha = 0.18f),
@@ -845,13 +846,13 @@ fun TvTopNavBar(
                         .focusProperties { down = contentFocusRequester }
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            TvTopIcon(kind = icon, color = LocalContentColor.current, modifier = Modifier.size(16.dp))
-                            Text(label, fontSize = 14.sp, fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium, maxLines = 1)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            TvTopIcon(kind = icon, color = LocalContentColor.current, modifier = Modifier.size(15.dp))
+                            Text(label, fontSize = 13.sp, fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium, maxLines = 1)
                         }
                         Box(
                             modifier = Modifier
-                                .width(26.dp)
+                                .width(24.dp)
                                 .height(2.5.dp)
                                 .background(if (selected) CinevoCrimson else Color.Transparent, RoundedCornerShape(2.dp))
                         )
@@ -862,6 +863,7 @@ fun TvTopNavBar(
         val settingsSelected = activeTab == TvTab.SETTINGS
         Button(
             onClick = { onSelectTab(TvTab.SETTINGS) },
+            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
             colors = ButtonDefaults.colors(
                 containerColor = Color.Transparent,
                 focusedContainerColor = Color.White.copy(alpha = 0.18f),
@@ -871,13 +873,13 @@ fun TvTopNavBar(
             modifier = Modifier.focusProperties { down = contentFocusRequester }
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    TvTopIcon(kind = "settings", color = LocalContentColor.current, modifier = Modifier.size(18.dp))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    TvTopIcon(kind = "settings", color = LocalContentColor.current, modifier = Modifier.size(16.dp))
                     Text("Paramètres", fontSize = 13.sp, fontWeight = if (settingsSelected) FontWeight.ExtraBold else FontWeight.Medium, maxLines = 1)
                 }
                 Box(
                     modifier = Modifier
-                        .width(26.dp)
+                        .width(24.dp)
                         .height(2.5.dp)
                         .background(if (settingsSelected) CinevoCrimson else Color.Transparent, RoundedCornerShape(2.dp))
                 )
