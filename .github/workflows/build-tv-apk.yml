@@ -10,6 +10,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 jobs:
   build:
@@ -36,3 +37,9 @@ jobs:
           files: CinevoTV-debug.apk
           prerelease: false
           make_latest: true
+      - name: Cleanup Old Workflow Runs
+        if: success()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh run list --repo "${{ github.repository }}" --workflow build-tv-apk.yml --json databaseId --jq '.[1:].[].databaseId' | xargs -r -n1 -I{} gh api -X DELETE "/repos/${{ github.repository }}/actions/runs/{}" || true
