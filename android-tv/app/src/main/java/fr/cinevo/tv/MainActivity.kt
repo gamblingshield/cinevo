@@ -1,5 +1,6 @@
 package fr.cinevo.tv
 
+import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -78,15 +79,50 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun CinevoTvApp(displayInfo: TvDisplayInfo) {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("cinevo_tv_prefs", Context.MODE_PRIVATE) }
     var showIntro by remember { mutableStateOf(true) }
-    var session by remember { mutableStateOf<TvUserSession?>(null) }
+    var session by remember {
+        mutableStateOf(
+            prefs.getString("email", null)?.let { savedEmail ->
+                TvUserSession(
+                    email = savedEmail,
+                    name = prefs.getString("name", savedEmail.substringBefore("@")) ?: savedEmail.substringBefore("@"),
+                    plan = prefs.getString("plan", "free") ?: "free",
+                    isPremium = prefs.getBoolean("isPremium", false)
+                )
+            }
+        )
+    }
     var catalog by remember { mutableStateOf<List<TvCatalogItem>>(emptyList()) }
     var activeTab by remember { mutableStateOf(TvTab.HOME) }
-    var favorites by remember { mutableStateOf(setOf<String>()) }
+    var favorites by remember {
+        mutableStateOf(prefs.getStringSet("favorites", emptySet())?.toSet() ?: emptySet())
+    }
     var activeItem by remember { mutableStateOf<TvCatalogItem?>(null) }
     val scope = rememberCoroutineScope()
 
+    fun saveSession(s: TvUserSession?) {
+        session = s
+        prefs.edit().apply {
+            if (s == null) {
+                remove("email")
+                remove("name")
+                remove("plan")
+                remove("isPremium")
+            } else {
+                putString("email", s.email)
+                putString("name", s.name)
+                putString("plan", s.plan)
+                putBoolean("isPremium", s.isPremium)
+            }
+        }.apply()
+    }
+
     LaunchedEffect(Unit) {
+        if (session?.isPremium == true) {
+            launch { catalog = SupabaseClient.fetchCatalog() }
+        }
         delay(2400)
         showIntro = false
     }
@@ -100,7 +136,7 @@ fun CinevoTvApp(displayInfo: TvDisplayInfo) {
             showIntro -> TvStreamIntroSplash()
             session == null -> {
                 TvLoginScreen { loggedIn ->
-                    session = loggedIn
+                    saveSession(loggedIn)
                     if (loggedIn.isPremium) {
                         scope.launch { catalog = SupabaseClient.fetchCatalog() }
                     }
@@ -109,7 +145,7 @@ fun CinevoTvApp(displayInfo: TvDisplayInfo) {
             !session!!.isPremium -> {
                 TvPremiumRequiredScreen(
                     email = session!!.email,
-                    onLogout = { session = null }
+                    onLogout = { saveSession(null) }
                 )
             }
             activeItem != null -> {
@@ -124,7 +160,7 @@ fun CinevoTvApp(displayInfo: TvDisplayInfo) {
                     TvLeftRail(
                         activeTab = activeTab,
                         onSelectTab = { activeTab = it },
-                        onLogout = { session = null }
+                        onLogout = { saveSession(null) }
                     )
                     Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
                         TvMainContent(
@@ -134,7 +170,9 @@ fun CinevoTvApp(displayInfo: TvDisplayInfo) {
                             catalog = catalog,
                             favorites = favorites,
                             onToggleFav = { id ->
-                                favorites = if (favorites.contains(id)) favorites - id else favorites + id
+                                val next = if (favorites.contains(id)) favorites - id else favorites + id
+                                favorites = next
+                                prefs.edit().putStringSet("favorites", next).apply()
                             },
                             onPlay = { activeItem = it }
                         )
