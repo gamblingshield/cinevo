@@ -35,3 +35,4 @@ jobs:
           name: Cinevo Android TV APK
           files: CinevoTV-debug.apk
           prerelease: false
+          make_latest: true
