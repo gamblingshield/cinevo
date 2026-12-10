@@ -2102,11 +2102,17 @@ ON CONFLICT (email) DO NOTHING;`;
           <form id="resetPwdForm">
             <div class="form-group">
               <label class="form-label" for="resetPwd1">Nouveau mot de passe</label>
-              <input class="form-input" id="resetPwd1" type="password" minlength="6" placeholder="••••••••" required />
+              <div style="position:relative; display:flex; align-items:center;">
+                <input class="form-input" id="resetPwd1" type="password" minlength="6" placeholder="••••••••" required style="padding-right: 2.7rem;" />
+                <button type="button" data-toggle-pwd="resetPwd1" aria-label="Afficher / masquer le mot de passe" style="position:absolute; right:0.65rem; background:none; border:none; color:var(--text-secondary); cursor:pointer; font-size:0.85rem;">👁</button>
+              </div>
             </div>
             <div class="form-group">
               <label class="form-label" for="resetPwd2">Confirmer le mot de passe</label>
-              <input class="form-input" id="resetPwd2" type="password" minlength="6" placeholder="••••••••" required />
+              <div style="position:relative; display:flex; align-items:center;">
+                <input class="form-input" id="resetPwd2" type="password" minlength="6" placeholder="••••••••" required style="padding-right: 2.7rem;" />
+                <button type="button" data-toggle-pwd="resetPwd2" aria-label="Afficher / masquer le mot de passe" style="position:absolute; right:0.65rem; background:none; border:none; color:var(--text-secondary); cursor:pointer; font-size:0.85rem;">👁</button>
+              </div>
             </div>
             <div id="resetPwdStatus" style="font-size:0.84rem; margin-bottom:0.75rem;" hidden></div>
             <button type="submit" class="btn btn-primary btn-block" id="resetPwdSubmitBtn">Enregistrer le nouveau mot de passe</button>
@@ -2114,6 +2120,13 @@ ON CONFLICT (email) DO NOTHING;`;
         </div>
       </div>
     `);
+
+    modalRoot.querySelectorAll('[data-toggle-pwd]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const inp = document.getElementById(btn.getAttribute('data-toggle-pwd'));
+        if (inp) inp.type = inp.type === 'password' ? 'text' : 'password';
+      });
+    });
 
     document.getElementById('resetPwdForm')?.addEventListener('submit', async (e) => {
       e.preventDefault();
