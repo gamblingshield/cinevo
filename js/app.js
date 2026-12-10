@@ -1610,6 +1610,13 @@ ON CONFLICT (email) DO NOTHING;`;
 
   function openDetailModal(item) {
     trackEvent(null, item.title);
+    if (item && item.id) {
+      item.clicks = (Number(item.clicks) || 0) + 1;
+      supabaseRequest(`cinevo_catalog?id=eq.${encodeURIComponent(item.id)}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ clicks: item.clicks })
+      }).catch(() => {});
+    }
     searchOverlay.hidden = true;
     const episodesHtml = item.episodes
       ? `

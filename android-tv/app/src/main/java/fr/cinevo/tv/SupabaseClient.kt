@@ -40,7 +40,8 @@ data class TvCatalogItem(
     val stream720: String = "",
     val stream1080: String = "",
     val stream4k: String = "",
-    val rawJsonStream: Boolean = false
+    val rawJsonStream: Boolean = false,
+    val clicks: Int = 0
 ) {
     fun streamForPlan(plan: String): String {
         if (!rawJsonStream) return streamUrl
@@ -71,6 +72,51 @@ object SupabaseClient {
     fun avatarUrlFor(avatarId: String?): String {
         return websiteAvatars.firstOrNull { it.first == avatarId }?.second
             ?: websiteAvatars[4].second
+    }
+
+    fun platformLogoUrl(platformName: String): String? {
+        val slug = when (platformName.trim().lowercase()) {
+            "netflix" -> "netflix.png"
+            "prime video", "prime", "amazon prime" -> "prime.png"
+            "disney+", "disney" -> "disney.png"
+            "apple tv+", "apple tv" -> "appletv.png"
+            "max (hbo)", "max", "hbo max" -> "max.png"
+            "paramount+", "paramount" -> "paramount.png"
+            "canal+", "canal" -> "canal.png"
+            "ocs" -> "ocs.png"
+            "tf1+", "tf1" -> "tf1plus.png"
+            "m6+", "m6" -> "m6plus.png"
+            "france.tv", "francetv" -> "francetv.png"
+            "arte" -> "arte.png"
+            "crunchyroll" -> "crunchyroll.png"
+            "anime digital network", "adn" -> "adn.png"
+            "mubi" -> "mubi.png"
+            "rakuten tv", "rakuten" -> "rakuten.png"
+            else -> null
+        } ?: return null
+        return "https://gamblingshield.github.io/cinevo/assets/platforms/$slug"
+    }
+
+    suspend fun incrementCatalogClick(itemId: String, newClicks: Int) = withContext(Dispatchers.IO) {
+        if (itemId.isBlank()) return@withContext
+        runCatching {
+            val encodedId = URLEncoder.encode(itemId, "UTF-8")
+            val body = JSONObject().put("clicks", newClicks).toString()
+            request("PATCH", "$baseUrl/rest/v1/cinevo_catalog?id=eq.$encodedId", body)
+        }
+    }
+
+    suspend fun findTmdbBackdrop(title: String, type: String): String? = withContext(Dispatchers.IO) {
+        val media = if (type == "serie") "tv" else "movie"
+        val q = URLEncoder.encode(title, "UTF-8")
+        val searchUrl = "https://api.themoviedb.org/3/search/$media?api_key=$TMDB_API_KEY&language=fr-FR&query=$q"
+        val searchRes = simpleGet(searchUrl) ?: return@withContext null
+        val results = JSONObject(searchRes).optJSONArray("results") ?: return@withContext null
+        if (results.length() == 0) return@withContext null
+        val backdropPath = results.getJSONObject(0).optString("backdrop_path", "")
+        if (backdropPath.isNotBlank() && backdropPath != "null") {
+            "https://image.tmdb.org/t/p/w1280$backdropPath"
+        } else null
     }
 
     suspend fun loginAndVerifyPremium(email: String, password: String): Result<TvUserSession> =
@@ -259,7 +305,8 @@ object SupabaseClient {
                         stream720 = s720,
                         stream1080 = s1080,
                         stream4k = s4k,
-                        rawJsonStream = isJsonMap
+                        rawJsonStream = isJsonMap,
+                        clicks = o.optInt("clicks", 0)
                     )
                 )
             }
