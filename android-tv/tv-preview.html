@@ -266,6 +266,7 @@
     const resText = `${window.screen.width}×${window.screen.height} • ${hdrCap}`;
 
     let user = null;
+    let showIntro = true;
     let catalog = [];
     let activeTab = 'home'; // 'home' | 'search' | 'films' | 'series' | 'favorites' | 'profile' | 'subscription' | 'settings'
     let searchQuery = '';
@@ -337,6 +338,23 @@
     }
 
     function render() {
+      if (showIntro) {
+        root.innerHTML = `
+          <div class="tv-login-bg" style="overflow:hidden;">
+            <div style="position:absolute; inset:-40%; background:repeating-conic-gradient(from 0deg, rgba(224,27,36,0.22) 0deg 2deg, transparent 2deg 14deg); animation: spinRays 3s linear infinite;"></div>
+            <div style="position:relative; z-index:2; text-align:center; animation: zoomIn 1.4s ease forwards;">
+              <div style="font-size:3.6rem; font-weight:900; letter-spacing:0.18em; color:var(--crimson); text-shadow:0 0 40px rgba(224,27,36,0.75);">CINEVO</div>
+              <div style="font-size:0.9rem; letter-spacing:0.35em; color:rgba(255,255,255,0.8); margin-top:0.35rem;">STREAMING ULTRA HD</div>
+            </div>
+            <style>
+              @keyframes spinRays { from { transform: scale(0.9) rotate(0deg); opacity: 0.7; } to { transform: scale(1.8) rotate(25deg); opacity: 0.15; } }
+              @keyframes zoomIn { from { transform: scale(0.75); opacity: 0; } to { transform: scale(1.05); opacity: 1; } }
+            </style>
+          </div>`;
+        setTimeout(() => { showIntro = false; render(); }, 1800);
+        return;
+      }
+
       if (!user) {
         root.innerHTML = `
           <div class="tv-login-bg">
@@ -345,11 +363,10 @@
                 ${CINEVO_LOGO_SVG}
                 <div>
                   <div style="font-size:1.35rem; font-weight:900; letter-spacing:0.08em;">CINEVO <span style="color:var(--crimson);">TV</span></div>
-                  <div style="font-size:0.78rem; color:var(--gold); font-weight:600;">${resText}</div>
                 </div>
               </div>
               <p style="font-size:0.88rem; color:var(--muted); line-height:1.5;">
-                Application native Android TV / Google TV réservée exclusivement aux membres <strong>Offre Premium</strong>.
+                Connexion réservée exclusivement aux membres <strong>Offre Premium</strong>.
               </p>
               <input class="tv-field" id="tvEmail" type="email" placeholder="Adresse e-mail" value="premium@cinevo.fr" required />
               <input class="tv-field" id="tvPwd" type="password" placeholder="Mot de passe" value="cinevo2026" required />
