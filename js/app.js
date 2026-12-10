@@ -4396,8 +4396,6 @@ ON CONFLICT (email) DO NOTHING;`;
           </div>
         </div>
       `
-      : isEmbedSource
-      ? `<div></div>`
       : `
         <button class="player-center-btn" id="playerPlayToggle" aria-label="Lecture / Pause">
           <svg id="playerPlayIcon" width="28" height="28" viewBox="0 0 24 24" fill="currentColor">
@@ -4568,6 +4566,10 @@ ON CONFLICT (email) DO NOTHING;`;
           ? '<rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect>'
           : '<path d="M8 5v14l11-7z"/>';
       }
+      if (playerStage) {
+        playerStage.classList.toggle('is-paused', !playing);
+        if (!playing) playerStage.classList.remove('controls-idle');
+      }
       if (statusText && !adsActive) statusText.textContent = playing ? 'Lecture en cours' : 'En pause';
     };
 
@@ -4611,7 +4613,13 @@ ON CONFLICT (email) DO NOTHING;`;
       });
     }
 
-    if (mainVideo) bindWatchHistory(mainVideo);
+    if (mainVideo) {
+      bindWatchHistory(mainVideo);
+      mainVideo.addEventListener('click', (e) => {
+        e.stopPropagation();
+        handleTogglePlay();
+      });
+    }
 
     let idleControlsTimer = null;
     const wakePlayerControls = () => {

@@ -2014,7 +2014,8 @@ footer {
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
+  background: #000;
   z-index: 1;
 }
 
@@ -3358,6 +3359,22 @@ body.tv-lite :focus-visible {
 
 .player-stage .player-overlay-ui {
   transition: opacity 0.2s ease;
+}
+
+.player-stage .player-center-btn {
+  z-index: 8;
+  pointer-events: auto;
+  opacity: 0;
+  transition: opacity 0.18s ease, transform var(--transition);
+}
+
+.player-stage.is-paused .player-center-btn,
+.player-stage:hover .player-center-btn {
+  opacity: 1;
+}
+
+.player-stage.is-paused .player-overlay-ui {
+  opacity: 1 !important;
 }
 
 .modal-card.player-modal.is-mini {
