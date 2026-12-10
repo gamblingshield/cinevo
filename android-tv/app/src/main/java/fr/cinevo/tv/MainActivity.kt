@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -328,53 +329,89 @@ fun TvLoginScreen(onSuccess: (TvUserSession) -> Unit) {
 
 @Composable
 fun TvLeftRail(activeTab: TvTab, onSelectTab: (TvTab) -> Unit, onLogout: () -> Unit) {
-    val navItems = listOf(
-        TvTab.HOME to "Accueil",
-        TvTab.SEARCH to "Rechercher",
-        TvTab.FILMS to "Films",
-        TvTab.SERIES to "Séries",
-        TvTab.FAVORITES to "Favoris",
-        TvTab.PROFILE to "Profil",
-        TvTab.SUBSCRIPTION to "Abonnement",
-        TvTab.SETTINGS to "Paramètres"
+    var railFocused by remember { mutableStateOf(false) }
+    val railWidth by animateDpAsState(
+        targetValue = if (railFocused) 215.dp else 78.dp,
+        animationSpec = tween(220, easing = FastOutSlowInEasing),
+        label = "railWidth"
     )
-    Column(
-        modifier = Modifier
-            .width(190.dp)
-            .fillMaxHeight()
-            .background(Color(0xFF0C0A0F))
-            .padding(vertical = 24.dp, horizontal = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Text("CINEVO", color = CinevoCrimson, fontSize = 24.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp, modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp))
-        navItems.forEach { (tab, label) ->
-            val selected = activeTab == tab
+    val navItems = listOf(
+        Triple(TvTab.HOME, "🏠", "Accueil"),
+        Triple(TvTab.SEARCH, "🔍", "Rechercher"),
+        Triple(TvTab.FILMS, "🎬", "Films"),
+        Triple(TvTab.SERIES, "📺", "Séries"),
+        Triple(TvTab.FAVORITES, "♥", "Favoris"),
+        Triple(TvTab.PROFILE, "👤", "Profil"),
+        Triple(TvTab.SUBSCRIPTION, "💳", "Abonnement"),
+        Triple(TvTab.SETTINGS, "⚙", "Paramètres")
+    )
+    Row(modifier = Modifier.fillMaxHeight()) {
+        Column(
+            modifier = Modifier
+                .width(railWidth)
+                .fillMaxHeight()
+                .background(Color(0xFF0E0C12))
+                .onFocusChanged { railFocused = it.hasFocus }
+                .padding(vertical = 22.dp, horizontal = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalAlignment = if (railFocused) Alignment.Start else Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = if (railFocused) "CINEVO" else "C",
+                color = CinevoCrimson,
+                fontSize = 26.sp,
+                fontWeight = FontWeight.Black,
+                letterSpacing = if (railFocused) 2.sp else 0.sp,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp)
+            )
+            navItems.forEach { (tab, iconTxt, label) ->
+                val selected = activeTab == tab
+                Button(
+                    onClick = { onSelectTab(tab) },
+                    colors = ButtonDefaults.colors(
+                        containerColor = if (selected) CinevoCrimson else Color.White.copy(alpha = 0.08f),
+                        focusedContainerColor = Color.White,
+                        contentColor = Color.White,
+                        focusedContentColor = CinevoBg
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = if (railFocused) Arrangement.spacedBy(10.dp) else Arrangement.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(iconTxt, fontSize = 15.sp)
+                        if (railFocused) {
+                            Text(label, fontSize = 14.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.weight(1f))
             Button(
-                onClick = { onSelectTab(tab) },
+                onClick = onLogout,
                 colors = ButtonDefaults.colors(
-                    containerColor = if (selected) CinevoCrimson.copy(alpha = 0.28f) else Color.Transparent,
+                    containerColor = Color.White.copy(alpha = 0.08f),
                     focusedContainerColor = CinevoCrimson,
-                    contentColor = if (selected) Color.White else CinevoMuted,
+                    contentColor = Color(0xFFFF8596),
                     focusedContentColor = Color.White
                 ),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text(label, fontSize = 14.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = if (railFocused) Arrangement.spacedBy(10.dp) else Arrangement.Center,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("⏻", fontSize = 15.sp)
+                    if (railFocused) {
+                        Text("Déconnexion", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    }
+                }
             }
         }
-        Spacer(Modifier.weight(1f))
-        Button(
-            onClick = onLogout,
-            colors = ButtonDefaults.colors(
-                containerColor = Color.Transparent,
-                focusedContainerColor = CinevoCrimson,
-                contentColor = Color(0xFFFF8596),
-                focusedContentColor = Color.White
-            ),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Déconnexion", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-        }
+        Box(modifier = Modifier.width(1.dp).fillMaxHeight().background(Color.White.copy(alpha = 0.16f)))
     }
 }
 
