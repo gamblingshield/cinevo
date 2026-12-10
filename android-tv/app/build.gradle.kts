@@ -11,8 +11,8 @@ android {
         applicationId = "fr.cinevo.tv"
         minSdk = 23
         targetSdk = 34
-        versionCode = 8
-        versionName = "1.8.0"
+        versionCode = 9
+        versionName = "1.9.0"
 
         buildConfigField("String", "SUPABASE_URL", "\"https://ubsvtzoitmlwdxtxenvn.supabase.co\"")
         buildConfigField("String", "SUPABASE_ANON_KEY", "\"sb_publishable_3FYWB64qv_PIRBcBWusr7g_YOk1Pr2A\"")
@@ -57,7 +57,8 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer-hls:1.3.1")
     implementation("androidx.media3:media3-ui:1.3.1")
 
-    // Images & Coroutines
+    // Images, Realtime WebSocket & Coroutines
     implementation("io.coil-kt:coil-compose:2.6.0")
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
 }

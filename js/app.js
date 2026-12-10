@@ -89,56 +89,114 @@
     'custom-1796825564611'
   ]);
 
-  const DELETED_IDS_KEY = 'cinevo_deleted_ids_v1';
-
-  function loadDeletedIds() {
-    try {
-      const raw = localStorage.getItem(DELETED_IDS_KEY);
-      const arr = raw ? JSON.parse(raw) : [];
-      return new Set(Array.isArray(arr) ? arr : []);
-    } catch {
-      return new Set();
-    }
+  try {
+    localStorage.removeItem('cinevo_deleted_ids_v1');
+  } catch {
+    // Ignore storage errors
   }
 
-  function markDeletedId(id) {
-    const set = loadDeletedIds();
-    set.add(id);
-    try {
-      localStorage.setItem(DELETED_IDS_KEY, JSON.stringify([...set]));
-    } catch {
-      // Ignore storage errors
-    }
-  }
-
+  let catalogSyncInFlight = false;
   async function syncCatalogFromSupabase() {
-    const deleted = loadDeletedIds();
-    const cleanedLocal = loadCustomCatalog().filter((c) => !LEGACY_TEST_IDS.has(c.id) && !deleted.has(c.id));
-    const rows = await supabaseRequest('cinevo_catalog?select=*&order=created_at.desc');
-    const seenKeys = new Set();
-    const deduped = [];
-    const addUnique = (item) => {
-      if (!item || !item.title || LEGACY_TEST_IDS.has(item.id) || deleted.has(item.id)) return;
-      const key = `${String(item.title).trim().toLowerCase()}::${item.type || 'film'}`;
-      if (seenKeys.has(key)) return;
-      seenKeys.add(key);
-      deduped.push(item);
+    if (catalogSyncInFlight) return;
+    catalogSyncInFlight = true;
+    try {
+      const cleanedLocal = loadCustomCatalog().filter((c) => !LEGACY_TEST_IDS.has(c.id));
+      const rows = await supabaseRequest('cinevo_catalog?select=*&order=created_at.desc');
+      const seenKeys = new Set();
+      const deduped = [];
+      const addUnique = (item) => {
+        if (!item || !item.title || LEGACY_TEST_IDS.has(item.id)) return;
+        const key = `${String(item.title).trim().toLowerCase()}::${item.type || 'film'}`;
+        if (seenKeys.has(key)) return;
+        seenKeys.add(key);
+        deduped.push(item);
+      };
+
+      if (Array.isArray(rows)) {
+        const prevSig = cleanedLocal.map((i) => `${i.id}:${i.title}:${i.streamUrl || ''}:${i.clicks || 0}`).join('|');
+        rows.forEach(addUnique);
+        const nextSig = deduped.map((i) => `${i.id}:${i.title}:${i.streamUrl || ''}:${i.clicks || 0}`).join('|');
+        saveCustomCatalog(deduped);
+        CATALOG.length = 0;
+        CATALOG.push(...deduped, ...(window.NOCTURNE_CATALOG || []));
+        if (prevSig !== nextSig) renderPage();
+      } else {
+        cleanedLocal.forEach(addUnique);
+        saveCustomCatalog(deduped);
+        CATALOG.length = 0;
+        CATALOG.push(...deduped, ...(window.NOCTURNE_CATALOG || []));
+      }
+    } finally {
+      catalogSyncInFlight = false;
+    }
+  }
+
+  function startCatalogRealtime() {
+    const sb = getSupabaseConfig();
+    if (!sb || typeof WebSocket === 'undefined') return;
+    let ws = null;
+    let hbTimer = null;
+    let debounceTimer = null;
+    let refCounter = 1;
+
+    const triggerSync = () => {
+      clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => {
+        syncCatalogFromSupabase();
+      }, 120);
     };
 
-    if (Array.isArray(rows)) {
-      const prevSig = cleanedLocal.map((i) => `${i.id}:${i.title}:${i.streamUrl || ''}`).join('|');
-      rows.forEach(addUnique);
-      const nextSig = deduped.map((i) => `${i.id}:${i.title}:${i.streamUrl || ''}`).join('|');
-      saveCustomCatalog(deduped);
-      CATALOG.length = 0;
-      CATALOG.push(...deduped, ...(window.NOCTURNE_CATALOG || []));
-      if (prevSig !== nextSig) renderPage();
-    } else {
-      cleanedLocal.forEach(addUnique);
-      saveCustomCatalog(deduped);
-      CATALOG.length = 0;
-      CATALOG.push(...deduped, ...(window.NOCTURNE_CATALOG || []));
-    }
+    const connect = () => {
+      try {
+        const wsBase = sb.url.replace(/^http/, 'ws');
+        ws = new WebSocket(`${wsBase}/realtime/v1/websocket?apikey=${encodeURIComponent(sb.key)}&vsn=1.0.0`);
+        ws.onopen = () => {
+          ws.send(JSON.stringify({
+            topic: 'realtime:public:cinevo_catalog',
+            event: 'phx_join',
+            payload: {
+              config: {
+                broadcast: { self: false },
+                presence: { key: '' },
+                postgres_changes: [{ event: '*', schema: 'public', table: 'cinevo_catalog' }]
+              }
+            },
+            ref: String(refCounter++)
+          }));
+          clearInterval(hbTimer);
+          hbTimer = setInterval(() => {
+            if (ws && ws.readyState === WebSocket.OPEN) {
+              ws.send(JSON.stringify({ topic: 'phoenix', event: 'heartbeat', payload: {}, ref: String(refCounter++) }));
+            }
+          }, 25000);
+          syncCatalogFromSupabase();
+        };
+        ws.onmessage = (evt) => {
+          try {
+            const msg = JSON.parse(evt.data);
+            if (msg.event === 'postgres_changes') {
+              triggerSync();
+            }
+          } catch {
+            // Ignore malformed socket frames
+          }
+        };
+        ws.onclose = () => {
+          clearInterval(hbTimer);
+          setTimeout(connect, 3000);
+        };
+        ws.onerror = () => {
+          try { ws.close(); } catch {}
+        };
+      } catch {
+        setTimeout(connect, 5000);
+      }
+    };
+
+    connect();
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) syncCatalogFromSupabase();
+    });
   }
 
   let supabaseMembersTableReady = true;
@@ -2979,7 +3037,6 @@ ON CONFLICT (email) DO NOTHING;`;
         if (!Array.isArray(patchRes) || !patchRes.length) {
           const oldId = editingItemId;
           const freshId = `custom-${Date.now()}`;
-          markDeletedId(oldId);
           updatedItem.id = freshId;
           const ci = customItems.findIndex((c) => c.id === oldId);
           if (ci >= 0) customItems[ci] = updatedItem;
@@ -3107,12 +3164,9 @@ ON CONFLICT (email) DO NOTHING;`;
     appRoot.querySelectorAll('[data-adm-del]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         const id = btn.getAttribute('data-adm-del');
-        markDeletedId(id);
-        const updatedCustom = customItems.filter((c) => c.id !== id);
-        saveCustomCatalog(updatedCustom);
-        const idx = CATALOG.findIndex((c) => c.id === id);
-        if (idx >= 0) CATALOG.splice(idx, 1);
+        btn.disabled = true;
         await supabaseRequest(`cinevo_catalog?id=eq.${encodeURIComponent(id)}`, { method: 'DELETE' });
+        await syncCatalogFromSupabase();
         renderAdminPage();
       });
     });
@@ -5476,5 +5530,6 @@ ON CONFLICT (email) DO NOTHING;`;
     }
   }
   syncCatalogFromSupabase();
+  startCatalogRealtime();
   syncMembersFromSupabase();
 })();

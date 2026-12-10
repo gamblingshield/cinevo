@@ -263,18 +263,28 @@ fun CinevoTvApp(displayInfo: TvDisplayInfo) {
         }
     }
 
-    // Synchronisation temps réel avec le site web / Supabase toutes les 3s
+    // Synchronisation temps réel instantanée via Supabase Realtime WebSocket
+    DisposableEffect(session?.email, session?.plan) {
+        val current = session
+        val stopRealtime = if (current != null && current.isTvAllowed) {
+            SupabaseClient.observeCatalogRealtime { fresh ->
+                catalog = fresh
+            }
+        } else null
+        onDispose {
+            stopRealtime?.invoke()
+        }
+    }
+
+    // Vérification périodique du statut d'abonnement
     LaunchedEffect(session?.email) {
         val email = session?.email ?: return@LaunchedEffect
         while (true) {
-            delay(3_000)
+            delay(30_000)
             val livePlan = SupabaseClient.fetchMemberPlan(email)
             val current = session
             if (livePlan != null && current != null && livePlan != current.plan) {
                 saveSession(current.copy(plan = livePlan, isUltra = livePlan == "ultra"))
-            }
-            if ((livePlan ?: current?.plan) in listOf("premium", "ultra")) {
-                catalog = SupabaseClient.fetchCatalog()
             }
         }
     }

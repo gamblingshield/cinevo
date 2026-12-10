@@ -1,12 +1,26 @@
 package fr.cinevo.tv
 
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 
 data class TvUserSession(
     val email: String,
@@ -234,6 +248,118 @@ object SupabaseClient {
         request("PATCH", "$baseUrl/rest/v1/cinevo_members?email=eq.$encodedOld", memberPatch)
 
         Result.success(session.copy(name = cleanName, email = cleanEmail))
+    }
+
+    private val wsClient = OkHttpClient.Builder()
+        .pingInterval(25, TimeUnit.SECONDS)
+        .connectTimeout(10, TimeUnit.SECONDS)
+        .readTimeout(0, TimeUnit.MILLISECONDS)
+        .build()
+
+    fun observeCatalogRealtime(onCatalogUpdated: (List<TvCatalogItem>) -> Unit): () -> Unit {
+        val stopped = AtomicBoolean(false)
+        val refCounter = AtomicInteger(1)
+        val rtScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        var currentSocket: WebSocket? = null
+        var heartbeatJob: Job? = null
+        var debounceJob: Job? = null
+
+        fun triggerFetch() {
+            debounceJob?.cancel()
+            debounceJob = rtScope.launch {
+                delay(120)
+                if (!stopped.get()) {
+                    val fresh = fetchCatalog()
+                    withContext(Dispatchers.Main) {
+                        if (!stopped.get()) onCatalogUpdated(fresh)
+                    }
+                }
+            }
+        }
+
+        fun connect() {
+            if (stopped.get()) return
+            val wsBase = baseUrl.replaceFirst("https://", "wss://").replaceFirst("http://", "ws://")
+            val wsUrl = "$wsBase/realtime/v1/websocket?apikey=${URLEncoder.encode(anonKey, "UTF-8")}&vsn=1.0.0"
+            val req = Request.Builder().url(wsUrl).build()
+            currentSocket = wsClient.newWebSocket(req, object : WebSocketListener() {
+                override fun onOpen(webSocket: WebSocket, response: Response) {
+                    val joinPayload = JSONObject()
+                        .put("topic", "realtime:public:cinevo_catalog")
+                        .put("event", "phx_join")
+                        .put(
+                            "payload",
+                            JSONObject().put(
+                                "config",
+                                JSONObject()
+                                    .put("broadcast", JSONObject().put("self", false))
+                                    .put("presence", JSONObject().put("key", ""))
+                                    .put(
+                                        "postgres_changes",
+                                        JSONArray().put(
+                                            JSONObject()
+                                                .put("event", "*")
+                                                .put("schema", "public")
+                                                .put("table", "cinevo_catalog")
+                                        )
+                                    )
+                            )
+                        )
+                        .put("ref", refCounter.getAndIncrement().toString())
+                        .toString()
+                    webSocket.send(joinPayload)
+                    heartbeatJob?.cancel()
+                    heartbeatJob = rtScope.launch {
+                        while (isActive && !stopped.get()) {
+                            delay(25_000)
+                            val hb = JSONObject()
+                                .put("topic", "phoenix")
+                                .put("event", "heartbeat")
+                                .put("payload", JSONObject())
+                                .put("ref", refCounter.getAndIncrement().toString())
+                                .toString()
+                            webSocket.send(hb)
+                        }
+                    }
+                    triggerFetch()
+                }
+
+                override fun onMessage(webSocket: WebSocket, text: String) {
+                    val ev = runCatching { JSONObject(text).optString("event", "") }.getOrDefault("")
+                    if (ev == "postgres_changes") {
+                        triggerFetch()
+                    }
+                }
+
+                override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+                    heartbeatJob?.cancel()
+                    if (!stopped.get()) {
+                        rtScope.launch {
+                            delay(3000)
+                            connect()
+                        }
+                    }
+                }
+
+                override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+                    heartbeatJob?.cancel()
+                    if (!stopped.get()) {
+                        rtScope.launch {
+                            delay(3000)
+                            connect()
+                        }
+                    }
+                }
+            })
+        }
+
+        connect()
+        return {
+            stopped.set(true)
+            heartbeatJob?.cancel()
+            debounceJob?.cancel()
+            runCatching { currentSocket?.close(1000, "closed") }
+        }
     }
 
     suspend fun fetchCatalog(): List<TvCatalogItem> = withContext(Dispatchers.IO) {
