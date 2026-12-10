@@ -4483,6 +4483,7 @@ ON CONFLICT (email) DO NOTHING;`;
                     </div>
                   </div>
                   <button type="button" class="btn btn-secondary btn-sm" id="playerLangSwitchBtn" hidden style="display:none;">${currentLang}</button>
+                  ${isSmartTvDevice() ? `<button type="button" class="player-bar-btn" id="playerMiniBtn" title="Écran réduit / Agrandir" aria-label="Écran réduit">⊟</button>` : ''}
                   <button type="button" class="player-bar-btn" id="playerFullscreenBtn" title="Plein écran" aria-label="Plein écran">⛶</button>
                 </div>
               </div>
@@ -4762,6 +4763,21 @@ ON CONFLICT (email) DO NOTHING;`;
           qualityMenu.hidden = true;
           qualityBtn.setAttribute('aria-expanded', 'false');
         }
+      });
+    }
+
+    const miniBtn = document.getElementById('playerMiniBtn');
+    if (miniBtn) {
+      miniBtn.addEventListener('click', () => {
+        const fsEl = document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement;
+        if (fsEl) {
+          (document.exitFullscreen || document.webkitExitFullscreen || document.mozCancelFullScreen)?.call(document)?.catch?.(() => {});
+        }
+        const modalCard = modalRoot.querySelector('.modal-card.player-modal');
+        if (!modalCard) return;
+        const isMini = modalCard.classList.toggle('is-mini');
+        miniBtn.textContent = isMini ? '⊞' : '⊟';
+        miniBtn.title = isMini ? 'Agrandir le lecteur' : 'Écran réduit';
       });
     }
 
