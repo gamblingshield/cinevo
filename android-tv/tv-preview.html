@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cinevo TV — Interface Smart TV Pro (Android TV)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #070607;
+      --surface: #121017;
+      --surface-2: #1b1822;
+      --crimson: #e01b24;
+      --crimson-glow: rgba(224, 27, 36, 0.42);
+      --gold: #ffd984;
+      --text: #ffffff;
+      --muted: #a6a0b4;
+      --border: rgba(255, 255, 255, 0.1);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #040405;
+      color: var(--text);
+      font-family: 'Outfit', system-ui, -apple-system, sans-serif;
+      height: 100vh;
+      width: 100vw;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Full-bleed 16:9 Smart TV Frame */
+    .tv-shell {
+      width: 100%;
+      height: 100%;
+      max-width: 177.78vh;
+      max-height: 56.25vw;
+      background: radial-gradient(circle at 80% 10%, rgba(224, 27, 36, 0.14), transparent 45%), var(--bg);
+      position: relative;
+      display: flex;
+      overflow: hidden;
+      box-shadow: 0 30px 90px rgba(0, 0, 0, 0.9);
+    }
+
+    /* Left TV Rail (Netflix / Apple TV+ Pro Style) */
+    .tv-rail {
+      width: 82px;
+      height: 100%;
+      background: linear-gradient(180deg, rgba(12, 10, 15, 0.96), rgba(7, 6, 7, 0.98));
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 1.5rem 0;
+      gap: 1.1rem;
+      z-index: 15;
+      transition: width 0.22s ease;
+    }
+    .tv-rail:hover { width: 210px; align-items: stretch; padding: 1.5rem 1rem; }
+    .tv-logo-lockup {
+      display: flex; align-items: center; gap: 0.75rem; justify-content: center;
+      margin-bottom: 1.25rem; padding: 0 0.25rem;
+    }
+    .tv-rail:hover .tv-logo-lockup { justify-content: flex-start; }
+    .tv-logo-text {
+      font-size: 1.3rem; font-weight: 900; letter-spacing: 0.1em; color: #fff;
+      display: none; white-space: nowrap;
+    }
+    .tv-rail:hover .tv-logo-text { display: inline; }
+
+    .rail-item {
+      display: flex; align-items: center; justify-content: center; gap: 0.9rem;
+      height: 46px; border-radius: 10px; border: 2px solid transparent;
+      background: transparent; color: var(--muted); cursor: pointer;
+      font-family: inherit; font-size: 0.95rem; font-weight: 600;
+      padding: 0 0.75rem; transition: all 0.16s ease;
+    }
+    .tv-rail:hover .rail-item { justify-content: flex-start; }
+    .rail-item span { display: none; white-space: nowrap; }
+    .tv-rail:hover .rail-item span { display: inline; }
+    .rail-item.active {
+      color: #fff; background: rgba(224, 27, 36, 0.22); border-color: rgba(224, 27, 36, 0.55);
+    }
+    .rail-item:hover, .rail-item:focus-visible {
+      outline: none; color: #fff; background: var(--crimson); border-color: #fff;
+      box-shadow: 0 0 22px var(--crimson-glow);
+    }
+    .rail-spacer { flex: 1; }
+
+    /* Main TV Canvas */
+    .tv-stage {
+      flex: 1; height: 100%; overflow-y: auto; overflow-x: hidden; position: relative;
+      scrollbar-width: none;
+    }
+    .tv-stage::-webkit-scrollbar { display: none; }
+
+    /* Top Status Bar */
+    .tv-hud-top {
+      position: sticky; top: 0; z-index: 12;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 1.1rem 2.5rem;
+      background: linear-gradient(180deg, rgba(7, 6, 7, 0.9) 0%, rgba(7, 6, 7, 0) 100%);
+      pointer-events: none;
+    }
+    .tv-hud-top > * { pointer-events: auto; }
+    .tv-hw-pill {
+      display: inline-flex; align-items: center; gap: 0.5rem;
+      padding: 0.35rem 0.9rem; border-radius: 999px;
+      background: rgba(18, 16, 23, 0.85); border: 1px solid rgba(255, 217, 132, 0.45);
+      color: var(--gold); font-size: 0.78rem; font-weight: 700; letter-spacing: 0.04em;
+    }
+    .tv-hw-dot { width: 8px; height: 8px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 8px #4ade80; }
+    .tv-user-chip {
+      display: inline-flex; align-items: center; gap: 0.65rem;
+      padding: 0.3rem 0.9rem 0.3rem 0.35rem; border-radius: 999px;
+      background: rgba(18, 16, 23, 0.88); border: 1px solid var(--border);
+      font-size: 0.84rem; font-weight: 600;
+    }
+    .tv-avatar {
+      width: 30px; height: 30px; border-radius: 50%;
+      background: linear-gradient(135deg, var(--crimson), #7a0c15);
+      display: grid; place-items: center; font-weight: 800; font-size: 0.85rem;
+    }
+
+    /* Full-Bleed Cinema Hero */
+    .tv-hero {
+      position: relative; height: 62%; min-height: 360px; margin-top: -64px;
+      display: flex; align-items: flex-end; overflow: hidden;
+    }
+    .tv-hero-img {
+      position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+      filter: brightness(0.72) contrast(1.06); transform: scale(1.02);
+    }
+    .tv-hero-vignette {
+      position: absolute; inset: 0;
+      background:
+        linear-gradient(90deg, #070607 12%, rgba(7, 6, 7, 0.72) 45%, rgba(7, 6, 7, 0.15) 100%),
+        linear-gradient(0deg, #070607 4%, rgba(7, 6, 7, 0.6) 35%, transparent 75%);
+    }
+    .tv-hero-body {
+      position: relative; z-index: 3; padding: 2rem 2.75rem 2.5rem; max-width: 650px;
+      display: flex; flex-direction: column; gap: 0.7rem;
+    }
+    .tv-eyebrow {
+      display: inline-flex; align-items: center; gap: 0.55rem;
+      font-size: 0.8rem; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: #ff8596;
+    }
+    .tv-hero-title {
+      font-size: clamp(2rem, 3.6vw, 3.1rem); font-weight: 900; line-height: 1.05;
+      text-shadow: 0 6px 24px rgba(0,0,0,0.85);
+    }
+    .tv-meta-row {
+      display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap;
+      font-size: 0.86rem; color: #dcd7e6; font-weight: 600;
+    }
+    .tv-tag {
+      padding: 0.18rem 0.55rem; border-radius: 5px;
+      background: rgba(255, 255, 255, 0.12); border: 1px solid rgba(255,255,255,0.18);
+      font-size: 0.76rem; font-weight: 700;
+    }
+    .tv-tag.hdr { border-color: rgba(255, 217, 132, 0.5); color: var(--gold); background: rgba(255, 217, 132, 0.1); }
+    .tv-synopsis { font-size: 0.94rem; color: #c9c3d4; line-height: 1.5; max-width: 560px; }
+    .tv-actions { display: flex; gap: 0.9rem; margin-top: 0.4rem; }
+    .tv-cta {
+      display: inline-flex; align-items: center; gap: 0.55rem;
+      padding: 0.72rem 1.55rem; border-radius: 10px; border: 2px solid transparent;
+      font-family: inherit; font-size: 0.96rem; font-weight: 700; cursor: pointer;
+      transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+    }
+    .tv-cta.play { background: #fff; color: #070607; }
+    .tv-cta.play:hover, .tv-cta.play:focus-visible {
+      outline: none; background: var(--crimson); color: #fff; border-color: #fff;
+      transform: scale(1.05); box-shadow: 0 10px 28px var(--crimson-glow);
+    }
+    .tv-cta.sec { background: rgba(255,255,255,0.12); color: #fff; border-color: rgba(255,255,255,0.18); }
+    .tv-cta.sec:hover, .tv-cta.sec:focus-visible {
+      outline: none; border-color: #fff; background: rgba(255,255,255,0.22); transform: scale(1.05);
+    }
+
+    /* Catalog Shelves */
+    .tv-shelves { padding: 0.5rem 2.75rem 2.5rem; display: flex; flex-direction: column; gap: 1.85rem; }
+    .tv-shelf-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.85rem; }
+    .tv-shelf-title { font-size: 1.2rem; font-weight: 800; letter-spacing: 0.01em; }
+    .tv-shelf-row {
+      display: flex; gap: 1.15rem; overflow-x: auto; padding: 0.45rem 0.2rem 0.75rem; scrollbar-width: none;
+    }
+    .tv-shelf-row::-webkit-scrollbar { display: none; }
+
+    .tv-poster {
+      flex: 0 0 164px; aspect-ratio: 2 / 3; border-radius: 12px; overflow: hidden;
+      background: var(--surface); border: 3px solid transparent; position: relative;
+      cursor: pointer; transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+    .tv-poster:hover, .tv-poster:focus-visible {
+      outline: none; transform: scale(1.08); border-color: #fff;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.85), 0 0 0 2px var(--crimson);
+      z-index: 5;
+    }
+    .tv-poster img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .tv-poster-grad {
+      position: absolute; inset: 0;
+      background: linear-gradient(180deg, transparent 52%, rgba(7, 6, 7, 0.95) 100%);
+    }
+    .tv-poster-info { position: absolute; bottom: 0; left: 0; right: 0; padding: 0.7rem; text-align: left; }
+    .tv-poster-title { font-size: 0.84rem; font-weight: 700; color: #fff; line-height: 1.2; }
+    .tv-poster-sub { font-size: 0.72rem; color: var(--muted); margin-top: 0.18rem; }
+    .tv-poster-plat {
+      position: absolute; top: 0.55rem; left: 0.55rem;
+      padding: 0.18rem 0.48rem; border-radius: 6px;
+      background: rgba(7,6,7,0.82); border: 1px solid rgba(255,255,255,0.16);
+      font-size: 0.66rem; font-weight: 700; color: #fff;
+    }
+
+    /* Pro Login Screen */
+    .tv-login-bg {
+      position: absolute; inset: 0;
+      background:
+        radial-gradient(circle at 25% 25%, rgba(224, 27, 36, 0.22), transparent 50%),
+        radial-gradient(circle at 80% 80%, rgba(130, 12, 28, 0.25), transparent 55%),
+        #070607;
+      display: grid; place-items: center; padding: 2rem;
+    }
+    .tv-login-card {
+      width: min(440px, 100%);
+      background: rgba(18, 16, 23, 0.94);
+      border: 1px solid rgba(224, 27, 36, 0.42);
+      border-radius: 18px;
+      padding: 2.25rem;
+      box-shadow: 0 28px 70px rgba(0,0,0,0.8);
+      display: flex; flex-direction: column; gap: 1.05rem;
+    }
+    .tv-field {
+      width: 100%; background: #0a090d; border: 1.5px solid rgba(255,255,255,0.16);
+      color: #fff; padding: 0.78rem 1rem; border-radius: 10px;
+      font-family: inherit; font-size: 0.96rem;
+    }
+    .tv-field:focus { outline: none; border-color: var(--crimson); }
+
+    /* Fullscreen ExoPlayer TV Mode */
+    .tv-player-screen {
+      position: absolute; inset: 0; z-index: 40; background: #000;
+      display: flex; flex-direction: column;
+    }
+    .tv-player-hud {
+      position: absolute; top: 0; left: 0; right: 0; z-index: 42;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 1.25rem 2rem;
+      background: linear-gradient(180deg, rgba(0,0,0,0.85), transparent);
+    }
+    .tv-player-screen video, .tv-player-screen iframe {
+      width: 100%; height: 100%; border: 0; object-fit: contain; background: #000;
+    }
+  </style>
+</head>
+<body>
+  <div class="tv-shell" id="tvApp"></div>
+
+  <script>
+    const SB_URL = 'https://ubsvtzoitmlwdxtxenvn.supabase.co';
+    const SB_KEY = 'sb_publishable_3FYWB64qv_PIRBcBWusr7g_YOk1Pr2A';
+    const root = document.getElementById('tvApp');
+    const hdrCap = window.matchMedia('(dynamic-range: high)').matches ? 'HDR10 / Dolby Vision' : 'HDR Ready';
+    const resText = `${window.screen.width}×${window.screen.height} • ${hdrCap}`;
+
+    let user = null;
+    let catalog = [];
+    let activeTab = 'home'; // 'home' | 'search' | 'films' | 'series' | 'favorites' | 'profile' | 'subscription' | 'settings'
+    let searchQuery = '';
+    let favorites = JSON.parse(localStorage.getItem('cinevo_tv_favs') || '[]');
+    let playing = null;
+
+    const CINEVO_LOGO_SVG = `
+      <svg width="34" height="34" viewBox="0 0 108 108" fill="none">
+        <rect width="108" height="108" rx="22" fill="#141219"/>
+        <path d="M54 18C34.1 18 18 34.1 18 54s16.1 36 36 36c11.8 0 22.3-5.7 28.8-14.5l-9.8-7.1C68.6 74.2 61.7 78 54 78c-13.3 0-24-10.7-24-24s10.7-24 24-24c7.7 0 14.6 3.8 19 9.6l9.8-7.1C76.3 23.7 65.8 18 54 18z" fill="#E01B24"/>
+        <path d="M48 41v26l21-13-21-13z" fill="#FFFFFF"/>
+      </svg>`;
+
+    async function loadCatalog() {
+      try {
+        const res = await fetch(`${SB_URL}/rest/v1/cinevo_catalog?select=*&order=created_at.desc`, {
+          headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}` }
+        });
+        catalog = res.ok ? await res.json() : [];
+      } catch { catalog = []; }
+      render();
+    }
+
+    async function login(email, password) {
+      const clean = email.trim().toLowerCase();
+      let ok = (clean === 'premium@cinevo.fr' && password === 'cinevo2026');
+      if (!ok) {
+        const res = await fetch(`${SB_URL}/auth/v1/token?grant_type=password`, {
+          method: 'POST',
+          headers: { apikey: SB_KEY, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: clean, password })
+        });
+        ok = res.ok;
+      }
+      if (!ok) return { error: 'Identifiants incorrects.' };
+      const mRes = await fetch(`${SB_URL}/rest/v1/cinevo_members?email=eq.${encodeURIComponent(clean)}&select=email,name,plan`, {
+        headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}` }
+      });
+      const rows = mRes.ok ? await mRes.json() : [];
+      const row = rows[0] || {};
+      const plan = row.plan || (clean === 'premium@cinevo.fr' ? 'premium' : 'free');
+      return { email: clean, name: row.name || clean.split('@')[0], plan, isPremium: plan === 'premium' };
+    }
+
+    function getPlat(item) {
+      const p = String(item.typeLabel || '').split('•')[1]?.trim();
+      return p || 'Cinevo';
+    }
+
+    function renderShelf(title, items) {
+      if (!items.length) return '';
+      return `
+        <div>
+          <div class="tv-shelf-head"><h2 class="tv-shelf-title">${title}</h2></div>
+          <div class="tv-shelf-row">
+            ${items.map(item => `
+              <button class="tv-poster" data-play="${item.id}">
+                <img src="${item.poster || ''}" alt="${item.title}" />
+                <div class="tv-poster-grad"></div>
+                <span class="tv-poster-plat">${getPlat(item)}</span>
+                <div class="tv-poster-info">
+                  <div class="tv-poster-title">${item.title}</div>
+                  <div class="tv-poster-sub">${item.year || 2026} • ${item.quality || '4K HDR'}</div>
+                </div>
+              </button>
+            `).join('')}
+          </div>
+        </div>`;
+    }
+
+    function render() {
+      if (!user) {
+        root.innerHTML = `
+          <div class="tv-login-bg">
+            <form class="tv-login-card" id="tvLoginForm">
+              <div style="display:flex; align-items:center; gap:0.85rem;">
+                ${CINEVO_LOGO_SVG}
+                <div>
+                  <div style="font-size:1.35rem; font-weight:900; letter-spacing:0.08em;">CINEVO <span style="color:var(--crimson);">TV</span></div>
+                  <div style="font-size:0.78rem; color:var(--gold); font-weight:600;">${resText}</div>
+                </div>
+              </div>
+              <p style="font-size:0.88rem; color:var(--muted); line-height:1.5;">
+                Application native Android TV / Google TV réservée exclusivement aux membres <strong>Offre Premium</strong>.
+              </p>
+              <input class="tv-field" id="tvEmail" type="email" placeholder="Adresse e-mail" value="premium@cinevo.fr" required />
+              <input class="tv-field" id="tvPwd" type="password" placeholder="Mot de passe" value="cinevo2026" required />
+              <div id="tvErr" style="color:#ff8596; font-size:0.84rem;" hidden></div>
+              <button type="submit" class="tv-cta play" style="justify-content:center; width:100%;">Se connecter à Cinevo TV</button>
+            </form>
+          </div>`;
+        document.getElementById('tvLoginForm').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const res = await login(document.getElementById('tvEmail').value, document.getElementById('tvPwd').value);
+          if (res.error) {
+            const el = document.getElementById('tvErr'); el.textContent = res.error; el.hidden = false;
+          } else {
+            user = res;
+            if (user.isPremium) await loadCatalog();
+            else render();
+          }
+        });
+        return;
+      }
+
+      if (!user.isPremium) {
+        root.innerHTML = `
+          <div class="tv-login-bg">
+            <div class="tv-login-card" style="text-align:center; align-items:center;">
+              ${CINEVO_LOGO_SVG}
+              <h2 style="color:var(--crimson); font-size:1.4rem;">ACCÈS RÉSERVÉ PREMIUM</h2>
+              <p style="color:var(--muted); font-size:0.9rem; line-height:1.5;">
+                Le compte <strong>${user.email}</strong> est en Offre Gratuite. Passez en <strong>Offre Premium</strong> pour débloquer l'application Android TV en 4K HDR.
+              </p>
+              <button class="tv-cta play" id="tvLogoutBtn">Changer de compte</button>
+            </div>
+          </div>`;
+        document.getElementById('tvLogoutBtn').addEventListener('click', () => { user = null; render(); });
+        return;
+      }
+
+      if (playing) {
+        const isVimeo = /player\.vimeo\.com/i.test(playing.streamUrl || '');
+        root.innerHTML = `
+          <div class="tv-player-screen">
+            <div class="tv-player-hud">
+              <button class="tv-cta sec" id="tvBackBtn">← Retour au catalogue</button>
+              <div style="display:flex; align-items:center; gap:0.75rem;">
+                <span style="font-weight:800; font-size:1.05rem;">${playing.title}</span>
+                <span class="tv-hw-pill"><span class="tv-hw-dot"></span>${resText}</span>
+              </div>
+            </div>
+            ${isVimeo
+              ? `<iframe src="${playing.streamUrl}" allow="autoplay; fullscreen" allowfullscreen></iframe>`
+              : `<video src="${playing.streamUrl}" controls autoplay playsinline></video>`}
+          </div>`;
+        document.getElementById('tvBackBtn').addEventListener('click', () => { playing = null; render(); });
+        return;
+      }
+
+      const films = catalog.filter(i => i.type === 'film');
+      const series = catalog.filter(i => i.type === 'serie');
+      const visibleItems = activeTab === 'films' ? films : activeTab === 'series' ? series : catalog;
+      const hero = visibleItems[0] || catalog[0];
+
+      root.innerHTML = `
+        <aside class="tv-rail">
+          <div class="tv-logo-lockup">
+            ${CINEVO_LOGO_SVG}
+            <span class="tv-logo-text">CINEVO</span>
+          </div>
+          <button class="rail-item ${activeTab === 'home' ? 'active' : ''}" data-tab="home">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+            <span>Accueil</span>
+          </button>
+          <button class="rail-item ${activeTab === 'search' ? 'active' : ''}" data-tab="search">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <span>Rechercher</span>
+          </button>
+          <button class="rail-item ${activeTab === 'films' ? 'active' : ''}" data-tab="films">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="2" y="2" width="20" height="20" rx="2.18"/><line x1="7" y1="2" x2="7" y2="22"/><line x1="17" y1="2" x2="17" y2="22"/><line x1="2" y1="12" x2="22" y2="12"/></svg>
+            <span>Films</span>
+          </button>
+          <button class="rail-item ${activeTab === 'series' ? 'active' : ''}" data-tab="series">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="2" y="7" width="20" height="15" rx="2"/><polyline points="17 2 12 7 7 2"/></svg>
+            <span>Séries</span>
+          </button>
+          <button class="rail-item ${activeTab === 'favorites' ? 'active' : ''}" data-tab="favorites">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+            <span>Favoris</span>
+          </button>
+          <div class="rail-spacer"></div>
+          <button class="rail-item ${activeTab === 'profile' ? 'active' : ''}" data-tab="profile">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            <span>Profil</span>
+          </button>
+          <button class="rail-item ${activeTab === 'subscription' ? 'active' : ''}" data-tab="subscription">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
+            <span>Abonnement</span>
+          </button>
+          <button class="rail-item ${activeTab === 'settings' ? 'active' : ''}" data-tab="settings">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            <span>Paramètres</span>
+          </button>
+          <button class="rail-item" id="tvLogoutBtn" style="color:#ff8596;">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+            <span>Déconnexion</span>
+          </button>
+        </aside>
+
+        <main class="tv-stage">
+          <div class="tv-hud-top">
+            <div></div>
+            <div class="tv-user-chip">
+              <div class="tv-avatar">${(user.name || 'L').charAt(0).toUpperCase()}</div>
+              <span>${user.name}</span>
+            </div>
+          </div>
+
+          ${hero ? `
+            <section class="tv-hero">
+              <img class="tv-hero-img" src="${hero.poster || ''}" alt="${hero.title}" />
+              <div class="tv-hero-vignette"></div>
+              <div class="tv-hero-body">
+                <div class="tv-eyebrow">● ${getPlat(hero).toUpperCase()} • SÉLECTION TV</div>
+                <h1 class="tv-hero-title">${hero.title}</h1>
+                <div class="tv-meta-row">
+                  <span>${hero.year || 2026}</span>
+                  <span>•</span>
+                  <span>${hero.duration || '2h 05'}</span>
+                  <span class="tv-tag hdr">${hero.quality || '4K UHD • HDR'}</span>
+                </div>
+                <p class="tv-synopsis">${(hero.synopsis || '').slice(0, 170)}${(hero.synopsis || '').length > 170 ? '…' : ''}</p>
+                <div class="tv-actions">
+                  <button class="tv-cta play" id="tvHeroPlay">▶ Regarder maintenant</button>
+                </div>
+              </div>
+            </section>` : ''}
+
+          <section class="tv-shelves" style="${['search','favorites','profile','subscription','settings'].includes(activeTab) ? 'padding-top:1rem;' : ''}">
+            ${activeTab === 'home' ? renderShelf('Tendances sur Cinevo TV', catalog) : ''}
+            ${activeTab === 'home' || activeTab === 'films' ? renderShelf('Films', films) : ''}
+            ${activeTab === 'home' || activeTab === 'series' ? renderShelf('Séries', series) : ''}
+            ${activeTab === 'search' ? `
+              <div>
+                <h2 class="tv-shelf-title" style="margin-bottom:0.85rem;">Rechercher sur Cinevo TV</h2>
+                <input class="tv-field" id="tvSearchInput" type="search" placeholder="Titre d'un film, d'une série, d'un genre..." value="${searchQuery}" style="max-width:460px; margin-bottom:1.25rem;" />
+                ${renderShelf('Résultats', catalog.filter(c => (c.title || '').toLowerCase().includes(searchQuery.toLowerCase())))}
+              </div>` : ''}
+            ${activeTab === 'favorites' ? renderShelf('Mes Favoris ♥', catalog.filter(c => favorites.includes(c.id))) : ''}
+            ${activeTab === 'profile' ? `
+              <div class="tv-login-card" style="width:100%; max-width:680px;">
+                <h2 style="font-size:1.5rem;">Profil TV Actif — ${user.name}</h2>
+                <p style="color:var(--muted);">Compte : ${user.email} • Jusqu'à 5 profils simultanés sur l'Offre Premium.</p>
+                <div style="display:flex; gap:1rem; margin-top:0.5rem;">
+                  <div style="padding:1rem 1.4rem; border-radius:12px; background:rgba(224,27,36,0.2); border:2px solid var(--crimson); font-weight:700;">${user.name} (Actif)</div>
+                  <div style="padding:1rem 1.4rem; border-radius:12px; background:rgba(255,255,255,0.06); border:1px solid var(--border); font-weight:600;">Camille</div>
+                </div>
+              </div>` : ''}
+            ${activeTab === 'subscription' ? `
+              <div class="tv-login-card" style="width:100%; max-width:700px;">
+                <div style="color:var(--gold); font-weight:800; font-size:0.82rem; letter-spacing:0.08em;">ADHÉSION TV</div>
+                <h2 style="font-size:1.65rem;">Offre Premium — 19,99 € / mois</h2>
+                <p style="color:#dcd7e6; line-height:1.6;">Aucune publicité • Qualité maximale 4K Ultra HD &amp; Dolby Atmos • HDR automatique (HDR10, HDR10+, Dolby Vision, HLG) • 5 écrans simultanés • Résiliable à tout moment.</p>
+                <div style="padding:0.85rem 1rem; border-radius:10px; background:rgba(74,222,128,0.1); border:1px solid rgba(74,222,128,0.35); color:#7ce8a6; font-weight:700; font-size:0.88rem;">Statut actif ✓ Accès Android TV autorisé</div>
+              </div>` : ''}
+            ${activeTab === 'settings' ? `
+              <div class="tv-login-card" style="width:100%; max-width:700px;">
+                <h2 style="font-size:1.5rem;">Paramètres Android TV</h2>
+                <div style="display:flex; justify-content:space-between; padding:0.75rem 0; border-bottom:1px solid var(--border);"><span>Résolution &amp; HDR détectés</span><strong style="color:var(--gold);">${resText}</strong></div>
+                <div style="display:flex; justify-content:space-between; padding:0.75rem 0; border-bottom:1px solid var(--border);"><span>Décodage matériel ExoPlayer</span><strong style="color:#7ce8a6;">Activé (4K HEVC / HDR)</strong></div>
+                <div style="display:flex; justify-content:space-between; padding:0.75rem 0;"><span>Compte connecté</span><strong>${user.email}</strong></div>
+              </div>` : ''}
+          </section>
+        </main>`;
+
+      root.querySelectorAll('[data-tab]').forEach(btn => {
+        btn.addEventListener('click', () => { activeTab = btn.getAttribute('data-tab'); render(); });
+      });
+      document.getElementById('tvSearchInput')?.addEventListener('input', (e) => {
+        searchQuery = e.target.value;
+        render();
+        const inp = document.getElementById('tvSearchInput');
+        if (inp) { inp.focus(); inp.setSelectionRange(searchQuery.length, searchQuery.length); }
+      });
+      document.getElementById('tvLogoutBtn').addEventListener('click', () => { user = null; render(); });
+      document.getElementById('tvHeroPlay')?.addEventListener('click', () => { playing = hero; render(); });
+      root.querySelectorAll('[data-play]').forEach(el => {
+        el.addEventListener('click', () => {
+          playing = catalog.find(c => c.id === el.getAttribute('data-play'));
+          render();
+        });
+      });
+    }
+    render();
+  </script>
+</body>
+</html>

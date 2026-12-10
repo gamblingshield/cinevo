@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="135"
+                android:startColor="#28070D"
+                android:centerColor="#0E0B10"
+                android:endColor="#070607" />
+        </shape>
+    </item>
+    <item
+        android:drawable="@drawable/ic_cinevo_logo"
+        android:gravity="center"
+        android:width="120dp"
+        android:height="120dp" />
+</layer-list>
