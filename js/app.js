@@ -2749,21 +2749,6 @@ ON CONFLICT (email) DO NOTHING;`;
                 </select>
               </div>
               <div class="form-group">
-                <label class="form-label" for="admQuality">Qualité source</label>
-                <select class="form-input" id="admQuality">
-                  <option value="8K UHD • Dolby Vision & Atmos">8K UHD • Dolby Vision &amp; Atmos</option>
-                  <option value="4K UHD • Dolby Vision & Atmos">4K UHD • Dolby Vision &amp; Atmos</option>
-                  <option value="4K UHD • HDR10+">4K UHD • HDR10+</option>
-                  <option value="4K HDR • Dolby Atmos" selected>4K HDR • Dolby Atmos</option>
-                  <option value="4K IMAX • HDR">4K IMAX • HDR</option>
-                  <option value="4K UHD (SDR)">4K UHD (SDR)</option>
-                  <option value="1080p Full HD • Dolby Atmos">1080p Full HD • Dolby Atmos</option>
-                  <option value="1080p Full HD">1080p Full HD</option>
-                  <option value="720p HD">720p HD</option>
-                  <option value="480p SD">480p SD</option>
-                </select>
-              </div>
-              <div class="form-group">
                 <label class="form-label" for="admPlatform">Distribution (Plateforme de streaming)</label>
                 <select class="form-input" id="admPlatform">
                   <option value="Cinevo Original">Cinevo Original</option>
@@ -3231,7 +3216,7 @@ ON CONFLICT (email) DO NOTHING;`;
           typeLabel: typeLabelVal,
           year: Number(document.getElementById('admYear').value) || 2026,
           duration: durationVal,
-          quality: document.getElementById('admQuality').value,
+          quality: existingItem?.quality || '4K HDR • Dolby Atmos',
           genres: [document.getElementById('admGenre').value],
           director: directorVal,
           cast: castArr,
@@ -3299,7 +3284,7 @@ ON CONFLICT (email) DO NOTHING;`;
         year: Number(document.getElementById('admYear').value) || 2026,
         duration: durationVal,
         rating: '16+',
-        quality: document.getElementById('admQuality').value,
+        quality: '4K HDR • Dolby Atmos',
         genres: [document.getElementById('admGenre').value],
         isNew: false,
         isTrending: true,
@@ -3367,7 +3352,6 @@ ON CONFLICT (email) DO NOTHING;`;
         if (document.getElementById('admDirector')) document.getElementById('admDirector').value = item.director || '';
         admActorsList = Array.isArray(item.cast) ? item.cast.filter((a) => a && a !== 'Distribution originale') : [];
         renderActorsTags();
-        document.getElementById('admQuality').value = item.quality || '4K HDR • Dolby Atmos';
         document.getElementById('admPoster').value = item.poster || 'assets/posters/hero-eclipse.jpg';
         const parsedStreams = parseTierStreams(item.streamUrl);
         if (document.getElementById('admStream720')) document.getElementById('admStream720').value = parsedStreams['720p'] || '';
