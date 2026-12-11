@@ -976,6 +976,8 @@ ON CONFLICT (email) DO NOTHING;`;
       renderAdminPage();
     } else if (state.route === 'comptes') {
       renderAccountsAdminPage();
+    } else if (state.route === 'favoris') {
+      renderFavoritesPage();
     } else if (state.route === 'accueil') {
       renderHomePage();
     } else {
@@ -1192,14 +1194,161 @@ ON CONFLICT (email) DO NOTHING;`;
     }
   }
 
-  function renderHeroSection(heroItem, eyebrowText, score = '8.6') {
-    if (!heroItem) {
+  const TMDB_BACKDROP_CACHE_KEY = 'cinevo_tmdb_backdrops_v1';
+  let tmdbBackdropMem = {};
+  try {
+    tmdbBackdropMem = JSON.parse(localStorage.getItem(TMDB_BACKDROP_CACHE_KEY) || '{}') || {};
+  } catch {
+    tmdbBackdropMem = {};
+  }
+
+  const BANNERS_STORAGE_KEY = 'cinevo_banners_v1';
+  let customBanners = (() => {
+    try {
+      const raw = JSON.parse(localStorage.getItem(BANNERS_STORAGE_KEY) || '[]');
+      return Array.isArray(raw) ? raw : [];
+    } catch {
+      return [];
+    }
+  })();
+
+  function saveLocalBanners(list) {
+    customBanners = Array.isArray(list) ? list : [];
+    try {
+      localStorage.setItem(BANNERS_STORAGE_KEY, JSON.stringify(customBanners));
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  async function syncBannersFromSupabase() {
+    const res = await supabaseRequestRaw('cinevo_banners?select=*&order=sort_order.asc');
+    if (res.ok && Array.isArray(res.data)) {
+      saveLocalBanners(res.data);
+      if (['accueil', 'films', 'series', 'decouverte'].includes(state.route)) renderPage();
+      else if (state.route === 'admin') renderAdminPage();
+    }
+  }
+
+  function getPopularHeroItems(list, limit = 8) {
+    return [...(list || [])]
+      .sort((a, b) => {
+        const hitsDiff = (tracker?.titleHits?.[b.title] || 0) - (tracker?.titleHits?.[a.title] || 0);
+        if (hitsDiff !== 0) return hitsDiff;
+        const trendDiff = Number(Boolean(b.isTrending)) - Number(Boolean(a.isTrending));
+        if (trendDiff !== 0) return trendDiff;
+        const rankDiff = (a.top10Rank || 99) - (b.top10Rank || 99);
+        if (rankDiff !== 0) return rankDiff;
+        return (Number(b.year) || 0) - (Number(a.year) || 0);
+      })
+      .slice(0, limit);
+  }
+
+  function getHeroItemsForRoute(route, fallbackList, limit = 8) {
+    const matching = customBanners
+      .filter((b) => {
+        if (!b || b.active === false) return false;
+        const routes = String(b.target_route || '').split(',').map((s) => s.trim()).filter(Boolean);
+        return routes.includes(route) || routes.includes('all');
+      })
+      .sort((a, b) => (Number(a.sort_order) || 99) - (Number(b.sort_order) || 99))
+      .map((b) => {
+        const media = CATALOG.find((m) => String(m.id) === String(b.media_id));
+        if (!media) return null;
+        if (route === 'films' && media.type !== 'film') return null;
+        if (route === 'series' && media.type !== 'serie') return null;
+        return b.banner_url ? { ...media, backdrop: b.banner_url } : media;
+      })
+      .filter(Boolean);
+    if (matching.length) return matching.slice(0, limit);
+    return getPopularHeroItems(fallbackList, limit);
+  }
+
+  async function resolveTmdbBackdrop(item) {
+    if (!item) return null;
+    const baseBackdrop = item.backdrop && item.backdrop !== item.poster && !String(item.backdrop).includes('hero-eclipse.jpg')
+      ? item.backdrop
+      : null;
+    if (baseBackdrop) return baseBackdrop;
+    if (tmdbBackdropMem[item.id] !== undefined) return tmdbBackdropMem[item.id] || null;
+    const tmdbKey = window.NOCTURNE_TMDB_CONFIG?.apiKey;
+    if (!tmdbKey || !item.title) return null;
+    try {
+      const mediaType = item.type === 'serie' ? 'tv' : 'movie';
+      const cleanTitle = String(item.title).split(':')[0].trim() || item.title;
+      const res = await fetch(
+        `https://api.themoviedb.org/3/search/${mediaType}?api_key=${encodeURIComponent(tmdbKey)}&language=fr-FR&query=${encodeURIComponent(cleanTitle)}`
+      );
+      const data = await res.json();
+      const hit = (data.results || []).find((r) => r.backdrop_path);
+      const url = hit?.backdrop_path ? `https://image.tmdb.org/t/p/w1280${hit.backdrop_path}` : '';
+      tmdbBackdropMem[item.id] = url;
+      try {
+        localStorage.setItem(TMDB_BACKDROP_CACHE_KEY, JSON.stringify(tmdbBackdropMem));
+      } catch {
+        // Ignore storage errors
+      }
+      return url || null;
+    } catch {
+      return null;
+    }
+  }
+
+  function initDynamicHero(heroItems) {
+    if (window._heroRotateTimer) {
+      clearInterval(window._heroRotateTimer);
+      window._heroRotateTimer = null;
+    }
+    const section = appRoot.querySelector('.hero-section[data-dynamic-hero]');
+    if (!section || !Array.isArray(heroItems) || !heroItems.length) return;
+
+    heroItems.forEach((item) => {
+      resolveTmdbBackdrop(item).then((url) => {
+        if (!url) return;
+        const img = section.querySelector(`img[data-hero-backdrop-for="${CSS.escape(String(item.id))}"]`);
+        if (img && img.getAttribute('src') !== url) {
+          img.setAttribute('src', url);
+        }
+      });
+    });
+
+    const slides = Array.from(section.querySelectorAll('.hero-slide'));
+    const dots = Array.from(section.querySelectorAll('[data-hero-dot]'));
+    if (slides.length <= 1) return;
+
+    let activeIdx = 0;
+    const setSlide = (nextIdx) => {
+      activeIdx = (nextIdx + slides.length) % slides.length;
+      slides.forEach((el, i) => el.classList.toggle('is-active', i === activeIdx));
+      dots.forEach((el, i) => el.classList.toggle('is-active', i === activeIdx));
+    };
+
+    section.querySelector('[data-hero-prev]')?.addEventListener('click', () => setSlide(activeIdx - 1));
+    section.querySelector('[data-hero-next]')?.addEventListener('click', () => setSlide(activeIdx + 1));
+    dots.forEach((dot) => {
+      dot.addEventListener('click', () => setSlide(Number(dot.getAttribute('data-hero-dot')) || 0));
+    });
+
+    let paused = false;
+    section.addEventListener('mouseenter', () => { paused = true; });
+    section.addEventListener('mouseleave', () => { paused = false; });
+    window._heroRotateTimer = setInterval(() => {
+      if (!paused && document.body.contains(section)) setSlide(activeIdx + 1);
+    }, 6000);
+  }
+
+  function renderHeroSection(heroOrList, eyebrowText, score = '8.6') {
+    if (window._heroRotateTimer) {
+      clearInterval(window._heroRotateTimer);
+      window._heroRotateTimer = null;
+    }
+    const heroItems = (Array.isArray(heroOrList) ? heroOrList : [heroOrList]).filter(Boolean);
+    if (!heroItems.length) {
       return `
         <section class="hero-section">
           <div class="hero-backdrop">
             <img src="assets/posters/hero-eclipse.jpg" alt="Cinevo" />
             <div class="hero-vignette"></div>
-            <div class="hero-diagonal-beam" aria-hidden="true"></div>
           </div>
           <div class="hero-content">
             <div class="hero-inner">
@@ -1211,49 +1360,69 @@ ON CONFLICT (email) DO NOTHING;`;
         </section>
       `;
     }
-    const heroPlat = getItemPlatform(heroItem);
-    const dynamicEyebrow = heroPlat && heroPlat !== 'Cinevo Original'
-      ? `${heroPlat.toUpperCase()} ORIGINAL`
-      : eyebrowText;
-    const eyebrowBadgeHtml = heroPlat && heroPlat !== 'Cinevo Original'
-      ? `<div style="display:inline-flex; align-items:center; gap:0.5rem; margin-bottom:0.45rem;">${renderPlatformMark(heroPlat)}<span style="font-family: var(--font-display); font-size: 0.78rem; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: #fff;">${escapeHtml(dynamicEyebrow)}</span></div>`
-      : `<div style="font-family: var(--font-display); font-size: 0.74rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--crimson); margin-bottom: 0.35rem;">${escapeHtml(dynamicEyebrow)}</div>`;
 
-    return `
-      <section class="hero-section">
-        <div class="hero-backdrop">
-          <img src="${heroItem.backdrop}" alt="${escapeHtml(heroItem.title)}" />
-          <div class="hero-vignette"></div>
-          <div class="hero-diagonal-beam" aria-hidden="true"></div>
-        </div>
-        <div class="hero-content">
-          <div class="hero-inner">
-            ${eyebrowBadgeHtml}
-            <h1 class="hero-title">${escapeHtml(heroItem.title.toUpperCase())}</h1>
-            <div class="hero-meta">
-              <span class="rating-pill">${score} ★</span>
-              <span>•</span>
-              <span>${heroItem.year}</span>
-              <span>•</span>
-              <span>${escapeHtml(heroItem.rating)}</span>
-              <span>•</span>
-              <span>Français</span>
-              <span>•</span>
-              <span>${escapeHtml(heroItem.duration)}</span>
-            </div>
-            <p class="hero-synopsis">${escapeHtml(heroItem.synopsis)}</p>
-            <div class="hero-actions">
-              <button class="btn btn-primary btn-lg" data-quick-watch="${heroItem.id}">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
-                REGARDER
-              </button>
-              <button class="btn btn-secondary btn-lg" data-item-id="${heroItem.id}">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
-                PLUS D'INFOS
-              </button>
+    const slidesHtml = heroItems.map((heroItem, idx) => {
+      const heroPlat = getItemPlatform(heroItem);
+      const dynamicEyebrow = heroPlat && heroPlat !== 'Cinevo Original'
+        ? `${heroPlat.toUpperCase()} ORIGINAL`
+        : eyebrowText;
+      const eyebrowBadgeHtml = heroPlat && heroPlat !== 'Cinevo Original'
+        ? `<div style="display:inline-flex; align-items:center; gap:0.5rem; margin-bottom:0.45rem;">${renderPlatformMark(heroPlat)}<span style="font-family: var(--font-display); font-size: 0.78rem; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: #fff;">${escapeHtml(dynamicEyebrow)}</span></div>`
+        : `<div style="font-family: var(--font-display); font-size: 0.74rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--crimson); margin-bottom: 0.35rem;">${escapeHtml(dynamicEyebrow)}</div>`;
+      const initialImg = tmdbBackdropMem[heroItem.id] || heroItem.backdrop || heroItem.poster || 'assets/posters/hero-eclipse.jpg';
+
+      return `
+        <div class="hero-slide ${idx === 0 ? 'is-active' : ''}">
+          <div class="hero-backdrop">
+            <img src="${escapeHtml(initialImg)}" data-hero-backdrop-for="${escapeHtml(String(heroItem.id))}" alt="${escapeHtml(heroItem.title)}" />
+            <div class="hero-vignette"></div>
+          </div>
+          <div class="hero-content">
+            <div class="hero-inner">
+              ${eyebrowBadgeHtml}
+              <h1 class="hero-title">${escapeHtml(heroItem.title.toUpperCase())}</h1>
+              <div class="hero-meta">
+                <span class="rating-pill">${score} ★</span>
+                <span>•</span>
+                <span>${heroItem.year}</span>
+                <span>•</span>
+                <span>${escapeHtml(heroItem.rating)}</span>
+                <span>•</span>
+                <span>Français</span>
+                <span>•</span>
+                <span>${escapeHtml(heroItem.duration)}</span>
+              </div>
+              <p class="hero-synopsis">${escapeHtml(heroItem.synopsis)}</p>
+              <div class="hero-actions">
+                <button class="btn btn-primary btn-lg" data-quick-watch="${heroItem.id}">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                  REGARDER
+                </button>
+                <button class="btn btn-secondary btn-lg" data-item-id="${heroItem.id}">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+                  PLUS D'INFOS
+                </button>
+              </div>
             </div>
           </div>
         </div>
+      `;
+    }).join('');
+
+    const controlsHtml = heroItems.length > 1
+      ? `
+        <button type="button" class="hero-nav-btn hero-nav-prev" data-hero-prev aria-label="Précédent">‹</button>
+        <button type="button" class="hero-nav-btn hero-nav-next" data-hero-next aria-label="Suivant">›</button>
+        <div class="hero-dots" aria-label="Diaporama">
+          ${heroItems.map((_, idx) => `<button type="button" class="hero-dot ${idx === 0 ? 'is-active' : ''}" data-hero-dot="${idx}" aria-label="Programme ${idx + 1}"></button>`).join('')}
+        </div>
+      `
+      : '';
+
+    return `
+      <section class="hero-section" data-dynamic-hero="1">
+        ${slidesHtml}
+        ${controlsHtml}
       </section>
     `;
   }
@@ -1273,7 +1442,7 @@ ON CONFLICT (email) DO NOTHING;`;
         return (a.top10Rank || 99) - (b.top10Rank || 99);
       })
       .slice(0, 10);
-    const trendingItems = CATALOG.filter((i) => i.isTrending);
+    const trendingItems = getPopularHeroItems(CATALOG, 12);
     const newItems = CATALOG.filter((i) => i.isNew);
     const seriesItems = CATALOG.filter((i) => i.type === 'serie');
     const filmsItems = CATALOG.filter((i) => i.type === 'film');
@@ -1386,21 +1555,17 @@ ON CONFLICT (email) DO NOTHING;`;
       ? renderPosterRow('Mes Favoris ♥', favItems, 'films')
       : '';
 
+    const homeHeroItems = getHeroItemsForRoute('accueil', CATALOG, 8);
     appRoot.innerHTML = `
-      ${renderHeroSection(heroItem, 'CINEVO ORIGINAL', '8.6')}
+      ${renderHeroSection(homeHeroItems, 'CINEVO ORIGINAL', '8.6')}
 
       <div class="catalog-container">
-        ${continueHtml}
-        ${favRowHtml}
-        ${top10Html}
-        ${renderPlatformHubHtml(selectedPlat)}
         ${platformGroupsHtml}
         ${selectedPlat === 'Toutes' && trendingItems.length ? renderPosterRow('Tendances du moment', trendingItems, 'films') : ''}
-        ${selectedPlat === 'Toutes' && newItems.length ? renderPosterRow('Nouveautés à l’affiche', newItems, 'films') : ''}
-        ${selectedPlat === 'Toutes' && seriesItems.length ? renderPosterRow('Séries Originales & Acclamées', seriesItems, 'series') : ''}
         ${selectedPlat === 'Toutes' && filmsItems.length ? renderPosterRow('Films', filmsItems, 'films') : ''}
       </div>
     `;
+    initDynamicHero(homeHeroItems);
 
     appRoot.querySelectorAll('[data-platform-pick]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -1460,6 +1625,26 @@ ON CONFLICT (email) DO NOTHING;`;
      Page Découverte (Films, Séries, Nouveautés, Tendances, Catégories)
      ======================================================================== */
 
+  function renderFavoritesPage() {
+    const favIds = loadFavorites();
+    const favItems = favIds.map((id) => CATALOG.find((c) => c.id === id)).filter(Boolean);
+    appRoot.innerHTML = `
+      <div class="netflix-subbar">
+        <div class="netflix-subbar-left">
+          <h1 class="netflix-page-title">Favoris</h1>
+          <span class="meta-badge">${favItems.length} titre${favItems.length > 1 ? 's' : ''}</span>
+        </div>
+      </div>
+      <div class="catalog-container" style="padding-top: 1.5rem;">
+        ${
+          favItems.length
+            ? `<div class="discover-grid">${favItems.map((item) => renderPosterCard(item)).join('')}</div>`
+            : `<p style="color:var(--text-secondary); padding:2.5rem 0;">Aucun favori pour le moment. Cliquez sur ♡ sur une affiche pour l'ajouter ici.</p>`
+        }
+      </div>
+    `;
+  }
+
   function renderDiscoverPage() {
     const kindOptions = [
       { id: 'all', label: 'Tout le catalogue' },
@@ -1491,8 +1676,8 @@ ON CONFLICT (email) DO NOTHING;`;
     });
 
     const heroByRoute = {
-      films: { item: CATALOG.find((i) => i.type === 'film') || CATALOG[0] || null, label: 'CINEVO CINÉMA • SÉLECTION OFFICIELLE', score: '8.8', topSub: 'FILMS' },
-      series: { item: CATALOG.find((i) => i.type === 'serie') || CATALOG[0] || null, label: 'CINEVO SÉRIES • ACCLAMÉ PAR LA CRITIQUE', score: '8.9', topSub: 'SÉRIES' },
+      films: { item: CATALOG.find((i) => i.type === 'film') || null, label: 'CINEVO CINÉMA • SÉLECTION OFFICIELLE', score: '8.8', topSub: 'FILMS' },
+      series: { item: CATALOG.find((i) => i.type === 'serie') || null, label: 'CINEVO SÉRIES • ACCLAMÉ PAR LA CRITIQUE', score: '8.9', topSub: 'SÉRIES' },
       decouverte: { item: CATALOG[0] || null, label: 'CINEVO • CATALOGUE', score: '8.6', topSub: 'CONTENUS' }
     };
 
@@ -1513,10 +1698,18 @@ ON CONFLICT (email) DO NOTHING;`;
 
     const subbarTitle = state.route === 'films' ? 'Films' : state.route === 'series' ? 'Séries' : 'Découverte';
 
+    const catalogHeroPool = state.route === 'films'
+      ? CATALOG.filter((i) => i.type === 'film')
+      : state.route === 'series'
+      ? CATALOG.filter((i) => i.type === 'serie')
+      : CATALOG;
+    const catalogHeroItems = getHeroItemsForRoute(state.route, catalogHeroPool, 8);
+    const showToolbarControls = state.route !== 'films' && state.route !== 'series';
     appRoot.innerHTML = `
       <div class="netflix-subbar">
         <div class="netflix-subbar-left">
           <h1 class="netflix-page-title">${subbarTitle}</h1>
+          ${showToolbarControls ? `
           <select class="netflix-genre-select" id="netflixGenreSelect" aria-label="Choisir un genre">
             ${genres
               .map(
@@ -1524,8 +1717,10 @@ ON CONFLICT (email) DO NOTHING;`;
               )
               .join('')}
           </select>
+          ` : ''}
         </div>
 
+        ${showToolbarControls ? `
         <div class="pro-toolbar-right">
           <select class="pro-sort-select" id="discoverSortSelect" aria-label="Trier par">
             <option value="recent" ${state.discoverSort === 'recent' ? 'selected' : ''}>Plus récents</option>
@@ -1533,41 +1728,16 @@ ON CONFLICT (email) DO NOTHING;`;
             <option value="alpha" ${state.discoverSort === 'alpha' ? 'selected' : ''}>A – Z</option>
           </select>
         </div>
+        ` : ''}
       </div>
 
-      ${renderHeroSection(routeCfg.item, routeCfg.label, routeCfg.score)}
+      ${renderHeroSection(catalogHeroItems, routeCfg.label, routeCfg.score)}
 
       <div class="catalog-container">
-        ${renderPlatformHubHtml(state.discoverPlatform || 'Toutes')}
         ${
-          rankedSubset.length
-            ? `
-        <section class="cw-overlap-section" style="margin-bottom: 2.5rem;">
-          <div class="row-header">
-            <div class="top10-header-lockup">
-              <span class="top10-giant-title">TOP ${rankedSubset.length}</span>
-              <div class="top10-sub-stack">
-                <span>${routeCfg.topSub}</span>
-                <span>DU JOUR</span>
-              </div>
-            </div>
-          </div>
-          <div class="carousel-track" data-top10-marquee="1">
-            ${rankedSubset
-              .map(
-                (item, idx) => `
-              <article class="top10-card" data-item-id="${item.id}">
-                <span class="top10-rank">${idx + 1}</span>
-                <div class="top10-poster">
-                  <img src="${item.poster}" alt="${escapeHtml(item.title)}" loading="lazy" decoding="async" />
-                </div>
-              </article>
-            `
-              )
-              .join('')}
-          </div>
-        </section>`
-            : `<p style="color:var(--text-muted); padding:2rem 0;">Aucun programme dans cette catégorie pour le moment.</p>`
+          !rankedSubset.length
+            ? `<p style="color:var(--text-muted); padding:2rem 0;">Aucun programme dans cette catégorie pour le moment.</p>`
+            : ''
         }
 
         ${
@@ -1643,6 +1813,8 @@ ON CONFLICT (email) DO NOTHING;`;
         }
       </div>
     `;
+
+    initDynamicHero(catalogHeroItems);
 
     appRoot.querySelectorAll('[data-filter-kind]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -1751,7 +1923,6 @@ ON CONFLICT (email) DO NOTHING;`;
             <span>•</span>
             <span>${escapeHtml(item.duration)}</span>
             <span class="meta-badge">${escapeHtml(item.rating)}</span>
-            <span class="meta-badge">${escapeHtml(item.quality)}</span>
           </div>
           <h2 class="detail-title">${escapeHtml(item.title)}</h2>
           <div class="hero-actions" style="margin-top: 1rem;">
@@ -2873,6 +3044,81 @@ ON CONFLICT (email) DO NOTHING;`;
           </div>
           <div class="profile-box full-width">
             <div class="profile-box-title">
+              <span>Gestion des Bannières (Accueil, Films, Séries)</span>
+              <span class="meta-badge">${customBanners.length} bannière(s)</span>
+            </div>
+            <p style="font-size:0.82rem; color:var(--text-muted); margin-bottom:0.75rem;">
+              Sélectionnez n’importe quel film ou série de votre base de données pour le mettre en avant dans les bannières (ou modifiez les bannières existantes).
+            </p>
+            <form id="admBannerForm" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap:0.75rem; margin-bottom:0.9rem;">
+              <div class="form-group" style="margin:0;">
+                <label class="form-label" for="admBannerMediaSelect">Programme de la base *</label>
+                <select class="form-input" id="admBannerMediaSelect" required>
+                  ${CATALOG.map((m) => `<option value="${escapeHtml(m.id)}">${escapeHtml(m.title)} (${m.type === 'serie' ? 'Série' : 'Film'})</option>`).join('')}
+                </select>
+              </div>
+              <div class="form-group" style="margin:0;">
+                <span class="form-label">Pages affichées (1, 2 ou toutes)</span>
+                <div id="admBannerRoutesGroup" style="display:flex; gap:0.85rem; flex-wrap:wrap; align-items:center; min-height:42px; padding:0.4rem 0.65rem; border-radius:var(--radius-sm); background:rgba(255,255,255,0.04); border:1px solid var(--border-subtle);">
+                  <label style="display:inline-flex; align-items:center; gap:0.35rem; font-size:0.86rem; cursor:pointer;">
+                    <input type="checkbox" name="admBannerRouteOpt" value="accueil" checked /> Accueil
+                  </label>
+                  <label style="display:inline-flex; align-items:center; gap:0.35rem; font-size:0.86rem; cursor:pointer;">
+                    <input type="checkbox" name="admBannerRouteOpt" value="films" /> Films
+                  </label>
+                  <label style="display:inline-flex; align-items:center; gap:0.35rem; font-size:0.86rem; cursor:pointer;">
+                    <input type="checkbox" name="admBannerRouteOpt" value="series" /> Séries
+                  </label>
+                </div>
+              </div>
+              <div class="form-group" style="margin:0;">
+                <label class="form-label" for="admBannerOrder">Ordre</label>
+                <input class="form-input" id="admBannerOrder" type="number" min="1" value="${customBanners.length + 1}" />
+              </div>
+              <div class="form-group" style="margin:0; grid-column: 1 / -1;">
+                <label class="form-label" for="admBannerUrl">URL image bannière (optionnel — sinon TMDB / affiche)</label>
+                <input class="form-input" id="admBannerUrl" type="url" placeholder="https://image.tmdb.org/t/p/w1280/..." />
+              </div>
+              <div style="grid-column: 1 / -1; display:flex; gap:0.65rem; flex-wrap:wrap; align-items:center;">
+                <button type="submit" class="btn btn-primary btn-sm" id="admBannerSubmitBtn">Ajouter à la bannière</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="admBannerCancelBtn" hidden>Annuler</button>
+                <span id="admBannerStatusMsg" style="font-size:0.82rem; color:#7ce8a6;" hidden></span>
+              </div>
+            </form>
+            <div id="admBannersList" style="display:grid; gap:0.55rem;">
+              ${
+                customBanners.length
+                  ? customBanners
+                      .slice()
+                      .sort((a, b) => (Number(a.sort_order) || 99) - (Number(b.sort_order) || 99))
+                      .map((b) => {
+                        const media = CATALOG.find((m) => String(m.id) === String(b.media_id));
+                        const routeNames = { accueil: 'Accueil', films: 'Films', series: 'Séries', all: 'Toutes' };
+                        const routeLabel = String(b.target_route || 'accueil')
+                          .split(',')
+                          .map((r) => routeNames[r.trim()] || r.trim())
+                          .filter(Boolean)
+                          .join(', ');
+                        return `
+                        <div style="display:flex; align-items:center; justify-content:space-between; gap:0.75rem; padding:0.65rem 0.85rem; border-radius:var(--radius-sm); background:rgba(255,255,255,0.03); border:1px solid var(--border-subtle); flex-wrap:wrap;">
+                          <div style="min-width:180px;">
+                            <strong style="font-size:0.9rem;">#${Number(b.sort_order) || 1} • ${escapeHtml(media?.title || b.media_id)}</strong>
+                            <div style="font-size:0.78rem; color:var(--text-secondary);">Page : ${routeLabel} • ${b.active === false ? 'Désactivée' : 'Active'}</div>
+                          </div>
+                          <div style="display:flex; gap:0.45rem;">
+                            <button type="button" class="btn btn-secondary btn-sm" data-banner-edit="${escapeHtml(b.id)}">Modifier</button>
+                            <button type="button" class="btn btn-ghost btn-sm" data-banner-del="${escapeHtml(b.id)}" style="color:#ff8596;">Supprimer</button>
+                          </div>
+                        </div>`;
+                      })
+                      .join('')
+                  : '<p style="font-size:0.84rem; color:var(--text-muted);">Aucune bannière manuelle configurée (les bannières affichent automatiquement les plus populaires).</p>'
+              }
+            </div>
+          </div>
+
+          <div class="profile-box full-width">
+            <div class="profile-box-title">
               <span>Liens publicitaires partenaires (4 clics — Offre Gratuite)</span>
               <span class="meta-badge">${loadAdGateLinks().length} lien(s)</span>
             </div>
@@ -2898,6 +3144,96 @@ ON CONFLICT (email) DO NOTHING;`;
       localStorage.setItem('cinevo_ad_links_v1', JSON.stringify(links));
       const msg = document.getElementById('admAdLinksSavedMsg');
       if (msg) msg.hidden = false;
+    });
+
+    let editingBannerId = null;
+    const admBannerForm = document.getElementById('admBannerForm');
+    const admBannerCancelBtn = document.getElementById('admBannerCancelBtn');
+    const admBannerSubmitBtn = document.getElementById('admBannerSubmitBtn');
+    const admBannerStatusMsg = document.getElementById('admBannerStatusMsg');
+
+    admBannerCancelBtn?.addEventListener('click', () => {
+      editingBannerId = null;
+      admBannerForm?.reset();
+      if (admBannerSubmitBtn) admBannerSubmitBtn.textContent = 'Ajouter à la bannière';
+      admBannerCancelBtn.hidden = true;
+    });
+
+    admBannerForm?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const mediaId = document.getElementById('admBannerMediaSelect')?.value || '';
+      const selectedRoutes = Array.from(appRoot.querySelectorAll('input[name="admBannerRouteOpt"]:checked')).map((el) => el.value);
+      if (!selectedRoutes.length) {
+        alert('Sélectionnez au moins une page d’affichage (Accueil, Films ou Séries).');
+        return;
+      }
+      const targetRoute = selectedRoutes.join(',');
+      const sortOrder = Math.max(1, Number(document.getElementById('admBannerOrder')?.value || 1));
+      const bannerUrl = document.getElementById('admBannerUrl')?.value.trim() || '';
+      if (!mediaId) return;
+      if (admBannerSubmitBtn) admBannerSubmitBtn.disabled = true;
+      try {
+        const bannerObj = {
+          id: editingBannerId || `banner-${Date.now()}`,
+          media_id: mediaId,
+          target_route: targetRoute,
+          banner_url: bannerUrl,
+          sort_order: sortOrder,
+          active: true
+        };
+        if (editingBannerId) {
+          const idx = customBanners.findIndex((b) => b.id === editingBannerId);
+          if (idx >= 0) customBanners[idx] = bannerObj;
+          else customBanners.push(bannerObj);
+          saveLocalBanners(customBanners);
+          await supabaseRequestRaw(`cinevo_banners?id=eq.${encodeURIComponent(editingBannerId)}`, {
+            method: 'PATCH',
+            body: JSON.stringify(bannerObj)
+          });
+        } else {
+          saveLocalBanners([...customBanners, bannerObj]);
+          await supabaseRequestRaw('cinevo_banners', {
+            method: 'POST',
+            body: JSON.stringify(bannerObj)
+          });
+        }
+        editingBannerId = null;
+        if (admBannerStatusMsg) {
+          admBannerStatusMsg.textContent = 'Bannière enregistrée ✓';
+          admBannerStatusMsg.hidden = false;
+        }
+        renderAdminPage();
+      } finally {
+        if (admBannerSubmitBtn) admBannerSubmitBtn.disabled = false;
+      }
+    });
+
+    appRoot.querySelectorAll('[data-banner-edit]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.getAttribute('data-banner-edit');
+        const b = customBanners.find((item) => item.id === id);
+        if (!b) return;
+        editingBannerId = b.id;
+        if (document.getElementById('admBannerMediaSelect')) document.getElementById('admBannerMediaSelect').value = b.media_id || '';
+        const routes = String(b.target_route || 'accueil').split(',').map((s) => s.trim());
+        appRoot.querySelectorAll('input[name="admBannerRouteOpt"]').forEach((cb) => {
+          cb.checked = routes.includes('all') || routes.includes(cb.value);
+        });
+        if (document.getElementById('admBannerOrder')) document.getElementById('admBannerOrder').value = b.sort_order || 1;
+        if (document.getElementById('admBannerUrl')) document.getElementById('admBannerUrl').value = b.banner_url || '';
+        if (admBannerSubmitBtn) admBannerSubmitBtn.textContent = 'Enregistrer la bannière';
+        if (admBannerCancelBtn) admBannerCancelBtn.hidden = false;
+      });
+    });
+
+    appRoot.querySelectorAll('[data-banner-del]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const id = btn.getAttribute('data-banner-del');
+        btn.disabled = true;
+        saveLocalBanners(customBanners.filter((b) => b.id !== id));
+        await supabaseRequestRaw(`cinevo_banners?id=eq.${encodeURIComponent(id)}`, { method: 'DELETE' });
+        renderAdminPage();
+      });
     });
 
     let admActorsList = [];
@@ -3063,6 +3399,7 @@ ON CONFLICT (email) DO NOTHING;`;
               if (document.getElementById('admDurationHours')) document.getElementById('admDurationHours').value = info.type === 'serie' ? 0 : 2;
               if (document.getElementById('admDurationMinutes')) document.getElementById('admDurationMinutes').value = info.type === 'serie' ? 45 : 5;
               document.getElementById('admPoster').value = info.poster;
+              document.getElementById('admPoster').dataset.tmdbBackdrop = info.backdrop || '';
               document.getElementById('admSynopsis').value = info.synopsis;
               document.getElementById('adminAddMediaForm')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 
@@ -3221,7 +3558,7 @@ ON CONFLICT (email) DO NOTHING;`;
           director: directorVal,
           cast: castArr,
           poster: document.getElementById('admPoster').value.trim() || 'assets/posters/hero-eclipse.jpg',
-          backdrop: document.getElementById('admPoster').value.trim() || 'assets/posters/hero-eclipse.jpg',
+          backdrop: document.getElementById('admPoster')?.dataset?.tmdbBackdrop || existingItem?.backdrop || document.getElementById('admPoster').value.trim() || 'assets/posters/hero-eclipse.jpg',
           streamUrl: streamVf,
           streamUrlVo: streamVo,
           streamBackup,
@@ -3291,7 +3628,7 @@ ON CONFLICT (email) DO NOTHING;`;
         director: directorVal,
         cast: castArr,
         poster: document.getElementById('admPoster').value.trim() || 'assets/posters/hero-eclipse.jpg',
-        backdrop: document.getElementById('admPoster').value.trim() || 'assets/posters/hero-eclipse.jpg',
+        backdrop: document.getElementById('admPoster')?.dataset?.tmdbBackdrop || document.getElementById('admPoster').value.trim() || 'assets/posters/hero-eclipse.jpg',
         streamUrl: streamVf,
         streamUrlVo: streamVo,
         streamBackup,
@@ -4799,11 +5136,7 @@ ON CONFLICT (email) DO NOTHING;`;
       : isPremiumOnly
       ? '1080p Full HD'
       : '720p HD';
-    const adBanner = isFree
-      ? `<div class="player-ad-banner"><span style="color:#f5b942; font-weight:700;">OFFRE STANDARD</span> • Avec publicités • 720p HD • Écran ${activeScreens.length}/${maxScreens}</div>`
-      : isPremiumOnly
-      ? `<div class="player-ad-banner" style="border-color:rgba(224,27,36,0.5); background:rgba(224,27,36,0.16);"><span style="color:#ff8596; font-weight:700;">OFFRE PREMIUM</span> • Sans publicité • 1080p Full HD • Écran ${activeScreens.length}/${maxScreens}</div>`
-      : `<div class="player-ad-banner" style="border-color:rgba(255,217,132,0.5); background:rgba(255,217,132,0.14);"><span style="color:#ffd984; font-weight:700;">OFFRE ULTRA</span> • Sans publicité • 4K HDR &amp; Atmos • Écran ${activeScreens.length}/${maxScreens}</div>`;
+    const adBanner = '';
 
     const adMarkersHtml = adsActive
       ? adSlots.map((pct, i) => `<span class="player-ad-marker" style="left:${pct}%" title="Publicité ${i + 1}/${totalAds}"></span>`).join('')
@@ -4890,7 +5223,7 @@ ON CONFLICT (email) DO NOTHING;`;
             <div style="display:flex; align-items:center; justify-content:space-between; padding-right: 3rem; flex-wrap:wrap; gap:0.5rem;">
               <div>
                 <div style="font-family:var(--font-display); font-weight:700; font-size:1.15rem;">${escapeHtml(displayTitle)}</div>
-                <div style="font-size:0.82rem; color:var(--text-secondary);">${escapeHtml(item.typeLabel)} • <span id="playerQualitySubtitle">${escapeHtml(qualityLabel)}</span></div>
+                <div style="font-size:0.82rem; color:var(--text-secondary);">${escapeHtml(item.typeLabel)}</div>
               </div>
               ${adBanner}
             </div>
@@ -4899,7 +5232,8 @@ ON CONFLICT (email) DO NOTHING;`;
 
             <div>
               <div class="player-timeline" id="playerTimelineBar" title="Cliquer pour avancer ou reculer dans la lecture">
-                <div class="player-timeline-fill" id="playerTimelineFill" style="width: ${(!item.isTrailer && getWatchHistoryEntry(item.id, episodeObj?.num || null)?.progressPct) || 12}%"></div>
+                <div class="player-timeline-tooltip" id="playerTimelineTooltip">00:00</div>
+                <div class="player-timeline-fill" id="playerTimelineFill" style="width: ${(!item.isTrailer && getWatchHistoryEntry(item.id, episodeObj?.num || null)?.progressPct) || 0}%"></div>
                 ${adMarkersHtml}
               </div>
               <div class="player-controls-row">
@@ -5148,6 +5482,7 @@ ON CONFLICT (email) DO NOTHING;`;
 
       timelineBar.addEventListener('mousedown', (e) => {
         isScrubbingTimeline = true;
+        timelineBar.classList.add('is-scrubbing');
         scrubToClientX(e.clientX, false);
       });
       const onWinMove = (e) => {
@@ -5157,22 +5492,48 @@ ON CONFLICT (email) DO NOTHING;`;
       const onWinUp = (e) => {
         if (!isScrubbingTimeline) return;
         isScrubbingTimeline = false;
+        timelineBar.classList.remove('is-scrubbing');
         scrubToClientX(e.clientX, true);
       };
       window.addEventListener('mousemove', onWinMove);
       window.addEventListener('mouseup', onWinUp);
 
+      const timelineTooltip = document.getElementById('playerTimelineTooltip');
+      const updateHoverTooltip = (clientX) => {
+        if (!timelineTooltip) return;
+        const rect = timelineBar.getBoundingClientRect();
+        if (!rect.width) return;
+        const pct = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+        const vid = document.getElementById('mainVideoPlayer');
+        const totalDur = vid?.duration || vimeoDuration || 0;
+        if (totalDur > 0) {
+          timelineTooltip.textContent = formatClock(pct * totalDur);
+          timelineTooltip.style.left = `${(pct * 100).toFixed(2)}%`;
+          timelineTooltip.style.opacity = '1';
+        }
+      };
+      timelineBar.addEventListener('mousemove', (e) => updateHoverTooltip(e.clientX));
+      timelineBar.addEventListener('mouseleave', () => {
+        if (timelineTooltip && !isScrubbingTimeline) timelineTooltip.style.opacity = '0';
+      });
       timelineBar.addEventListener('touchstart', (e) => {
         isScrubbingTimeline = true;
-        if (e.touches[0]) scrubToClientX(e.touches[0].clientX, false);
+        timelineBar.classList.add('is-scrubbing');
+        if (e.touches[0]) {
+          scrubToClientX(e.touches[0].clientX, false);
+          updateHoverTooltip(e.touches[0].clientX);
+        }
       }, { passive: true });
       timelineBar.addEventListener('touchmove', (e) => {
         if (!isScrubbingTimeline || !e.touches[0]) return;
         scrubToClientX(e.touches[0].clientX, false);
+        updateHoverTooltip(e.touches[0].clientX);
       }, { passive: true });
       timelineBar.addEventListener('touchend', (e) => {
         if (!isScrubbingTimeline) return;
         isScrubbingTimeline = false;
+        timelineBar.classList.remove('is-scrubbing');
+        if (timelineTooltip) timelineTooltip.style.opacity = '0';
         const t = e.changedTouches[0];
         if (t) scrubToClientX(t.clientX, true);
       });
@@ -5294,20 +5655,6 @@ ON CONFLICT (email) DO NOTHING;`;
         setTimeout(() => render(), 50);
       }
     });
-
-    if (toggleBtn) {
-      toggleBtn.addEventListener('click', () => {
-        state.isPlaying = !state.isPlaying;
-        if (mainVideo) {
-          if (state.isPlaying) mainVideo.play().catch(() => {});
-          else mainVideo.pause();
-        }
-        statusText.textContent = state.isPlaying ? 'Lecture en cours' : 'En pause';
-        icon.innerHTML = state.isPlaying
-          ? '<rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect>'
-          : '<path d="M8 5v14l11-7z"/>';
-      });
-    }
 
     const adVideo = document.getElementById('adVideoPlayer');
     const activeMediaEl = adVideo || mainVideo;
@@ -5741,6 +6088,7 @@ ON CONFLICT (email) DO NOTHING;`;
     }
   }
   syncCatalogFromSupabase();
+  syncBannersFromSupabase();
   startCatalogRealtime();
   syncMembersFromSupabase();
   handleAuthCallbackHash();
