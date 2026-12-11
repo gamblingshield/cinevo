@@ -1221,14 +1221,14 @@ fun TvMainContent(
                 state = listState,
                 modifier = Modifier.fillMaxSize().padding(top = 64.dp),
                 contentPadding = PaddingValues(bottom = 120.dp),
-                verticalArrangement = Arrangement.spacedBy(22.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 if (hero != null) {
                     item {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(300.dp)
+                                .height(280.dp)
                                 .background(CinevoBg)
                         ) {
                             AsyncImage(
@@ -1293,6 +1293,7 @@ fun TvMainContent(
                             TvCatalogRow(
                                 title = "Films",
                                 items = films,
+                                showTitle = false,
                                 firstItemFocusRequester = if (hero == null) contentFocusRequester else null,
                                 upFocusRequester = if (hero != null) contentFocusRequester else topNavFocusRequester,
                                 onFocusItem = { previewItem = it },
@@ -1308,6 +1309,7 @@ fun TvMainContent(
                             TvCatalogRow(
                                 title = "Séries",
                                 items = series,
+                                showTitle = false,
                                 firstItemFocusRequester = if (hero == null && isFirstRow) contentFocusRequester else null,
                                 upFocusRequester = if (isFirstRow) (if (hero != null) contentFocusRequester else topNavFocusRequester) else null,
                                 onFocusItem = { previewItem = it },
@@ -1935,15 +1937,18 @@ fun TvUltraRequiredScreen(email: String, plan: String, onRefreshPlan: () -> Unit
 fun TvCatalogRow(
     title: String,
     items: List<TvCatalogItem>,
+    showTitle: Boolean = true,
     firstItemFocusRequester: FocusRequester? = null,
     upFocusRequester: FocusRequester? = null,
     onFocusItem: (TvCatalogItem) -> Unit,
     onOpenDetails: (TvCatalogItem) -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(title, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+        if (showTitle && title.isNotBlank()) {
+            Text(title, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+        }
         LazyRow(
-            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 14.dp),
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             itemsIndexed(items) { idx, item ->
