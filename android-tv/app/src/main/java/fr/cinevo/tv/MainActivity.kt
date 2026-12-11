@@ -1219,16 +1219,16 @@ fun TvMainContent(
             }
             LazyColumn(
                 state = listState,
-                modifier = Modifier.fillMaxSize().padding(top = 64.dp),
-                contentPadding = PaddingValues(bottom = 120.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                modifier = Modifier.fillMaxSize().padding(top = 56.dp),
+                contentPadding = PaddingValues(bottom = 72.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 if (hero != null) {
                     item {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(280.dp)
+                                .height(230.dp)
                                 .background(CinevoBg)
                         ) {
                             AsyncImage(
@@ -1249,16 +1249,16 @@ fun TvMainContent(
                                 )
                             )
                             Column(
-                                modifier = Modifier.align(Alignment.BottomStart).padding(start = 40.dp, end = 40.dp, bottom = 24.dp).widthIn(max = 580.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                                modifier = Modifier.align(Alignment.BottomStart).padding(start = 40.dp, end = 40.dp, bottom = 14.dp).widthIn(max = 580.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                     TvPlatformBadge(hero.platform)
-                                    Text("${hero.year} • ${hero.duration}", color = CinevoMuted, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                    Text("${hero.year} • ${hero.duration}", color = CinevoMuted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                 }
-                                Text(hero.title, color = Color.White, fontSize = 36.sp, fontWeight = FontWeight.Black)
-                                Text(hero.synopsis, color = Color(0xFFDCD8E6), fontSize = 14.sp, maxLines = 2)
-                                Spacer(Modifier.height(6.dp))
+                                Text(hero.title, color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Black)
+                                Text(hero.synopsis, color = Color(0xFFDCD8E6), fontSize = 13.sp, maxLines = 2)
+                                Spacer(Modifier.height(4.dp))
                                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                     Button(
                                         onClick = { onPlayDirect(hero) },
@@ -1948,15 +1948,15 @@ fun TvCatalogRow(
             Text(title, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
         }
         LazyRow(
-            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             itemsIndexed(items) { idx, item ->
                 var isCardFocused by remember { mutableStateOf(false) }
                 var cardMod = Modifier
                     .zIndex(if (isCardFocused) 10f else 0f)
                     .padding(4.dp)
-                    .width(136.dp)
+                    .width(120.dp)
                     .aspectRatio(2f / 3f)
                     .scale(if (isCardFocused) 1.05f else 1f)
                 if (idx == 0 && firstItemFocusRequester != null) {

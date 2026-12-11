@@ -674,24 +674,39 @@ footer {
 
 .hero-section {
   position: relative;
-  min-height: 70vh;
-  max-height: 720px;
+  min-height: 350px;
   display: flex;
-  align-items: flex-end;
-  padding: 5.5rem clamp(1.25rem, 4vw, 3.5rem) 5.5rem;
+  align-items: center;
+  padding: 5.25rem clamp(1.25rem, 4vw, 3.5rem) 1.25rem;
   overflow: hidden;
+}
+
+.netflix-subbar + .hero-section {
+  min-height: 265px;
+  padding-top: 1rem;
+  padding-bottom: 1rem;
 }
 
 .hero-slide {
   position: absolute;
   inset: 0;
   display: flex;
-  align-items: flex-end;
-  padding: 5.5rem clamp(1.25rem, 4vw, 3.5rem) 5.5rem;
+  align-items: center;
+  padding: 5.25rem clamp(1.25rem, 4vw, 3.5rem) 1.25rem;
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.65s ease;
   z-index: 1;
+}
+
+.netflix-subbar + .hero-section .hero-slide {
+  padding-top: 1rem;
+  padding-bottom: 1rem;
+}
+
+.netflix-subbar + .hero-section .hero-synopsis {
+  -webkit-line-clamp: 1;
+  margin-bottom: 0.65rem;
 }
 
 .hero-slide.is-active {
@@ -805,14 +820,8 @@ footer {
 }
 
 .hero-inner > * {
-  animation: heroFadeUp 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: none;
 }
-
-.hero-inner > *:nth-child(1) { animation-delay: 0.05s; }
-.hero-inner > *:nth-child(2) { animation-delay: 0.12s; }
-.hero-inner > *:nth-child(3) { animation-delay: 0.19s; }
-.hero-inner > *:nth-child(4) { animation-delay: 0.26s; }
-.hero-inner > *:nth-child(5) { animation-delay: 0.33s; }
 
 .hero-vignette {
   position: absolute;
@@ -910,12 +919,12 @@ footer {
 
 .hero-title {
   font-family: var(--font-display);
-  font-size: clamp(2.15rem, 4.1vw, 3.25rem);
+  font-size: clamp(1.55rem, 2.5vw, 2.25rem);
   font-weight: 900;
   font-style: italic;
-  line-height: 1.02;
+  line-height: 1.06;
   letter-spacing: -0.02em;
-  margin-bottom: 0.75rem;
+  margin-bottom: 0.45rem;
   text-shadow: 0 6px 28px rgba(0, 0, 0, 0.85);
 }
 
@@ -947,11 +956,15 @@ footer {
 }
 
 .hero-synopsis {
-  font-size: 1.03rem;
+  font-size: 0.92rem;
   color: #d6d3de;
-  line-height: 1.65;
-  margin-bottom: 1.85rem;
+  line-height: 1.45;
+  margin-bottom: 0.9rem;
   max-width: 560px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .hero-actions {
@@ -972,7 +985,7 @@ footer {
 }
 
 .row-section {
-  margin-top: 2.75rem;
+  margin-top: 0.9rem;
 }
 
 .row-header {
@@ -1357,7 +1370,8 @@ footer {
 
 /* Standard Poster Cards (2:3) */
 .poster-card {
-  flex: 0 0 clamp(152px, 15.5vw, 205px);
+  flex: 0 0 clamp(118px, 9.5vw, 146px);
+  width: clamp(118px, 9.5vw, 146px);
   scroll-snap-align: start;
   cursor: pointer;
   group: true;
@@ -1527,7 +1541,7 @@ footer {
   z-index: 20;
   max-width: 1440px;
   margin: 0 auto;
-  padding: 5.5rem clamp(1.25rem, 4vw, 3.5rem) 1rem;
+  padding: 4.1rem clamp(1.25rem, 4vw, 3.5rem) 0.25rem;
   display: flex;
   align-items: center;
   justify-content: space-between;
