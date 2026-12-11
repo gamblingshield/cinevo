@@ -957,14 +957,19 @@ fun TvTopNavBar(
         Triple(TvTab.FILMS, "films", "Films"),
         Triple(TvTab.MY_LIST, "list", "Ma Liste & Reprise")
     )
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.98f), Color.Black.copy(alpha = 0.94f), Color.Black.copy(alpha = 0.72f))))
-            .padding(horizontal = 20.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
+            .zIndex(20f)
+            .background(Color(0xFF0A090E))
     ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             Text("CINEVO", color = CinevoCrimson, fontSize = 20.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp, maxLines = 1)
             Text("TV+", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
@@ -1046,6 +1051,7 @@ fun TvTopNavBar(
                 }
             }
         }
+        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.08f)))
     }
 }
 
@@ -1199,8 +1205,7 @@ fun TvMainContent(
                 TvTab.SERIES -> series
                 else -> catalog
             }
-            val topOneId = visible.firstOrNull()?.id
-            var previewItem by remember(tab, visible) { mutableStateOf(visible.firstOrNull() ?: catalog.firstOrNull()) }
+            var previewItem by remember(tab, visible) { mutableStateOf(visible.firstOrNull()) }
             val hero = previewItem ?: visible.firstOrNull()
             val listState = rememberLazyListState()
             val rowScope = rememberCoroutineScope()
@@ -1213,16 +1218,16 @@ fun TvMainContent(
             }
             LazyColumn(
                 state = listState,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().padding(top = 64.dp),
                 contentPadding = PaddingValues(bottom = 120.dp),
-                verticalArrangement = Arrangement.spacedBy(18.dp)
+                verticalArrangement = Arrangement.spacedBy(22.dp)
             ) {
                 if (hero != null) {
                     item {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(320.dp)
+                                .height(300.dp)
                                 .background(CinevoBg)
                         ) {
                             AsyncImage(
@@ -1247,19 +1252,10 @@ fun TvMainContent(
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    if (hero.id == topOneId) {
-                                        Text(
-                                            "TOP 1",
-                                            color = Color.White,
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Black,
-                                            modifier = Modifier.background(CinevoCrimson, RoundedCornerShape(4.dp)).padding(horizontal = 8.dp, vertical = 3.dp)
-                                        )
-                                    }
                                     TvPlatformBadge(hero.platform)
                                     Text("${hero.year} • ${hero.duration}", color = CinevoMuted, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                 }
-                                Text(hero.title, color = Color.White, fontSize = 38.sp, fontWeight = FontWeight.Black)
+                                Text(hero.title, color = Color.White, fontSize = 36.sp, fontWeight = FontWeight.Black)
                                 Text(hero.synopsis, color = Color(0xFFDCD8E6), fontSize = 14.sp, maxLines = 2)
                                 Spacer(Modifier.height(6.dp))
                                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1290,49 +1286,30 @@ fun TvMainContent(
                         }
                     }
                 }
-                if (tab == TvTab.HOME && catalog.isNotEmpty()) {
-                    item {
-                        Box(Modifier.padding(horizontal = 40.dp)) {
-                            TvCatalogRow(
-                                title = "Tendances sur Cinevo TV+ (Top 10)",
-                                items = catalog.take(10),
-                                upFocusRequester = contentFocusRequester,
-                                onFocusItem = {
-                                    previewItem = it
-                                    rowScope.launch { listState.animateScrollToItem(0) }
-                                },
-                                onOpenDetails = onOpenDetails
-                            )
-                        }
-                    }
-                }
                 if (tab != TvTab.SERIES && films.isNotEmpty()) {
                     item {
                         Box(Modifier.padding(horizontal = 40.dp)) {
                             TvCatalogRow(
                                 title = "Films",
                                 items = films,
-                                upFocusRequester = if (tab == TvTab.FILMS) contentFocusRequester else null,
-                                onFocusItem = {
-                                    previewItem = it
-                                    if (tab == TvTab.FILMS) rowScope.launch { listState.animateScrollToItem(0) }
-                                },
+                                firstItemFocusRequester = if (hero == null) contentFocusRequester else null,
+                                upFocusRequester = if (hero != null) contentFocusRequester else topNavFocusRequester,
+                                onFocusItem = { previewItem = it },
                                 onOpenDetails = onOpenDetails
                             )
                         }
                     }
                 }
                 if (tab != TvTab.FILMS && series.isNotEmpty()) {
+                    val isFirstRow = tab == TvTab.SERIES || films.isEmpty()
                     item {
                         Box(Modifier.padding(horizontal = 40.dp)) {
                             TvCatalogRow(
                                 title = "Séries",
                                 items = series,
-                                upFocusRequester = if (tab == TvTab.SERIES) contentFocusRequester else null,
-                                onFocusItem = {
-                                    previewItem = it
-                                    if (tab == TvTab.SERIES) rowScope.launch { listState.animateScrollToItem(0) }
-                                },
+                                firstItemFocusRequester = if (hero == null && isFirstRow) contentFocusRequester else null,
+                                upFocusRequester = if (isFirstRow) (if (hero != null) contentFocusRequester else topNavFocusRequester) else null,
+                                onFocusItem = { previewItem = it },
                                 onOpenDetails = onOpenDetails
                             )
                         }
