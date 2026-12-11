@@ -5,8 +5,10 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.view.KeyEvent
 import android.view.View
 import androidx.core.content.FileProvider
@@ -1607,6 +1609,18 @@ fun TvSettingsScreen(
                             return@launch
                         }
                         updateStatus = "Installation v${update.versionName}…"
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !ctx.packageManager.canRequestPackageInstalls()) {
+                            updateStatus = "Autorisez « Sources inconnues » pour Cinevo TV puis recliquez"
+                            runCatching {
+                                ctx.startActivity(
+                                    Intent(
+                                        Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                        Uri.parse("package:${ctx.packageName}")
+                                    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                )
+                            }
+                            return@launch
+                        }
                         runCatching {
                             val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.fileprovider", apkFile)
                             val installIntent = Intent(Intent.ACTION_VIEW).apply {

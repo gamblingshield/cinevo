@@ -21,6 +21,16 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
+      - name: Ensure Permanent Signing Keystore
+        run: |
+          if [ ! -f android-tv/app/cinevo-signing.jks ]; then
+            keytool -genkeypair -v -keystore android-tv/app/cinevo-signing.jks -storetype PKCS12 -keyalg RSA -keysize 2048 -validity 10000 -alias cinevotv -storepass cinevo2026tv -keypass cinevo2026tv -dname "CN=Cinevo TV, O=Cinevo, C=FR"
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git add android-tv/app/cinevo-signing.jks
+            git commit -m "Add permanent Cinevo TV signing keystore [skip ci]"
+            git push origin HEAD:main
+          fi
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
