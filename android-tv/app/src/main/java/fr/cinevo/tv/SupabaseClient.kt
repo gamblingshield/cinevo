@@ -22,6 +22,21 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
+data class TvBannerItem(
+    val id: String,
+    val mediaId: String,
+    val targetRoute: String,
+    val bannerUrl: String,
+    val sortOrder: Int,
+    val active: Boolean
+)
+
+data class TvAppUpdateInfo(
+    val versionCode: Int,
+    val versionName: String,
+    val apkUrl: String
+)
+
 data class TvUserSession(
     val email: String,
     val name: String,
@@ -360,6 +375,67 @@ object SupabaseClient {
             debounceJob?.cancel()
             runCatching { currentSocket?.close(1000, "closed") }
         }
+    }
+
+    suspend fun fetchBanners(): List<TvBannerItem> = withContext(Dispatchers.IO) {
+        val res = runCatching {
+            request("GET", "$baseUrl/rest/v1/cinevo_banners?select=*&order=sort_order.asc", null)
+        }.getOrNull() ?: return@withContext emptyList()
+        if (res.first !in 200..299) return@withContext emptyList()
+        val arr = JSONArray(res.second)
+        buildList {
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                add(
+                    TvBannerItem(
+                        id = o.optString("id"),
+                        mediaId = o.optString("media_id"),
+                        targetRoute = o.optString("target_route", "accueil"),
+                        bannerUrl = o.optString("banner_url", ""),
+                        sortOrder = o.optInt("sort_order", 99),
+                        active = o.optBoolean("active", true)
+                    )
+                )
+            }
+        }
+    }
+
+    suspend fun checkAppUpdate(currentVersionCode: Int): TvAppUpdateInfo? = withContext(Dispatchers.IO) {
+        runCatching {
+            val conn = (URL("https://gamblingshield.github.io/cinevo/tv-version.json?t=${System.currentTimeMillis()}").openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 10000
+                readTimeout = 10000
+            }
+            if (conn.responseCode !in 200..299) return@withContext null
+            val text = conn.inputStream.bufferedReader().use { it.readText() }
+            val obj = JSONObject(text)
+            val remoteCode = obj.optInt("versionCode", 0)
+            val remoteName = obj.optString("versionName", "")
+            val apkUrl = obj.optString("apkUrl", "")
+            if (remoteCode > currentVersionCode && apkUrl.isNotBlank()) {
+                TvAppUpdateInfo(remoteCode, remoteName, apkUrl)
+            } else {
+                null
+            }
+        }.getOrNull()
+    }
+
+    suspend fun downloadUpdateApk(apkUrl: String, destFile: java.io.File): Boolean = withContext(Dispatchers.IO) {
+        runCatching {
+            destFile.parentFile?.mkdirs()
+            val req = Request.Builder().url(apkUrl).build()
+            wsClient.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) return@withContext false
+                val body = resp.body ?: return@withContext false
+                body.byteStream().use { input ->
+                    destFile.outputStream().use { output ->
+                        input.copyTo(output)
+                    }
+                }
+            }
+            destFile.exists() && destFile.length() > 100_000L
+        }.getOrDefault(false)
     }
 
     suspend fun fetchCatalog(): List<TvCatalogItem> = withContext(Dispatchers.IO) {

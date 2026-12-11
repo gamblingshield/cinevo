@@ -9,6 +9,8 @@ import android.os.Build
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.View
+import androidx.core.content.FileProvider
+import java.io.File
 import android.webkit.WebChromeClient
 import android.webkit.WebSettings
 import android.webkit.WebView
@@ -1550,6 +1552,8 @@ fun TvSettingsScreen(
     var autoPlayNext by remember { mutableStateOf(sp.getBoolean("autoPlayNext", true)) }
     var networkResult by remember { mutableStateOf<String?>(null) }
     var actionFeedback by remember { mutableStateOf<String?>(null) }
+    var updateStatus by remember { mutableStateOf<String?>(null) }
+    var updatingApp by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
@@ -1582,6 +1586,43 @@ fun TvSettingsScreen(
                 colors = ButtonDefaults.colors(containerColor = Color.White.copy(alpha = 0.14f), focusedContainerColor = Color.White, contentColor = Color.White, focusedContentColor = CinevoBg),
                 modifier = Modifier.fillMaxWidth()
             ) { Text("Vider le cache & Actualiser", fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
+            Button(
+                onClick = {
+                    if (updatingApp) return@Button
+                    updatingApp = true
+                    updateStatus = "Recherche de mise à jour…"
+                    scope.launch {
+                        val update = SupabaseClient.checkAppUpdate(BuildConfig.VERSION_CODE)
+                        if (update == null) {
+                            updateStatus = "Application à jour (v${BuildConfig.VERSION_NAME}) ✓"
+                            updatingApp = false
+                            return@launch
+                        }
+                        updateStatus = "Téléchargement v${update.versionName}…"
+                        val apkFile = File(ctx.cacheDir, "updates/CinevoTV.apk")
+                        val ok = SupabaseClient.downloadUpdateApk(update.apkUrl, apkFile)
+                        updatingApp = false
+                        if (!ok) {
+                            updateStatus = "Échec du téléchargement de la mise à jour"
+                            return@launch
+                        }
+                        updateStatus = "Installation v${update.versionName}…"
+                        runCatching {
+                            val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.fileprovider", apkFile)
+                            val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                                setDataAndType(uri, "application/vnd.android.package-archive")
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            }
+                            ctx.startActivity(installIntent)
+                        }.onFailure {
+                            updateStatus = "Impossible d'ouvrir l'installeur Android"
+                        }
+                    }
+                },
+                colors = ButtonDefaults.colors(containerColor = Color.White.copy(alpha = 0.14f), focusedContainerColor = Color.White, contentColor = Color.White, focusedContentColor = CinevoBg),
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Mettre à jour l'application (v${BuildConfig.VERSION_NAME})", fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
+            if (updateStatus != null) Text(updateStatus!!, color = CinevoGold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             if (networkResult != null) Text(networkResult!!, color = CinevoGreen, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             if (actionFeedback != null) Text(actionFeedback!!, color = CinevoGold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
         }
