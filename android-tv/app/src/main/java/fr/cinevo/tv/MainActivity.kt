@@ -1051,6 +1051,7 @@ fun TvTopNavBar(
                 }
             }
         }
+        }
         Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.08f)))
     }
 }
