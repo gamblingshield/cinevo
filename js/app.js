@@ -33,9 +33,9 @@
     return null;
   }
 
-  async function supabaseRequest(path, options = {}) {
+  async function supabaseRequestRaw(path, options = {}) {
     const sb = getSupabaseConfig();
-    if (!sb) return null;
+    if (!sb) return { ok: false, status: 0, data: null, errorText: 'Configuration Supabase absente' };
     const headers = {
       apikey: sb.key,
       'Content-Type': 'application/json',
@@ -52,11 +52,44 @@
         ...options,
         headers
       });
-      if (!res.ok) return null;
-      return await res.json();
-    } catch {
-      return null;
+      const text = await res.text();
+      let data = null;
+      try { data = text ? JSON.parse(text) : null; } catch { data = null; }
+      return { ok: res.ok, status: res.status, data, errorText: text };
+    } catch (err) {
+      return { ok: false, status: 0, data: null, errorText: String(err?.message || err || 'Network error') };
     }
+  }
+
+  async function supabaseRequest(path, options = {}) {
+    const res = await supabaseRequestRaw(path, options);
+    return res.ok ? res.data : null;
+  }
+
+  function isMissingExtendedColumnError(res) {
+    if (!res || (res.status !== 400 && res.status !== 404)) return false;
+    const msg = String(res.errorText || '').toLowerCase();
+    return (msg.includes('tmdb_id') || msg.includes('episodes'))
+      && (msg.includes('does not exist') || msg.includes('pgrst204') || msg.includes('could not find') || msg.includes('unknown column'));
+  }
+
+  async function supabaseCatalogWrite(path, method, payload) {
+    const res = await supabaseRequestRaw(path, {
+      method,
+      headers: { Prefer: 'return=representation' },
+      body: JSON.stringify(payload)
+    });
+    if (res.ok) return res.data;
+    if (isMissingExtendedColumnError(res) && ('episodes' in payload || 'tmdb_id' in payload)) {
+      const { episodes: _e, tmdb_id: _t, ...fallback } = payload;
+      const retry = await supabaseRequestRaw(path, {
+        method,
+        headers: { Prefer: 'return=representation' },
+        body: JSON.stringify(fallback)
+      });
+      return retry.ok ? retry.data : null;
+    }
+    return null;
   }
 
   async function supabaseAuth(endpoint, payload) {
@@ -113,9 +146,16 @@
       };
 
       if (Array.isArray(rows)) {
-        const prevSig = cleanedLocal.map((i) => `${i.id}:${i.title}:${i.streamUrl || ''}:${i.clicks || 0}`).join('|');
-        rows.forEach(addUnique);
-        const nextSig = deduped.map((i) => `${i.id}:${i.title}:${i.streamUrl || ''}:${i.clicks || 0}`).join('|');
+        const localById = new Map(cleanedLocal.map((i) => [i.id, i]));
+        const prevSig = cleanedLocal.map((i) => `${i.id}:${i.title}:${i.streamUrl || ''}:${(i.episodes || []).length}:${i.clicks || 0}`).join('|');
+        rows.forEach((row) => {
+          const prev = localById.get(row.id);
+          if ((row.episodes === undefined || row.episodes === null) && Array.isArray(prev?.episodes) && prev.episodes.length) {
+            row.episodes = prev.episodes;
+          }
+          addUnique(row);
+        });
+        const nextSig = deduped.map((i) => `${i.id}:${i.title}:${i.streamUrl || ''}:${(i.episodes || []).length}:${i.clicks || 0}`).join('|');
         saveCustomCatalog(deduped);
         CATALOG.length = 0;
         CATALOG.push(...deduped, ...(window.NOCTURNE_CATALOG || []));
@@ -2953,18 +2993,19 @@ ON CONFLICT (email) DO NOTHING;`;
     const admClearAllBtn = document.getElementById('admClearAllBtn');
     if (admClearAllBtn) {
       admClearAllBtn.addEventListener('click', async () => {
-        const toDelete = filteredCustom.map((c) => c.id);
-        toDelete.forEach((id) => {
-          const idx = CATALOG.findIndex((item) => item.id === id);
-          if (idx >= 0) CATALOG.splice(idx, 1);
-        });
-        const remaining = customItems.filter((c) => !toDelete.includes(c.id));
-        saveCustomCatalog(remaining);
-        if (adminListFilter === 'all') {
-          await supabaseRequest('cinevo_catalog?id=neq.__none__', { method: 'DELETE' });
-        } else {
-          await supabaseRequest(`cinevo_catalog?type=eq.${adminListFilter}`, { method: 'DELETE' });
+        if (!confirm('Supprimer tous les éléments affichés du catalogue ?')) return;
+        admClearAllBtn.disabled = true;
+        const delPath = adminListFilter === 'all'
+          ? 'cinevo_catalog?id=neq.__none__'
+          : `cinevo_catalog?type=eq.${adminListFilter}`;
+        const res = await supabaseRequestRaw(delPath, { method: 'DELETE' });
+        if (!res.ok) {
+          admClearAllBtn.disabled = false;
+          const msg = res.data?.message || res.errorText || 'Accès refusé';
+          alert(`Suppression impossible (${res.status}) : ${msg}`);
+          return;
         }
+        await syncCatalogFromSupabase();
         renderAdminPage();
       });
     }
@@ -3120,6 +3161,8 @@ ON CONFLICT (email) DO NOTHING;`;
 
     document.getElementById('adminAddMediaForm').addEventListener('submit', async (e) => {
       e.preventDefault();
+      const submitBtn = document.getElementById('admSubmitBtn');
+      if (submitBtn?.disabled) return;
       const type = document.getElementById('admType').value;
       const title = document.getElementById('admTitle').value.trim();
       const platformVal = document.getElementById('admPlatform')?.value || 'Cinevo Original';
@@ -3169,6 +3212,8 @@ ON CONFLICT (email) DO NOTHING;`;
         };
       }
 
+      if (submitBtn) submitBtn.disabled = true;
+      try {
       if (editingItemId) {
         const existingIdx = customItems.findIndex((c) => c.id === editingItemId);
         const existingItem = existingIdx >= 0 ? customItems[existingIdx] : CATALOG.find((c) => c.id === editingItemId);
@@ -3203,12 +3248,8 @@ ON CONFLICT (email) DO NOTHING;`;
         saveCustomCatalog(customItems);
         const catIdx = CATALOG.findIndex((c) => c.id === editingItemId);
         if (catIdx >= 0) CATALOG[catIdx] = updatedItem;
-        const { streamBackup: _omitB, episodes: _omitE, streamUrlVo: _omitVo, ...supabasePatch } = updatedItem;
-        const patchRes = await supabaseRequest(`cinevo_catalog?id=eq.${encodeURIComponent(editingItemId)}`, {
-          method: 'PATCH',
-          headers: { Prefer: 'return=representation' },
-          body: JSON.stringify(supabasePatch)
-        });
+        const { streamBackup: _omitB, streamUrlVo: _omitVo, ...supabasePatch } = updatedItem;
+        const patchRes = await supabaseCatalogWrite(`cinevo_catalog?id=eq.${encodeURIComponent(editingItemId)}`, 'PATCH', supabasePatch);
         if (!Array.isArray(patchRes) || !patchRes.length) {
           const oldId = editingItemId;
           const freshId = `custom-${Date.now()}`;
@@ -3218,10 +3259,7 @@ ON CONFLICT (email) DO NOTHING;`;
           saveCustomCatalog(customItems);
           const ki = CATALOG.findIndex((c) => c.id === oldId);
           if (ki >= 0) CATALOG[ki] = updatedItem;
-          await supabaseRequest('cinevo_catalog', {
-            method: 'POST',
-            body: JSON.stringify({ ...supabasePatch, id: freshId })
-          });
+          await supabaseCatalogWrite('cinevo_catalog', 'POST', { ...supabasePatch, id: freshId });
         }
         editingItemId = null;
         document.getElementById('admSuccessMsg').hidden = false;
@@ -3243,6 +3281,10 @@ ON CONFLICT (email) DO NOTHING;`;
           saveCustomCatalog(customItems);
           const catSeries = CATALOG.find((c) => c.id === sameSeries.id);
           if (catSeries) catSeries.episodes = eps;
+          await supabaseCatalogWrite(`cinevo_catalog?id=eq.${encodeURIComponent(sameSeries.id)}`, 'PATCH', {
+            episodes: eps,
+            streamUrl: sameSeries.streamUrl
+          });
           document.getElementById('admSuccessMsg').hidden = false;
           renderAdminPage();
           return;
@@ -3274,13 +3316,17 @@ ON CONFLICT (email) DO NOTHING;`;
       const updatedCustom = [newItem, ...customItems];
       saveCustomCatalog(updatedCustom);
       CATALOG.unshift(newItem);
-      const { streamBackup: _omitBackup, episodes: _omitEpisodes, streamUrlVo: _omitVo, ...supabaseItem } = newItem;
-      await supabaseRequest('cinevo_catalog', {
-        method: 'POST',
-        body: JSON.stringify(supabaseItem)
-      });
+      const { streamBackup: _omitBackup, streamUrlVo: _omitVo, ...supabaseItem } = newItem;
+      const postRes = await supabaseCatalogWrite('cinevo_catalog', 'POST', supabaseItem);
+      if (!postRes) {
+        alert('Erreur lors de la publication sur Supabase. Vérifiez vos droits d’écriture.');
+        return;
+      }
       document.getElementById('admSuccessMsg').hidden = false;
       renderAdminPage();
+      } finally {
+        if (submitBtn) submitBtn.disabled = false;
+      }
     });
 
     appRoot.querySelectorAll('[data-adm-check]').forEach((btn) => {
@@ -3340,7 +3386,13 @@ ON CONFLICT (email) DO NOTHING;`;
       btn.addEventListener('click', async () => {
         const id = btn.getAttribute('data-adm-del');
         btn.disabled = true;
-        await supabaseRequest(`cinevo_catalog?id=eq.${encodeURIComponent(id)}`, { method: 'DELETE' });
+        const res = await supabaseRequestRaw(`cinevo_catalog?id=eq.${encodeURIComponent(id)}`, { method: 'DELETE' });
+        if (!res.ok) {
+          btn.disabled = false;
+          const msg = res.data?.message || res.errorText || 'Accès refusé';
+          alert(`Suppression impossible (${res.status}) : ${msg}`);
+          return;
+        }
         await syncCatalogFromSupabase();
         renderAdminPage();
       });
