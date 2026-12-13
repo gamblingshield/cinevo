@@ -78,3 +78,10 @@ Le site et Android TV doivent d'abord basculer leurs lectures de catalogue vers 
 - La lecture reste volontairement indisponible : aucune URL vidéo privée n'est reconstruite ni utilisée comme solution de secours.
 - L'abonnement Realtime reste sur la table source uniquement pour déclencher une nouvelle lecture de la projection ; le client n'utilise pas les données d'événement pour construire le catalogue.
 - Vérification automatisée du JavaScript et test de chargement réel sur environnement restent à effectuer avant toute publication.
+
+
+## Mise à jour — Android TV, pairage QR (2026-12-13)
+
+- L'écran de connexion ne présente plus de QR/code temporaire qui reposait sur des accès directs à `cinevo_tv_codes` désormais refusés par RLS.
+- Le pairage QR est explicitement signalé comme temporairement désactivé ; la connexion e-mail/mot de passe reste disponible.
+- Aucun endpoint de pairage serveur n'est déployé à ce stade. Le pairage ne sera réactivé qu'après implémentation et tests d'un flux serveur authentifié.
