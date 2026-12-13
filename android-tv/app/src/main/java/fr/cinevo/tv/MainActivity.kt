@@ -2371,19 +2371,14 @@ private fun TvMaintenanceScreen(title: String, message: String) {
                 textAlign = TextAlign.Center
             )
             Row(
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.06f))
-                    .border(1.dp, Color.White.copy(alpha = 0.10f), CircleShape)
-                    .padding(horizontal = 18.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(Modifier.size(8.dp).clip(CircleShape).background(CinevoCrimson))
+                Box(Modifier.size(7.dp).clip(CircleShape).background(CinevoCrimson))
                 Text(
                     text = "INTERVENTION EN COURS",
                     color = Color(0xFFD7D2DC),
-                    fontSize = 12.sp,
+                    fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.sp
                 )
