@@ -34,7 +34,7 @@
   }
 
   function getMaintenanceApiBase() {
-    return String(window.CINEVO_MAINTENANCE_API || '').trim().replace(/\\/+$/, '');
+    return String(window.CINEVO_MAINTENANCE_API || '').trim().replace(/\/+$/, '');
   }
 
   async function fetchMaintenanceStatus() {
