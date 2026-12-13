@@ -209,6 +209,7 @@ fun CinevoTvApp(displayInfo: TvDisplayInfo) {
     val topNavFocusRequester = remember { FocusRequester() }
     val contentFocusRequester = remember { FocusRequester() }
     val scope = rememberCoroutineScope()
+    // Une version ayant atteint le seuil requis contourne automatiquement cette maintenance de mise à jour.
     val maintenanceRequired = maintenanceStatus?.let { status ->
         status.enabled && BuildConfig.VERSION_CODE < status.requiredVersionCode
     } ?: true
