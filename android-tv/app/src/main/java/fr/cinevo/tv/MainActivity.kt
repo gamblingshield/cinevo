@@ -209,6 +209,9 @@ fun CinevoTvApp(displayInfo: TvDisplayInfo) {
     val topNavFocusRequester = remember { FocusRequester() }
     val contentFocusRequester = remember { FocusRequester() }
     val scope = rememberCoroutineScope()
+    val maintenanceRequired = maintenanceStatus?.let { status ->
+        status.enabled && BuildConfig.VERSION_CODE < status.requiredVersionCode
+    } ?: true
 
     fun effectiveClicks(item: TvCatalogItem): Int {
         val local = clickCounts[item.id] ?: prefs.getInt("clicks_${item.id}", 0)
@@ -266,8 +269,8 @@ fun CinevoTvApp(displayInfo: TvDisplayInfo) {
         }
     }
 
-    LaunchedEffect(maintenanceChecked, maintenanceStatus?.enabled) {
-        if (!maintenanceChecked || maintenanceStatus?.enabled != false) return@LaunchedEffect
+    LaunchedEffect(maintenanceChecked, maintenanceRequired) {
+        if (!maintenanceChecked || maintenanceRequired) return@LaunchedEffect
         val current = session
         if (current != null) {
             if (activeProfile == null) activeProfile = profiles.firstOrNull()
@@ -289,9 +292,9 @@ fun CinevoTvApp(displayInfo: TvDisplayInfo) {
     }
 
     // Synchronisation temps réel instantanée via Supabase Realtime WebSocket
-    DisposableEffect(session?.email, session?.plan, maintenanceStatus?.enabled) {
+    DisposableEffect(session?.email, session?.plan, maintenanceRequired) {
         val current = session
-        val stopRealtime = if (maintenanceStatus?.enabled == false && current != null && current.isTvAllowed) {
+        val stopRealtime = if (!maintenanceRequired && current != null && current.isTvAllowed) {
             SupabaseClient.observeCatalogRealtime { fresh ->
                 catalog = fresh
             }
@@ -302,8 +305,8 @@ fun CinevoTvApp(displayInfo: TvDisplayInfo) {
     }
 
     // Vérification périodique du statut d'abonnement
-    LaunchedEffect(session?.email, maintenanceStatus?.enabled) {
-        if (maintenanceStatus?.enabled != false) return@LaunchedEffect
+    LaunchedEffect(session?.email, maintenanceRequired) {
+        if (maintenanceRequired) return@LaunchedEffect
         val email = session?.email ?: return@LaunchedEffect
         while (true) {
             delay(30_000)
@@ -322,7 +325,7 @@ fun CinevoTvApp(displayInfo: TvDisplayInfo) {
     Box(modifier = Modifier.fillMaxSize().background(CinevoBg)) {
         when {
             !maintenanceChecked -> TvStreamIntroSplash()
-            maintenanceStatus?.enabled == true -> {
+            maintenanceRequired -> {
                 BackHandler { }
                 TvMaintenanceScreen(
                     title = maintenanceStatus!!.title,
@@ -2351,7 +2354,7 @@ private fun TvMaintenanceScreen(title: String, message: String) {
                     .clip(RoundedCornerShape(24.dp))
             )
             Text(
-                text = "CINEVO • INFORMATION",
+                text = "CINEVO TV • INFORMATION",
                 color = Color(0xFFE98A91),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.ExtraBold,
@@ -2370,6 +2373,14 @@ private fun TvMaintenanceScreen(title: String, message: String) {
                 fontSize = 18.sp,
                 lineHeight = 28.sp,
                 textAlign = TextAlign.Center
+            )
+            Text(
+                text = "Une mise à jour importante de Cinevo TV est en cours. Pour retrouver l’accès à l’application, cliquez sur « Rechercher une mise à jour », puis téléchargez et installez la nouvelle version. Une fois l’installation terminée, relancez Cinevo TV. L’accès sera automatiquement rétabli avec la version requise.",
+                color = Color.White,
+                fontSize = 17.sp,
+                lineHeight = 25.sp,
+                textAlign = TextAlign.Center,
+                fontWeight = FontWeight.Medium
             )
             Row(
                 modifier = Modifier
