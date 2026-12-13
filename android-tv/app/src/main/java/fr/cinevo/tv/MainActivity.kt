@@ -220,47 +220,55 @@ fun CinevoTvApp(displayInfo: TvDisplayInfo) {
     fun startMaintenanceUpdate() {
         if (maintenanceUpdating) return
         maintenanceUpdating = true
-        maintenanceUpdateStatus = "Recherche de mise à jour…"
+        maintenanceUpdateStatus = "Diagnostic : vérification du serveur…"
         scope.launch {
-            val update = SupabaseClient.checkAppUpdate(BuildConfig.VERSION_CODE)
-            if (update == null) {
-                maintenanceUpdateStatus = "Cinevo TV est déjà à jour"
-                maintenanceUpdating = false
-                return@launch
-            }
-            maintenanceUpdateStatus = "Téléchargement v${update.versionName}…"
-            val apkFile = File(context.cacheDir, "updates/CinevoTV.apk")
-            val ok = SupabaseClient.downloadUpdateApk(update.apkUrl, apkFile)
-            if (!ok) {
-                maintenanceUpdateStatus = "Échec du téléchargement. Réessayez."
-                maintenanceUpdating = false
-                return@launch
-            }
-            maintenanceUpdateStatus = "Ouverture de l’installation…"
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !context.packageManager.canRequestPackageInstalls()) {
-                maintenanceUpdateStatus = "Autorisez l’installation pour Cinevo TV, puis réessayez."
-                runCatching {
-                    context.startActivity(
-                        Intent(
-                            Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                            Uri.parse("package:${context.packageName}")
-                        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    )
+            try {
+                val updateResult = SupabaseClient.checkAppUpdate(BuildConfig.VERSION_CODE)
+                val update = updateResult.getOrElse { error ->
+                    maintenanceUpdateStatus = "ERREUR VÉRIFICATION : ${error.message ?: "connexion impossible"}"
+                    return@launch
                 }
-                maintenanceUpdating = false
-                return@launch
-            }
-            runCatching {
+                if (update == null) {
+                    maintenanceUpdateStatus = "Aucune mise à jour proposée. Version installée : ${BuildConfig.VERSION_NAME} (code ${BuildConfig.VERSION_CODE})."
+                    return@launch
+                }
+
+                maintenanceUpdateStatus = "Mise à jour trouvée : v${update.versionName} (code ${update.versionCode}). Téléchargement…"
+                val apkFile = File(context.cacheDir, "updates/CinevoTV.apk")
+                val ok = SupabaseClient.downloadUpdateApk(update.apkUrl, apkFile)
+                if (!ok) {
+                    maintenanceUpdateStatus = "ERREUR TÉLÉCHARGEMENT : fichier inaccessible ou incomplet. Réessayez."
+                    return@launch
+                }
+                maintenanceUpdateStatus = "Téléchargement OK (${apkFile.length() / 1024} Ko). Préparation de l’installation…"
+
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !context.packageManager.canRequestPackageInstalls()) {
+                    maintenanceUpdateStatus = "AUTORISATION REQUISE : autorisez l’installation de Cinevo TV, puis revenez ici et réessayez."
+                    runCatching {
+                        context.startActivity(
+                            Intent(
+                                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                Uri.parse("package:${context.packageName}")
+                            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
+                    }.onFailure { error ->
+                        maintenanceUpdateStatus = "Impossible d’ouvrir les paramètres d’autorisation : ${error.message}"
+                    }
+                    return@launch
+                }
+
                 val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", apkFile)
                 val installIntent = Intent(Intent.ACTION_VIEW).apply {
                     setDataAndType(uri, "application/vnd.android.package-archive")
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
                 context.startActivity(installIntent)
-            }.onFailure {
-                maintenanceUpdateStatus = "Impossible d’ouvrir l’installateur Android."
+                maintenanceUpdateStatus = "INSTALLATEUR ANDROID OUVERT — confirmez l’installation à l’écran."
+            } catch (error: Exception) {
+                maintenanceUpdateStatus = "ERREUR BOUTON : ${error.javaClass.simpleName} — ${error.message ?: "cause inconnue"}"
+            } finally {
+                maintenanceUpdating = false
             }
-            maintenanceUpdating = false
         }
     }
 
@@ -2435,6 +2443,13 @@ private fun TvMaintenanceScreen(
                     letterSpacing = 1.sp
                 )
             }
+            Text(
+                text = "VERSION INSTALLÉE : ${BuildConfig.VERSION_NAME} • CODE ${BuildConfig.VERSION_CODE}",
+                color = CinevoMuted,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium,
+                textAlign = TextAlign.Center
+            )
             Button(
                 onClick = onUpdate,
                 enabled = !updating,
@@ -2450,7 +2465,7 @@ private fun TvMaintenanceScreen(
                 modifier = Modifier.wrapContentWidth().height(40.dp)
             ) {
                 Text(
-                    text = if (updating) "MISE À JOUR…" else "METTRE À JOUR CINEVO TV",
+                    text = if (updating) "DIAGNOSTIC EN COURS…" else "VÉRIFIER / METTRE À JOUR",
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 0.35.sp,
