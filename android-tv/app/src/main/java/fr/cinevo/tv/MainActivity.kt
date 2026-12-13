@@ -1648,11 +1648,11 @@ fun TvSettingsScreen(
                     }
                 },
                 colors = ButtonDefaults.colors(containerColor = Color.White.copy(alpha = 0.10f), focusedContainerColor = Color.White, contentColor = Color.White, focusedContentColor = CinevoBg),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
                 modifier = Modifier
-                    .widthIn(max = 300.dp)
-                    .height(44.dp)
-            ) { Text("Rechercher une mise à jour", fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
+                    .width(240.dp)
+                    .height(38.dp)
+            ) { Text("Rechercher une mise à jour", fontSize = 11.sp, fontWeight = FontWeight.SemiBold) }
             if (updateStatus != null) Text(updateStatus!!, color = CinevoGold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             if (networkResult != null) Text(networkResult!!, color = CinevoGreen, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             if (actionFeedback != null) Text(actionFeedback!!, color = CinevoGold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
