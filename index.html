@@ -12,7 +12,7 @@
   <meta name="keywords" content="Cinevo, Cinevo TV+, streaming Cinevo, films streaming, séries streaming, cinéma en ligne" />
   <meta name="robots" content="index, follow, max-image-preview:large" />
   <link rel="canonical" href="https://gamblingshield.github.io/cinevo/" />
-  <meta name="theme-color" content="#070607" />
+  <meta name="theme-color" content="#050608" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Cinevo" />
   <meta property="og:title" content="Cinevo — Cinéma &amp; Séries en Streaming" />
@@ -51,7 +51,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Oswald:wght@500;700&family=Outfit:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
   <noscript><link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Oswald:wght@500;700&family=Outfit:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap" rel="stylesheet" /></noscript>
-  <link rel="stylesheet" href="css/styles.css?v=73" />
+  <link rel="stylesheet" href="css/styles.css?v=77" />
 
   <!-- =======================================================================
        RÉGIE PUBLICITAIRE (Google AdSense / Google IMA SDK)
@@ -91,55 +91,82 @@
   <!-- Ambient Burgundy Atmospheric Glow -->
   <div class="ambient-backdrop" aria-hidden="true"></div>
 
+  <!-- Sidebar Backdrop (Mobile) -->
+  <div id="sidebarBackdrop" class="sidebar-backdrop"></div>
+
+  <!-- Fixed Left Sidebar (Lunew Layout) -->
+  <aside id="sidebar" class="lunew-sidebar" aria-label="Menu latéral">
+    <a href="#accueil" class="brand-logo sidebar-logo" data-nav="accueil" aria-label="Cinevo Accueil">
+      <span class="logo-text"><span class="logo-accent">C</span>inevo</span>
+    </a>
+
+    <nav class="sidebar-nav" aria-label="Navigation principale">
+      <p class="nav-label">Parcourir</p>
+      <a href="#accueil" class="nav-link sidebar-link active" data-nav="accueil">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"></path><path d="M5.5 10v9.5h13V10"></path><path d="M10 19.5v-6h4v6"></path></svg>
+        <span>Accueil</span>
+      </a>
+      <a href="#films" class="nav-link sidebar-link" data-nav="films">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2"></rect><path d="M3.5 9h17M8 5v4M16 5v4"></path></svg>
+        <span>Films</span>
+      </a>
+      <a href="#series" class="nav-link sidebar-link" data-nav="series">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8.5" width="18" height="12" rx="2"></rect><path d="M6 5h12M9 2.5h6"></path></svg>
+        <span>Séries</span>
+      </a>
+
+      <p class="nav-label">Pour toi</p>
+      <a href="#favoris" class="nav-link sidebar-link" data-nav="favoris">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.3S3.5 15.4 3.5 9.6C3.5 6.5 5.9 4.3 8.6 4.3c1.6 0 3 .8 3.9 2.1.9-1.3 2.3-2.1 3.9-2.1 2.7 0 5.1 2.2 5.1 5.3 0 5.8-8.5 10.7-8.5 10.7Z"></path></svg>
+        <span>Favoris</span>
+      </a>
+    </nav>
+
+    <div class="sidebar-foot">
+      <button type="button" class="sidebar-foot-btn" id="sidebarPlansBtn">
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.4 5.6L20 9.3l-4.3 3.9L17 19l-5-3-5 3 1.3-5.8L4 9.3l5.6-.7z"></path></svg>
+        <span>Offres &amp; Abonnements</span>
+      </button>
+    </div>
+  </aside>
+
   <!-- Navigation Header -->
   <header class="site-header" id="siteHeader">
     <div class="header-inner">
       <div class="header-left">
-        <a href="#accueil" class="brand-logo" data-nav="accueil" aria-label="Cinevo Accueil">
+        <button class="icon-btn mobile-menu-btn" id="mobileMenuBtn" aria-label="Ouvrir le menu" aria-expanded="false">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round">
+            <line x1="4" y1="6.5" x2="20" y2="6.5"></line>
+            <line x1="4" y1="12" x2="20" y2="12"></line>
+            <line x1="4" y1="17.5" x2="20" y2="17.5"></line>
+          </svg>
+        </button>
+
+        <a href="#accueil" class="brand-logo logo-mobile" data-nav="accueil" aria-label="Cinevo Accueil">
           <span class="logo-text"><span class="logo-accent">C</span>inevo</span>
         </a>
 
-        <nav class="main-nav" aria-label="Navigation principale">
-          <a href="#accueil" class="nav-link active" data-nav="accueil">ACCUEIL</a>
-          <a href="#films" class="nav-link" data-nav="films">FILMS</a>
-          <a href="#series" class="nav-link" data-nav="series">SÉRIES</a>
-          <a href="#favoris" class="nav-link" data-nav="favoris">FAVORIS</a>
-        </nav>
-      </div>
-
-      <div class="header-right">
-        <div class="netflix-search" id="netflixSearch">
+        <div class="netflix-search lunew-search is-open" id="netflixSearch">
           <button class="netflix-search-trigger" id="searchToggleBtn" aria-label="Rechercher un film ou une série" title="Rechercher">
-            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <circle cx="11" cy="11" r="8"></circle>
               <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
             </svg>
           </button>
-          <input type="text" id="searchInput" class="netflix-search-input" placeholder="Titres, genres, réalisateurs..." autocomplete="off" />
-          <button class="netflix-search-clear" id="searchCloseBtn" aria-label="Fermer la recherche" hidden>✕</button>
+          <input type="text" id="searchInput" class="netflix-search-input" placeholder="Rechercher un titre..." autocomplete="off" />
+          <button class="netflix-search-clear" id="searchCloseBtn" aria-label="Effmer la recherche" hidden>✕</button>
         </div>
+      </div>
 
+      <div class="header-right">
         <div id="authHeaderSlot">
           <button class="btn btn-primary btn-sm" id="headerLoginBtn">Connexion</button>
         </div>
-
-        <button class="icon-btn mobile-menu-btn" id="mobileMenuBtn" aria-label="Menu" aria-expanded="false">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-            <line x1="3" y1="6" x2="21" y2="6"></line>
-            <line x1="3" y1="12" x2="21" y2="12"></line>
-            <line x1="3" y1="18" x2="21" y2="18"></line>
-          </svg>
-        </button>
       </div>
     </div>
 
-    <!-- Mobile Navigation Drawer -->
-    <div class="mobile-nav-drawer" id="mobileNavDrawer" hidden>
-      <a href="#accueil" class="mobile-nav-link active" data-nav="accueil">Accueil</a>
-      <a href="#films" class="mobile-nav-link" data-nav="films">Films</a>
-      <a href="#series" class="mobile-nav-link" data-nav="series">Séries</a>
-      <a href="#favoris" class="mobile-nav-link" data-nav="favoris">Favoris</a>
-    </div>
+    <!-- Mobile Navigation Drawer (compat) -->
+    <div class="mobile-nav-drawer" id="mobileNavDrawer" hidden></div>
   </header>
 
   <!-- Live Search Results Drawer (below navbar when typing) -->
@@ -172,6 +199,26 @@
     </div>
   </footer>
 
+  <!-- Mobile Bottom Tabbar (Lunew) -->
+  <nav id="tabbar" class="lunew-tabbar" aria-label="Navigation rapide">
+    <a href="#accueil" class="nav-link active" data-nav="accueil">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"></path><path d="M5.5 10v9.5h13V10"></path><path d="M10 19.5v-6h4v6"></path></svg>
+      <span>Accueil</span>
+    </a>
+    <a href="#films" class="nav-link" data-nav="films">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2"></rect><path d="M3.5 9h17M8 5v4M16 5v4"></path></svg>
+      <span>Films</span>
+    </a>
+    <a href="#series" class="nav-link" data-nav="series">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8.5" width="18" height="12" rx="2"></rect><path d="M6 5h12M9 2.5h6"></path></svg>
+      <span>Séries</span>
+    </a>
+    <a href="#favoris" class="nav-link" data-nav="favoris">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.3S3.5 15.4 3.5 9.6C3.5 6.5 5.9 4.3 8.6 4.3c1.6 0 3 .8 3.9 2.1.9-1.3 2.3-2.1 3.9-2.1 2.7 0 5.1 2.2 5.1 5.3 0 5.8-8.5 10.7-8.5 10.7Z"></path></svg>
+      <span>Favoris</span>
+    </a>
+  </nav>
+
   <!-- Modal / Overlay Root (Program Details, Auth Gate, Plan Selection, Player) -->
   <div id="modalRoot"></div>
 
@@ -186,6 +233,6 @@
 
   <script defer src="https://cdn.jsdelivr.net/npm/hls.js@1.5.18/dist/hls.min.js"></script>
   <script defer src="js/data.js?v=42"></script>
-  <script defer src="js/app.js?v=78"></script>
+  <script defer src="js/app.js?v=79"></script>
 </body>
 </html>

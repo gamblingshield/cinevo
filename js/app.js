@@ -695,9 +695,26 @@ ON CONFLICT (email) DO NOTHING;`;
   });
 
   mobileMenuBtn.addEventListener('click', () => {
-    const isHidden = mobileNavDrawer.hidden;
-    mobileNavDrawer.hidden = !isHidden;
-    mobileMenuBtn.setAttribute('aria-expanded', String(isHidden));
+    const isOpen = !document.body.classList.contains('sidebar-open');
+    document.body.classList.toggle('sidebar-open', isOpen);
+    mobileMenuBtn.setAttribute('aria-expanded', String(isOpen));
+  });
+
+  document.getElementById('sidebarBackdrop')?.addEventListener('click', () => {
+    document.body.classList.remove('sidebar-open');
+    mobileMenuBtn.setAttribute('aria-expanded', 'false');
+  });
+
+  document.getElementById('sidebar')?.addEventListener('click', (e) => {
+    if (e.target.closest('[data-nav], button')) {
+      document.body.classList.remove('sidebar-open');
+      mobileMenuBtn.setAttribute('aria-expanded', 'false');
+    }
+  });
+
+  document.getElementById('sidebarPlansBtn')?.addEventListener('click', (e) => {
+    e.preventDefault();
+    openPlansModal();
   });
 
   document.getElementById('footerPlansLink').addEventListener('click', (e) => {
@@ -1411,10 +1428,22 @@ ON CONFLICT (email) DO NOTHING;`;
 
     const controlsHtml = heroItems.length > 1
       ? `
-        <button type="button" class="hero-nav-btn hero-nav-prev" data-hero-prev aria-label="Précédent">‹</button>
-        <button type="button" class="hero-nav-btn hero-nav-next" data-hero-next aria-label="Suivant">›</button>
-        <div class="hero-dots" aria-label="Diaporama">
-          ${heroItems.map((_, idx) => `<button type="button" class="hero-dot ${idx === 0 ? 'is-active' : ''}" data-hero-dot="${idx}" aria-label="Programme ${idx + 1}"></button>`).join('')}
+        <div class="hero-next" aria-label="À suivre">
+          <div class="hero-next-head">
+            <span>À suivre</span>
+            <div class="hero-progress"></div>
+          </div>
+          <div class="hero-rail">
+            ${heroItems.map((item, idx) => {
+              const thumbImg = item.poster || item.backdrop || 'assets/posters/hero-eclipse.jpg';
+              return `
+                <button type="button" class="hero-thumb ${idx === 0 ? 'is-active' : ''}" data-hero-dot="${idx}" aria-label="Afficher ${escapeHtml(item.title)}">
+                  <img src="${escapeHtml(thumbImg)}" alt="" loading="lazy" />
+                  <small>${escapeHtml(item.title)}</small>
+                </button>
+              `;
+            }).join('')}
+          </div>
         </div>
       `
       : '';

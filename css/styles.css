@@ -4,27 +4,27 @@
    ========================================================================== */
 
 :root {
-  --bg-obsidian: #070607;
-  --bg-charcoal: #0d0c0e;
-  --bg-surface: #131216;
-  --bg-elevated: #1b1920;
-  --bg-glass: rgba(16, 14, 18, 0.84);
+  --bg-obsidian: #050608;
+  --bg-charcoal: #0b0c10;
+  --bg-surface: #13161f;
+  --bg-elevated: #1b1f2c;
+  --bg-glass: rgba(11, 12, 16, 0.86);
 
-  --burgundy-deep: #3a070d;
-  --burgundy-mid: #6d0d17;
-  --burgundy-glow: rgba(185, 22, 34, 0.28);
+  --burgundy-deep: #240812;
+  --burgundy-mid: #5a0f20;
+  --burgundy-glow: rgba(229, 9, 20, 0.22);
 
-  --crimson: #e01b24;
-  --crimson-hover: #f22933;
-  --crimson-soft: rgba(224, 27, 36, 0.16);
-  --crimson-border: rgba(224, 27, 36, 0.45);
+  --crimson: #e50914;
+  --crimson-hover: #f41b26;
+  --crimson-soft: rgba(229, 9, 20, 0.16);
+  --crimson-border: rgba(255, 255, 255, 0.28);
 
-  --text-primary: #f7f6f9;
-  --text-secondary: #b4b0be;
-  --text-muted: #767282;
+  --text-primary: #f5f7fa;
+  --text-secondary: #a1a8b8;
+  --text-muted: #6c7486;
 
   --border-subtle: rgba(255, 255, 255, 0.08);
-  --border-hover: rgba(255, 255, 255, 0.18);
+  --border-hover: rgba(255, 255, 255, 0.22);
 
   --font-display: 'Outfit', system-ui, -apple-system, sans-serif;
   --font-numeral: 'Oswald', 'Bebas Neue', 'Outfit', sans-serif;
@@ -3588,4 +3588,513 @@ body.tv-lite :focus-visible {
 
 .modal-backdrop:has(.player-modal.is-mini) .player-modal.is-mini {
   pointer-events: auto;
+}
+
+/* ==========================================================================
+   CINEVO LUNEW UI — Sidebar + Header Recherche + Hero "À suivre" + Tabbar
+   ========================================================================== */
+:root {
+  --sidebar-w: 236px;
+  --header-h: 68px;
+}
+
+html,
+body {
+  background: #050608 !important;
+  color: #f5f7fa;
+}
+
+.ambient-backdrop {
+  display: none !important;
+}
+
+/* Fixed Left Sidebar */
+.lunew-sidebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: var(--sidebar-w);
+  background: #080a0e;
+  border-right: 1px solid rgba(255, 255, 255, 0.06);
+  padding: 1.25rem 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  z-index: 60;
+  transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sidebar-logo {
+  padding: 0.25rem 0.65rem 0.5rem;
+}
+
+.sidebar-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 0.28rem;
+  flex: 1;
+  overflow-y: auto;
+}
+
+.nav-label {
+  font-family: var(--font-display);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #6c7486;
+  padding: 0.9rem 0.7rem 0.35rem;
+}
+
+.sidebar-link {
+  display: flex;
+  align-items: center;
+  gap: 0.78rem;
+  padding: 0.62rem 0.78rem;
+  border-radius: 10px;
+  font-family: var(--font-body);
+  font-size: 0.9rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: #a1a8b8;
+  transition: background 0.18s ease, color 0.18s ease;
+}
+
+.sidebar-link::after {
+  display: none !important;
+}
+
+.sidebar-link:hover {
+  background: rgba(255, 255, 255, 0.05);
+  color: #ffffff;
+}
+
+.sidebar-link.active {
+  background: rgba(229, 9, 20, 0.14);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.sidebar-link.active svg {
+  color: #e50914;
+}
+
+.sidebar-foot {
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  padding-top: 0.85rem;
+}
+
+.sidebar-foot-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.72rem;
+  padding: 0.62rem 0.78rem;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.03);
+  color: #d6dbe6;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease;
+}
+
+.sidebar-foot-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.sidebar-backdrop {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.65);
+  backdrop-filter: blur(4px);
+  z-index: 55;
+}
+
+/* Top Header */
+.site-header {
+  left: var(--sidebar-w);
+  height: var(--header-h);
+  background: rgba(5, 6, 8, 0.82) !important;
+  backdrop-filter: blur(18px) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06) !important;
+}
+
+.site-header.scrolled {
+  background: rgba(5, 6, 8, 0.96) !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65);
+}
+
+.header-inner {
+  max-width: none;
+  height: var(--header-h);
+  padding: 0 1.65rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  flex: 1;
+  min-width: 0;
+}
+
+.logo-mobile {
+  display: none;
+}
+
+.mobile-menu-btn {
+  display: none;
+}
+
+.lunew-search {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  width: 100%;
+  max-width: 420px;
+  background: #13161f;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 999px;
+  padding: 0.35rem 0.85rem;
+}
+
+.lunew-search:focus-within {
+  border-color: rgba(255, 255, 255, 0.24);
+  background: #181c28;
+}
+
+.lunew-search .netflix-search-trigger {
+  position: static;
+  width: auto;
+  height: auto;
+  border: none;
+  background: transparent;
+  color: #8a92a6;
+  padding: 0;
+}
+
+.lunew-search .netflix-search-input {
+  width: 100% !important;
+  opacity: 1 !important;
+  pointer-events: auto !important;
+  padding: 0.22rem 0 !important;
+  background: transparent !important;
+  border: none !important;
+  color: #f5f7fa !important;
+  font-size: 0.88rem;
+}
+
+/* Main Content & Footer offset for Desktop Sidebar */
+#appRoot,
+.site-footer {
+  margin-left: var(--sidebar-w);
+}
+
+.search-overlay {
+  left: var(--sidebar-w);
+}
+
+/* Hero Lunew avec panneau "À suivre" à droite */
+.hero-section {
+  position: relative;
+  min-height: clamp(390px, 56vh, 490px);
+  padding: calc(var(--header-h) + 1.5rem) 2rem 2.2rem;
+  background: #050608;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 2rem;
+}
+
+.netflix-subbar + .hero-section {
+  min-height: clamp(290px, 40vh, 360px);
+  padding: 1.4rem 2rem 1.8rem;
+}
+
+.hero-slide {
+  padding: calc(var(--header-h) + 1.5rem) 2rem 2.2rem;
+  align-items: flex-end;
+}
+
+.netflix-subbar + .hero-section .hero-slide {
+  padding: 1.4rem 2rem 1.8rem;
+}
+
+.hero-vignette {
+  background:
+    linear-gradient(90deg, #050608 0%, rgba(5, 6, 8, 0.86) 36%, rgba(5, 6, 8, 0.28) 72%, rgba(5, 6, 8, 0.45) 100%),
+    linear-gradient(180deg, rgba(5, 6, 8, 0.25) 0%, transparent 45%, rgba(5, 6, 8, 0.78) 84%, #050608 100%) !important;
+}
+
+.hero-inner {
+  max-width: 560px;
+}
+
+.hero-title {
+  font-size: clamp(1.9rem, 3.6vw, 2.95rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.06;
+}
+
+.hero-actions .btn-primary {
+  background: #ffffff;
+  color: #050608;
+  border: none;
+  border-radius: 10px;
+  font-weight: 700;
+  padding: 0.7rem 1.45rem;
+}
+
+.hero-actions .btn-primary:hover {
+  background: #e7ebf2;
+}
+
+.hero-actions .btn-secondary,
+.hero-actions .btn-ghost {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 10px;
+  font-weight: 600;
+  padding: 0.7rem 1.35rem;
+  backdrop-filter: blur(10px);
+}
+
+.hero-actions .btn-secondary:hover,
+.hero-actions .btn-ghost:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+/* Panneau "À suivre" à droite du Hero (Lunew) */
+.hero-next {
+  position: relative;
+  z-index: 5;
+  margin-left: auto;
+  align-self: flex-end;
+  width: min(360px, 38vw);
+  background: rgba(11, 12, 16, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 14px;
+  padding: 0.75rem;
+  backdrop-filter: blur(14px);
+}
+
+.hero-next-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.55rem;
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #a1a8b8;
+}
+
+.hero-progress {
+  flex: 1;
+  height: 2px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+  position: relative;
+}
+
+.hero-progress::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: #e50914;
+}
+
+.hero-rail {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(64px, 1fr));
+  gap: 0.5rem;
+}
+
+.hero-thumb {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  background: transparent;
+  border: 2px solid transparent;
+  border-radius: 8px;
+  padding: 0;
+  cursor: pointer;
+  text-align: left;
+  overflow: hidden;
+  transition: border-color 0.18s ease, transform 0.18s ease;
+}
+
+.hero-thumb img {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 6px;
+}
+
+.hero-thumb small {
+  font-size: 0.7rem;
+  color: #a1a8b8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 0 0.15rem 0.15rem;
+}
+
+.hero-thumb.is-active,
+.hero-thumb:hover {
+  border-color: #ffffff;
+  transform: translateY(-2px);
+}
+
+.hero-thumb.is-active small {
+  color: #ffffff;
+  font-weight: 600;
+}
+
+/* Catalogue & Cartes Lunew */
+.catalog-container {
+  max-width: none;
+  padding: 1rem 2rem 3rem;
+}
+
+.netflix-subbar {
+  max-width: none;
+  background: #050608;
+  padding: calc(var(--header-h) + 1rem) 2rem 0.5rem;
+}
+
+.carousel-track {
+  padding: 10px 4px 16px;
+}
+
+.row-title {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: #f5f7fa;
+}
+
+.poster-card {
+  flex: 0 0 clamp(140px, 13vw, 180px);
+  width: clamp(140px, 13vw, 180px);
+}
+
+.poster-frame {
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #13161f;
+  transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+}
+
+.poster-card:hover .poster-frame {
+  transform: translateY(-4px);
+  border-color: rgba(255, 255, 255, 0.35);
+  box-shadow: 0 16px 32px rgba(0, 0, 0, 0.8);
+}
+
+.poster-title {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: #f5f7fa;
+}
+
+.poster-meta {
+  font-size: 0.76rem;
+  color: #8a92a6;
+}
+
+.modal-card {
+  background: #0b0c10;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 14px;
+}
+
+.site-footer {
+  background: #050608;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+/* Mobile Bottom Tabbar */
+.lunew-tabbar {
+  display: none;
+}
+
+@media (max-width: 1023px) {
+  .lunew-sidebar {
+    transform: translateX(-100%);
+  }
+  body.sidebar-open .lunew-sidebar {
+    transform: translateX(0);
+  }
+  body.sidebar-open .sidebar-backdrop {
+    display: block;
+  }
+  .site-header {
+    left: 0;
+  }
+  .mobile-menu-btn,
+  .logo-mobile {
+    display: inline-flex;
+  }
+  #appRoot,
+  .site-footer,
+  .search-overlay {
+    margin-left: 0;
+    left: 0;
+  }
+  .hero-next {
+    display: none;
+  }
+}
+
+@media (max-width: 767px) {
+  .lunew-tabbar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 60px;
+    background: rgba(8, 10, 14, 0.94);
+    backdrop-filter: blur(16px);
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    z-index: 58;
+  }
+  .lunew-tabbar .nav-link {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.2rem;
+    font-size: 0.68rem;
+    color: #8a92a6;
+    padding: 0;
+  }
+  .lunew-tabbar .nav-link::after {
+    display: none !important;
+  }
+  .lunew-tabbar .nav-link.active {
+    color: #ffffff;
+  }
+  .lunew-tabbar .nav-link.active svg {
+    color: #e50914;
+  }
+  .site-footer {
+    padding-bottom: 4.5rem;
+  }
 }
