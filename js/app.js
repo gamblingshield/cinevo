@@ -363,20 +363,6 @@
     }
   }
 
-  async function hashPassword(pwd) {
-    try {
-      if (window.crypto?.subtle) {
-        const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(pwd));
-        return Array.from(new Uint8Array(buf))
-          .map((b) => b.toString(16).padStart(2, '0'))
-          .join('');
-      }
-    } catch {
-      // Fallback if subtle crypto unavailable
-    }
-    return `h_${btoa(pwd)}`;
-  }
-
   const STORAGE_KEY = 'nocturne_user_v1';
   const ACCOUNTS_KEY = 'nocturne_accounts_v1';
   const TRACKER_KEY = 'nocturne_tracker_v1';
@@ -2590,7 +2576,6 @@
         return;
       }
 
-      const pwdHash = await hashPassword(password);
       const sb = getSupabaseConfig();
       const accounts = loadAccounts();
       const existing = accounts.find((a) => a.email.toLowerCase() === email);
