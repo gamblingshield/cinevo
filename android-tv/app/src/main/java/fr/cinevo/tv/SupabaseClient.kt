@@ -209,10 +209,16 @@ object SupabaseClient {
             Result.success(TvUserSession(cleanEmail, name, plan, plan == "ultra", accessToken = accessToken))
         }
 
-    suspend fun fetchMemberPlan(email: String): String? = withContext(Dispatchers.IO) {
+    suspend fun fetchMemberPlan(email: String, accessToken: String): String? = withContext(Dispatchers.IO) {
         val cleanEmail = email.trim().lowercase()
+        if (accessToken.isBlank()) return@withContext null
         val encoded = URLEncoder.encode(cleanEmail, "UTF-8")
-        val memberRes = request("GET", "$baseUrl/rest/v1/cinevo_members?email=eq.$encoded&select=plan", null)
+        val memberRes = request(
+            "GET",
+            "$baseUrl/rest/v1/cinevo_members?email=eq.$encoded&select=plan",
+            null,
+            bearerToken = accessToken
+        )
         if (memberRes.first in 200..299) {
             val arr = JSONArray(memberRes.second)
             if (arr.length() > 0) return@withContext arr.getJSONObject(0).optString("plan", null)
