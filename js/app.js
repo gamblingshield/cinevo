@@ -48,10 +48,17 @@
       headers.Authorization = `Bearer ${sb.key}`;
     }
     try {
-      const res = await fetch(`${sb.url}/rest/v1/${path}`, {
+      let res = await fetch(`${sb.url}/rest/v1/${path}`, {
         ...options,
         headers
       });
+      if (res.status === 401 && state.user?.refreshToken) {
+        const refreshedToken = await refreshSupabaseSession();
+        if (refreshedToken) {
+          headers.Authorization = `Bearer ${refreshedToken}`;
+          res = await fetch(`${sb.url}/rest/v1/${path}`, { ...options, headers });
+        }
+      }
       const text = await res.text();
       let data = null;
       try { data = text ? JSON.parse(text) : null; } catch { data = null; }
@@ -253,7 +260,7 @@
       role: account.role || 'member',
       plan: account.plan || 'free'
     };
-    const accessToken = state.user?.accessToken;
+    const accessToken = (await refreshSupabaseSession()) || state.user?.accessToken;
     if (!accessToken) return false;
     const hdrs = {
       apikey: sb.key,
@@ -284,7 +291,7 @@
 
   async function syncMembersFromSupabase() {
     const sb = getSupabaseConfig();
-    const accessToken = state.user?.accessToken;
+    const accessToken = (await refreshSupabaseSession()) || state.user?.accessToken;
     if (!sb || !accessToken) return;
     try {
       const res = await fetch(`${sb.url}/rest/v1/cinevo_members?select=*&order=created_at.desc`, {
@@ -557,6 +564,31 @@
       // Ignore storage quota errors
     }
     renderAuthHeader();
+  }
+
+  async function refreshSupabaseSession() {
+    const sb = getSupabaseConfig();
+    const refreshToken = state.user?.refreshToken;
+    if (!sb || !refreshToken) return null;
+    try {
+      const res = await fetch(`${sb.url}/auth/v1/token?grant_type=refresh_token`, {
+        method: 'POST',
+        headers: { apikey: sb.key, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refresh_token: refreshToken })
+      });
+      if (!res.ok) return null;
+      const data = await res.json();
+      if (!data?.access_token) return null;
+      state.user = {
+        ...state.user,
+        accessToken: data.access_token,
+        refreshToken: data.refresh_token || refreshToken
+      };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state.user));
+      return data.access_token;
+    } catch {
+      return null;
+    }
   }
 
   const appRoot = document.getElementById('appRoot');
