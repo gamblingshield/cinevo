@@ -85,3 +85,12 @@ Le site et Android TV doivent d'abord basculer leurs lectures de catalogue vers 
 - L'écran de connexion ne présente plus de QR/code temporaire qui reposait sur des accès directs à `cinevo_tv_codes` désormais refusés par RLS.
 - Le pairage QR est explicitement signalé comme temporairement désactivé ; la connexion e-mail/mot de passe reste disponible.
 - Aucun endpoint de pairage serveur n'est déployé à ce stade. Le pairage ne sera réactivé qu'après implémentation et tests d'un flux serveur authentifié.
+
+
+## Mise à jour — écritures web et lectures explicites (2026-12-13)
+
+- Synchronisation des membres : projection explicite `email,name,role,plan,created_at`, au lieu de `select=*`.
+- Synchronisation des bannières : colonnes explicitement listées.
+- Écritures administrateur du catalogue : liste blanche de métadonnées uniquement ; les champs de lecture (URL, épisodes et variantes) sont écartés avant tout appel REST.
+- Les accès de lecture du catalogue restent dirigés vers `cinevo_catalog_public`.
+- Validation CI lancée sur le commit de cette mise à jour ; tests runtime et parcours administrateur encore à confirmer.
