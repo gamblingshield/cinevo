@@ -1648,7 +1648,6 @@ fun TvSettingsScreen(
                     }
                 },
                 colors = ButtonDefaults.colors(containerColor = Color.White.copy(alpha = 0.10f), focusedContainerColor = Color.White, contentColor = Color.White, focusedContentColor = CinevoBg),
-                shape = RoundedCornerShape(10.dp),
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
                 modifier = Modifier
                     .widthIn(max = 300.dp)
