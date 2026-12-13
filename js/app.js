@@ -240,22 +240,7 @@
   }
 
   let supabaseMembersTableReady = true;
-  const MEMBERS_SQL_SETUP = `CREATE TABLE IF NOT EXISTS public.cinevo_members (
-  email TEXT PRIMARY KEY,
-  name TEXT,
-  role TEXT DEFAULT 'member',
-  plan TEXT DEFAULT 'free',
-  created_at TIMESTAMPTZ DEFAULT now()
-);
-ALTER TABLE public.cinevo_members ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Allow anon read members" ON public.cinevo_members FOR SELECT USING (true);
-CREATE POLICY "Allow anon insert members" ON public.cinevo_members FOR INSERT WITH CHECK (true);
-CREATE POLICY "Allow anon update members" ON public.cinevo_members FOR UPDATE USING (true);
-CREATE POLICY "Allow anon delete members" ON public.cinevo_members FOR DELETE USING (true);
-INSERT INTO public.cinevo_members (email, name, role, plan, created_at)
-SELECT email, COALESCE(raw_user_meta_data->>'name', split_part(email, '@', 1)), 'member', 'free', created_at
-FROM auth.users
-ON CONFLICT (email) DO NOTHING;`;
+
 
   async function upsertMemberToSupabase(account) {
     if (!account?.email || !supabaseMembersTableReady) return false;
@@ -268,9 +253,11 @@ ON CONFLICT (email) DO NOTHING;`;
       role: account.role || 'member',
       plan: account.plan || 'free'
     };
+    const accessToken = state.user?.accessToken;
+    if (!accessToken) return false;
     const hdrs = {
       apikey: sb.key,
-      Authorization: `Bearer ${sb.key}`,
+      Authorization: `Bearer ${accessToken}`,
       'Content-Type': 'application/json',
       Prefer: 'return=representation'
     };
@@ -297,12 +284,13 @@ ON CONFLICT (email) DO NOTHING;`;
 
   async function syncMembersFromSupabase() {
     const sb = getSupabaseConfig();
-    if (!sb) return;
+    const accessToken = state.user?.accessToken;
+    if (!sb || !accessToken) return;
     try {
       const res = await fetch(`${sb.url}/rest/v1/cinevo_members?select=*&order=created_at.desc`, {
         headers: {
           apikey: sb.key,
-          Authorization: `Bearer ${sb.key}`
+          Authorization: `Bearer ${accessToken}`
         }
       });
       if (res.status === 404) {
@@ -313,11 +301,7 @@ ON CONFLICT (email) DO NOTHING;`;
       supabaseMembersTableReady = true;
       const rows = await res.json();
       if (!Array.isArray(rows)) return;
-      const local = loadAccounts();
       const map = new Map();
-      local.forEach((a) => {
-        if (a?.email) map.set(a.email.toLowerCase(), a);
-      });
       rows.forEach((r) => {
         if (!r?.email) return;
         const key = String(r.email).trim().toLowerCase();
@@ -326,8 +310,8 @@ ON CONFLICT (email) DO NOTHING;`;
           ...prev,
           email: key,
           name: r.name || prev.name || key.split('@')[0],
-          role: key === DEFAULT_PREMIUM_ACCOUNT.email ? 'admin' : (r.role || prev.role || 'member'),
-          plan: r.plan || prev.plan || (key === DEFAULT_PREMIUM_ACCOUNT.email ? 'premium' : 'free')
+          role: r.role || 'member',
+          plan: r.plan || 'free'
         });
       });
       localStorage.setItem(ACCOUNTS_KEY, JSON.stringify([...map.values()]));
@@ -368,20 +352,6 @@ ON CONFLICT (email) DO NOTHING;`;
   const ACCOUNTS_KEY = 'nocturne_accounts_v1';
   const TRACKER_KEY = 'nocturne_tracker_v1';
 
-  const DEFAULT_PREMIUM_ACCOUNT = {
-    name: 'Lucas',
-    email: 'premium@cinevo.fr',
-    password: 'cinevo2026',
-    role: 'admin',
-    plan: 'ultra',
-    screens: ['Cet appareil (Navigateur actif)'],
-    profiles: [
-      { id: 'p1', name: 'Lucas', color: 'linear-gradient(135deg, #e01b24, #5e0e1e)', wallpaper: 'eclipse' },
-      { id: 'p2', name: 'Camille', color: 'linear-gradient(135deg, #9b1b30, #2b0710)', wallpaper: 'abysse' }
-    ],
-    activeProfileId: 'p1'
-  };
-
   function loadAccounts() {
     let list = [];
     try {
@@ -390,15 +360,7 @@ ON CONFLICT (email) DO NOTHING;`;
     } catch {
       list = [];
     }
-    list = list
-      .filter((a) => a.email.toLowerCase() !== 'premium@nocturne.fr')
-      .map((a) =>
-        a.email.toLowerCase() === DEFAULT_PREMIUM_ACCOUNT.email ? { ...a, role: 'admin' } : a
-      );
-    if (!list.some((a) => a.email.toLowerCase() === DEFAULT_PREMIUM_ACCOUNT.email)) {
-      list = [DEFAULT_PREMIUM_ACCOUNT, ...list];
-    }
-    return list;
+    return list.filter((a) => a && typeof a.email === 'string');
   }
 
   function saveAccountRecord(account) {
@@ -547,9 +509,9 @@ ON CONFLICT (email) DO NOTHING;`;
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return null;
       const parsed = JSON.parse(raw);
-      if (parsed?.email?.toLowerCase() === DEFAULT_PREMIUM_ACCOUNT.email) {
-        parsed.role = 'admin';
-      }
+      // Roles and plans are reloaded from Supabase; never trust cached local privileges.
+      parsed.role = 'member';
+      parsed.plan = null;
       return parsed;
     } catch {
       return null;
@@ -2599,30 +2561,22 @@ ON CONFLICT (email) DO NOTHING;`;
         if (sb) {
           const sbRes = await supabaseAuth('token?grant_type=password', { email, password });
           if (sbRes && !sbRes.ok) {
-            const localMatch =
-              existing &&
-              email === DEFAULT_PREMIUM_ACCOUNT.email &&
-              (existing.passwordHash ? existing.passwordHash === pwdHash : existing.password === password);
-            if (localMatch) {
-              saveUser(existing);
-            } else {
-              errorEl.textContent = 'Identifiants incorrects ou compte inexistant.';
-              errorEl.hidden = false;
-              return;
-            }
-          } else {
-            await syncMembersFromSupabase();
-            const syncedAcc = loadAccounts().find((a) => a.email.toLowerCase() === email);
-            const userName = sbRes?.data?.user?.user_metadata?.name || syncedAcc?.name || existing?.name || email.split('@')[0];
-            saveUser({
-              ...(existing || {}),
-              ...(syncedAcc || {}),
-              name: userName,
-              email,
-              role: syncedAcc?.role || existing?.role || (email === DEFAULT_PREMIUM_ACCOUNT.email ? 'admin' : 'member'),
-              plan: syncedAcc?.plan || existing?.plan || null
-            });
+            if (!sbRes?.ok || !sbRes?.data?.access_token) {
+            errorEl.textContent = 'Identifiants incorrects ou compte inexistant.';
+            errorEl.hidden = false;
+            return;
           }
+          const userName = sbRes.data?.user?.user_metadata?.name || email.split('@')[0];
+          saveUser({
+            name: userName,
+            email,
+            role: 'member',
+            plan: null,
+            accessToken: sbRes.data.access_token,
+            refreshToken: sbRes.data.refresh_token || null,
+            screens: ['Cet appareil (Navigateur actif)']
+          });
+          await syncMembersFromSupabase();
         } else {
           if (!existing) {
             errorEl.textContent = 'Aucun compte trouvé pour cette adresse e-mail.';
@@ -4375,7 +4329,7 @@ ON CONFLICT (email) DO NOTHING;`;
                 ? `
               <div style="padding:0.85rem 1rem; margin-bottom:0.9rem; border-radius:var(--radius-sm); background:rgba(245,185,66,0.08); border:1px solid rgba(245,185,66,0.35); font-size:0.82rem; color:#f4e3b8; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.65rem;">
                 <span>Pour importer automatiquement tous les anciens comptes créés dans Supabase Auth (sur d'autres appareils ou au début du projet), exécutez le script SQL dans votre éditeur Supabase :</span>
-                <button type="button" class="btn btn-secondary btn-sm" id="accCopyMembersSqlBtn">Copier le SQL Supabase</button>
+                
               </div>
             `
                 : ''
@@ -4439,16 +4393,6 @@ ON CONFLICT (email) DO NOTHING;`;
       if (state.user) saveAccountRecord(state.user);
       await syncMembersFromSupabase();
       renderAccountsAdminPage();
-    });
-
-    document.getElementById('accCopyMembersSqlBtn')?.addEventListener('click', async () => {
-      try {
-        await navigator.clipboard.writeText(MEMBERS_SQL_SETUP);
-        const b = document.getElementById('accCopyMembersSqlBtn');
-        if (b) b.textContent = 'SQL copié ✓';
-      } catch {
-        // Ignore clipboard errors
-      }
     });
 
     appRoot.querySelectorAll('[data-set-plan-idx]').forEach((btn) => {
