@@ -140,6 +140,7 @@ object SupabaseClient {
         val raw = simpleGet("$MAINTENANCE_API_URL/status") ?: return@withContext null
         runCatching {
             val json = JSONObject(raw)
+            if (json.optInt("version", 0) != 2) return@withContext null
             TvMaintenanceStatus(
                 enabled = json.optBoolean("enabled", true),
                 title = json.optString("title", "Maintenance en cours"),
