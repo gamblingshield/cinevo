@@ -118,10 +118,15 @@ data class TvProfile(
 )
 
 class MainActivity : ComponentActivity() {
+    private fun keepScreenAwake() {
+        // Réapplique la protection à chaque retour au premier plan.
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        window.decorView.keepScreenOn = true
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Empêche Android TV d'éteindre l'écran tant que Cinevo TV est au premier plan.
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        keepScreenAwake()
         val displayInfo = DisplayCapabilities.detect(this)
         setContent {
             MaterialTheme(
@@ -138,6 +143,16 @@ class MainActivity : ComponentActivity() {
                 CinevoTvApp(displayInfo)
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        keepScreenAwake()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) keepScreenAwake()
     }
 }
 
@@ -2289,6 +2304,8 @@ fun TvExoPlayerScreen(item: TvCatalogItem, plan: String, displayInfo: TvDisplayI
                 PlayerView(ctx).apply {
                     this.player = player
                     useController = false
+                    // Garde aussi l'écran actif pendant la lecture vidéo.
+                    keepScreenOn = true
                 }
             },
             modifier = Modifier.fillMaxSize()
