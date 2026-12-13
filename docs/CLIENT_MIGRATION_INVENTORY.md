@@ -1,0 +1,47 @@
+# Inventaire des clients — migration lecture sécurisée
+
+Statut : audit de code sur `security/playback-separation-draft`. Aucun changement de comportement client n'est inclus dans ce document.
+
+## Fichiers vérifiés
+
+- Site : `js/app.js` (290 857 caractères au moment de l'audit).
+- Android TV : `android-tv/app/src/main/java/fr/cinevo/tv/SupabaseClient.kt`.
+- Écrans TV : `android-tv/app/src/main/java/fr/cinevo/tv/MainActivity.kt`.
+
+## Site web — points de migration
+
+1. `syncCatalogFromSupabase()` lit actuellement `cinevo_catalog?select=*&order=created_at.desc`. Cette lecture récupère donc également les colonnes de lecture si elles sont exposées par la table.
+2. `resolveStreamForPlan()` et `collectInitialSources()` choisissent les URLs selon le plan dans le navigateur. Cette sélection côté client ne constitue pas un contrôle d'accès.
+3. `handleWatchRequest()` ouvre le parcours de publicité récompensée à partir de `NOCTURNE_AD_CONFIG` pour les comptes Free. Le compteur de clics local ne doit jamais être considéré comme une preuve publicitaire.
+4. Le lecteur et les sources secondaires doivent être migrés ensemble : VF, VO, secours, sources personnalisées et épisodes. Aucun repli silencieux vers les anciennes colonnes ne devra subsister après bascule.
+
+## Android TV — points de migration
+
+1. `SupabaseClient.kt` contient `fetchCatalog()` et le chargement direct du catalogue. Il faut remplacer la réponse `select=*` par une projection de métadonnées sans URL de lecture.
+2. `TvCatalogItem.streamForPlan()` choisit actuellement la qualité depuis les champs locaux `streamUrl`, `stream720`, `stream1080`, `stream4k`. La sélection doit être faite après réponse authentifiée de `cinevo-tv-playback`, et non depuis un objet catalogue public.
+3. `registerTvLinkCode()` écrit directement dans `cinevo_tv_codes`; `pollTvLinkCode()` lit directement cette table. Les deux opérations doivent passer par le futur endpoint de pairage.
+4. `incrementCatalogClick()` envoie un PATCH direct sur `cinevo_catalog`. Il faut le déplacer vers un endpoint dédié ou le retirer si ce compteur n'est pas nécessaire.
+5. Le parcours de connexion e-mail/mot de passe est distinct du pairage par code et doit rester disponible comme solution de secours, conformément à la décision produit.
+
+## Ordre sûr de migration
+
+1. Ajouter une projection publique de métadonnées et les endpoints serveur manquants (pairage, web playback, écriture admin et compteur si conservé).
+2. Ajouter des tests de contrat pour les réponses et erreurs de chaque endpoint.
+3. Migrer le site puis l'application TV sur cette branche, en conservant la connexion TV e-mail/mot de passe.
+4. Construire l'APK et exécuter les tests automatisés. Tester les parcours réels sur environnement de test avant toute bascule.
+5. Seulement après validation complète et approbation explicite : appliquer la migration additive en production, puis basculer les clients.
+6. Supprimer les anciennes colonnes et accès directs dans une phase ultérieure, après preuve que toutes les versions actives des clients ont migré.
+
+## Blocages connus
+
+- Le projet Supabase actuel ne dispose pas de branche de développement gratuite. Ne pas en créer : elle engendrerait un coût.
+- La migration SQL et la fonction Edge restent des brouillons non déployés.
+- Les accès RLS actuels à `cinevo_tv_codes` refusent les clients anon/authenticated : le pairage direct existant est donc incompatible avec les politiques en place.
+- Les contenus pour lesquels le propriétaire ne dispose pas d'autorisation de diffusion ne doivent pas être rendus accessibles ni monétisés par ce chantier.
+
+## Garde-fous
+
+- Budget supplémentaire : 0 €.
+- Aucun déploiement, aucune migration de production, aucun changement RLS dans cette phase.
+- Ne jamais envoyer de clé `service_role` dans le site ou l'APK.
+- Ne jamais réintroduire un accès direct client aux URLs privées comme solution de secours.
