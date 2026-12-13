@@ -140,3 +140,22 @@ Deno.test("Ultra filtering is recursive inside source maps and episode arrays", 
     throw new Error("Ultra episode map lost 4K");
   }
 });
+
+
+Deno.test("Premium never receives an ambiguous auto fallback URL", () => {
+  const result = sanitizeForPlan({
+    stream_sources: {
+      "4k": "source-4k",
+      "1080p": "source-1080",
+      "720p": "source-720",
+      "auto": "unclassified-fallback-url",
+    },
+  }, "premium") as { stream_sources: Record<string, unknown> };
+
+  if ("auto" in result.stream_sources) {
+    throw new Error("Premium response leaked an unclassified auto fallback URL");
+  }
+  if (result.stream_sources["1080p"] !== "source-1080") {
+    throw new Error("Premium 1080p source missing");
+  }
+});
