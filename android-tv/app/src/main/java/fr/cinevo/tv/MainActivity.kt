@@ -211,10 +211,9 @@ fun CinevoTvApp(displayInfo: TvDisplayInfo) {
     val topNavFocusRequester = remember { FocusRequester() }
     val contentFocusRequester = remember { FocusRequester() }
     val scope = rememberCoroutineScope()
-    // Une version ayant atteint le seuil requis contourne automatiquement cette maintenance de mise à jour.
-    val maintenanceRequired = maintenanceStatus?.let { status ->
-        status.enabled && BuildConfig.VERSION_CODE < status.requiredVersionCode
-    } ?: true
+    // La maintenance reste active pour toutes les versions tant que le propriétaire ne la désactive pas.
+    // Publier une nouvelle APK ne doit jamais lever automatiquement le blocage.
+    val maintenanceRequired = maintenanceStatus?.enabled ?: true
 
     fun effectiveClicks(item: TvCatalogItem): Int {
         val local = clickCounts[item.id] ?: prefs.getInt("clicks_${item.id}", 0)
@@ -2327,16 +2326,6 @@ fun TvExoPlayerScreen(item: TvCatalogItem, plan: String, displayInfo: TvDisplayI
 
 @Composable
 private fun TvMaintenanceScreen(title: String, message: String) {
-    val ctx = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var updateStatus by remember { mutableStateOf<String?>(null) }
-    var updatingApp by remember { mutableStateOf(false) }
-    val updateButtonFocusRequester = remember { FocusRequester() }
-
-    LaunchedEffect(Unit) {
-        runCatching { updateButtonFocusRequester.requestFocus() }
-    }
-
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -2393,93 +2382,6 @@ private fun TvMaintenanceScreen(title: String, message: String) {
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.sp
-                )
-            }
-
-            Button(
-                modifier = Modifier
-                    .widthIn(max = 440.dp)
-                    .fillMaxWidth()
-                    .height(60.dp)
-                    .focusRequester(updateButtonFocusRequester),
-                enabled = !updatingApp,
-                onClick = {
-                    if (updatingApp) return@Button
-                    updatingApp = true
-                    updateStatus = "Recherche de mise à jour…"
-                    scope.launch {
-                        val update = SupabaseClient.checkAppUpdate(BuildConfig.VERSION_CODE)
-                        if (update == null) {
-                            updateStatus = "Aucune mise à jour disponible (v" + BuildConfig.VERSION_NAME + ")"
-                            updatingApp = false
-                            return@launch
-                        }
-
-                        updateStatus = "Téléchargement de la version " + update.versionName + "…"
-                        val apkFile = File(ctx.cacheDir, "updates/CinevoTV.apk")
-                        val downloaded = SupabaseClient.downloadUpdateApk(update.apkUrl, apkFile)
-                        if (!downloaded) {
-                            updateStatus = "Échec du téléchargement. Réessayez."
-                            updatingApp = false
-                            return@launch
-                        }
-
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
-                            !ctx.packageManager.canRequestPackageInstalls()
-                        ) {
-                            updateStatus = "Autorisez l’installation, puis relancez la mise à jour."
-                            updatingApp = false
-                            runCatching {
-                                ctx.startActivity(
-                                    Intent(
-                                        Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                                        Uri.parse("package:" + ctx.packageName)
-                                    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                )
-                            }
-                            return@launch
-                        }
-
-                        updateStatus = "Ouverture de l’installation…"
-                        runCatching {
-                            val uri = FileProvider.getUriForFile(
-                                ctx,
-                                ctx.packageName + ".fileprovider",
-                                apkFile
-                            )
-                            val installIntent = Intent(Intent.ACTION_VIEW).apply {
-                                setDataAndType(uri, "application/vnd.android.package-archive")
-                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                            }
-                            ctx.startActivity(installIntent)
-                        }.onFailure {
-                            updateStatus = "Impossible d’ouvrir l’installation Android."
-                            updatingApp = false
-                        }
-                    }
-                },
-                colors = ButtonDefaults.colors(
-                    containerColor = CinevoCrimson,
-                    focusedContainerColor = Color.White,
-                    contentColor = Color.White,
-                    focusedContentColor = CinevoBg,
-                    disabledContainerColor = CinevoCrimson.copy(alpha = 0.5f),
-                    disabledContentColor = Color.White.copy(alpha = 0.7f)
-                )
-            ) {
-                Text(
-                    if (updatingApp) "Recherche en cours…" else "Mettre à jour Cinevo TV",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 18.sp
-                )
-            }
-            if (updateStatus != null) {
-                Text(
-                    text = updateStatus!!,
-                    color = CinevoGold,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    textAlign = TextAlign.Center
                 )
             }
         }
