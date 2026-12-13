@@ -2446,14 +2446,15 @@ private fun TvMaintenanceScreen(
                     disabledContainerColor = CinevoCrimson.copy(alpha = 0.55f),
                     disabledContentColor = Color.White.copy(alpha = 0.75f)
                 ),
-                contentPadding = PaddingValues(horizontal = 28.dp, vertical = 10.dp),
-                modifier = Modifier.widthIn(min = 230.dp).height(48.dp)
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+                modifier = Modifier.width(218.dp).height(40.dp)
             ) {
                 Text(
-                    text = if (updating) "MISE À JOUR EN COURS…" else "METTRE À JOUR CINEVO TV",
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = 0.5.sp
+                    text = if (updating) "MISE À JOUR…" else "METTRE À JOUR CINEVO TV",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.35.sp,
+                    maxLines = 1
                 )
             }
             if (updateStatus != null) {
