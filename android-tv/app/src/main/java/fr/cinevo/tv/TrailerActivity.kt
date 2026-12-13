@@ -8,6 +8,7 @@ import android.os.Bundle
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.webkit.WebChromeClient
 import android.webkit.WebSettings
 import android.webkit.WebView
@@ -22,6 +23,8 @@ class TrailerActivity : Activity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        window.decorView.keepScreenOn = true
         val rawUrl = intent.getStringExtra("url").orEmpty()
         val title = intent.getStringExtra("title").orEmpty().ifBlank { "Bande-annonce" }
         val ytId = extractYoutubeId(rawUrl)
@@ -31,6 +34,7 @@ class TrailerActivity : Activity() {
         }
 
         val wv = WebView(this).apply {
+            keepScreenOn = true
             setBackgroundColor(Color.BLACK)
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
