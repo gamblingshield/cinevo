@@ -50,7 +50,8 @@ data class TvUserSession(
     val plan: String,
     val isUltra: Boolean,
     val accessToken: String = "",
-    val avatarId: String = "avatar-m1"
+    val avatarId: String = "avatar-m1",
+    val refreshToken: String = ""
 ) {
     val isTvAllowed: Boolean get() = plan.equals("ultra", ignoreCase = true) || plan.equals("premium", ignoreCase = true)
 }
@@ -206,24 +207,54 @@ object SupabaseClient {
                     plan = obj.optString("plan", plan)
                 }
             }
-            Result.success(TvUserSession(cleanEmail, name, plan, plan == "ultra", accessToken = accessToken))
+            val refreshToken = runCatching {
+                JSONObject(authRes.second).optString("refresh_token", "")
+            }.getOrDefault("")
+            Result.success(
+                TvUserSession(
+                    cleanEmail,
+                    name,
+                    plan,
+                    plan == "ultra",
+                    accessToken = accessToken,
+                    refreshToken = refreshToken
+                )
+            )
         }
 
-    suspend fun fetchMemberPlan(email: String, accessToken: String): String? = withContext(Dispatchers.IO) {
-        val cleanEmail = email.trim().lowercase()
+    suspend fun refreshMemberSession(session: TvUserSession): TvUserSession? = withContext(Dispatchers.IO) {
+        if (session.refreshToken.isBlank()) return@withContext null
+        val refreshBody = JSONObject().put("refresh_token", session.refreshToken).toString()
+        val refreshRes = request(
+            "POST",
+            "$baseUrl/auth/v1/token?grant_type=refresh_token",
+            refreshBody
+        )
+        if (refreshRes.first !in 200..299) return@withContext null
+        val auth = runCatching { JSONObject(refreshRes.second) }.getOrNull()
+            ?: return@withContext null
+        val accessToken = auth.optString("access_token", "")
+        val refreshToken = auth.optString("refresh_token", session.refreshToken)
         if (accessToken.isBlank()) return@withContext null
-        val encoded = URLEncoder.encode(cleanEmail, "UTF-8")
+
+        val encoded = URLEncoder.encode(session.email.trim().lowercase(), "UTF-8")
         val memberRes = request(
             "GET",
-            "$baseUrl/rest/v1/cinevo_members?email=eq.$encoded&select=plan",
+            "$baseUrl/rest/v1/cinevo_members?email=eq.$encoded&select=email,name,plan",
             null,
             bearerToken = accessToken
         )
-        if (memberRes.first in 200..299) {
-            val arr = JSONArray(memberRes.second)
-            if (arr.length() > 0) return@withContext arr.getJSONObject(0).optString("plan", null)
-        }
-        null
+        if (memberRes.first !in 200..299) return@withContext null
+        val arr = JSONArray(memberRes.second)
+        val member = if (arr.length() > 0) arr.getJSONObject(0) else null
+        val plan = member?.optString("plan", "free") ?: "free"
+        session.copy(
+            name = member?.optString("name", session.name) ?: session.name,
+            plan = plan,
+            isUltra = plan == "ultra",
+            accessToken = accessToken,
+            refreshToken = refreshToken
+        )
     }
 
     suspend fun registerTvLinkCode(code: String): Boolean = withContext(Dispatchers.IO) {
