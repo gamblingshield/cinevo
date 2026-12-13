@@ -3,7 +3,7 @@
 // This endpoint is intentionally TV-only: the current Android TV app allows Premium/Ultra.
 const ALLOWED_WEB_ORIGIN = "https://gamblingshield.github.io";
 
-function corsHeadersFor(origin: string | null) {
+export function corsHeadersFor(origin: string | null) {
   const headers: Record<string, string> = {
     "Access-Control-Allow-Headers": "authorization, apikey, content-type",
     "Access-Control-Allow-Methods": "POST, OPTIONS",
@@ -15,13 +15,6 @@ function corsHeadersFor(origin: string | null) {
   return headers;
 }
 
-/* const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Content-Type": "application/json; charset=utf-8",
-  "Cache-Control": "no-store",
-}; */
 
 function json(body: unknown, status = 200, origin: string | null = null) {
   return new Response(JSON.stringify(body), { status, headers: corsHeadersFor(origin) });
@@ -67,7 +60,7 @@ export function sanitizeForPlan(value: unknown, plan: string, parentKey = ""): u
 }
 
 if (import.meta.main) {
-Deno.serve(async (req: Request) => {
+  Deno.serve(async (req: Request) => {
   const origin = req.headers.get("Origin");
   if (origin && origin !== ALLOWED_WEB_ORIGIN) return json({ error: "origin_not_allowed" }, 403, origin);
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeadersFor(origin) });
@@ -98,7 +91,7 @@ Deno.serve(async (req: Request) => {
   const authResponse = await fetch(`${supabaseUrl}/auth/v1/user`, {
     headers: { apikey: anonKey, Authorization: `Bearer ${tokenMatch[1]}` },
   });
-  if (!authResponse.ok) return json({ error: "unauthorized" }, 401);
+  if (!authResponse.ok) return json({ error: "unauthorized" }, 401, origin);
   const authUser = await authResponse.json();
   const email = typeof authUser.email === "string" ? authUser.email.trim().toLowerCase() : "";
   if (!email) return json({ error: "account_email_required" }, 403, origin);
@@ -146,5 +139,5 @@ Deno.serve(async (req: Request) => {
     plan,
     playback_data: sanitizeForPlan(rows[0].playback_data, plan),
   }, 200, origin);
-});
+  });
 }
