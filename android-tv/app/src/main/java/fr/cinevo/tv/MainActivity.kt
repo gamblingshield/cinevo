@@ -661,31 +661,11 @@ fun TvStreamIntroSplash() {
 
 @Composable
 fun TvLoginScreen(onSuccess: (TvUserSession) -> Unit) {
-    var linkCode by remember { mutableStateOf((100000 + Random.nextInt(900000)).toString()) }
-    var codeRegistered by remember { mutableStateOf(false) }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var errorMsg by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-
-    val encodedSiteUrl = remember(linkCode) {
-        URLEncoder.encode("https://gamblingshield.github.io/cinevo/?tvcode=$linkCode", "UTF-8")
-    }
-    val qrImageUrl = "https://api.qrserver.com/v1/create-qr-code/?size=240x240&bgcolor=FFFFFF&color=070608&data=$encodedSiteUrl"
-
-    LaunchedEffect(linkCode) {
-        codeRegistered = SupabaseClient.registerTvLinkCode(linkCode)
-        if (!codeRegistered) return@LaunchedEffect
-        while (true) {
-            delay(2500)
-            val linkedSession = SupabaseClient.pollTvLinkCode(linkCode)
-            if (linkedSession != null) {
-                onSuccess(linkedSession)
-                break
-            }
-        }
-    }
 
     Box(
         modifier = Modifier
@@ -696,47 +676,24 @@ fun TvLoginScreen(onSuccess: (TvUserSession) -> Unit) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(22.dp)) {
             Text("CINEVO TV+", color = CinevoCrimson, fontSize = 36.sp, fontWeight = FontWeight.Black, letterSpacing = 4.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(28.dp), verticalAlignment = Alignment.CenterVertically) {
-                // Carte 1 : Connexion rapide par Code & QR Code (façon Netflix TV)
+                // Le pairage QR est désactivé tant que l'endpoint serveur sécurisé n'est pas disponible.
                 Column(
                     modifier = Modifier
                         .width(420.dp)
                         .background(CinevoSurface, RoundedCornerShape(18.dp))
-                        .border(1.dp, CinevoCrimson.copy(alpha = 0.4f), RoundedCornerShape(18.dp))
+                        .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(18.dp))
                         .padding(28.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Text("Connexion rapide par Code", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                    Text("Association TV par QR", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                     Text(
-                        "Scannez le QR Code ou entrez ce code sur le site Cinevo (Paramètres → Connecter ma TV) :",
+                        "Cette méthode est temporairement désactivée pendant la sécurisation du compte TV. Utilisez la connexion par e-mail et mot de passe.",
                         color = CinevoMuted,
-                        fontSize = 13.sp
+                        fontSize = 14.sp,
+                        textAlign = TextAlign.Center
                     )
-                    AsyncImage(
-                        model = qrImageUrl,
-                        contentDescription = "QR Code Cinevo TV",
-                        modifier = Modifier
-                            .size(148.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(Color.White)
-                            .padding(6.dp)
-                    )
-                    Text(
-                        text = "${linkCode.substring(0, 3)} ${linkCode.substring(3, 6)}",
-                        color = CinevoGold,
-                        fontSize = 34.sp,
-                        fontWeight = FontWeight.Black,
-                        letterSpacing = 6.sp
-                    )
-                    Text(
-                        text = if (codeRegistered) "En attente de validation sur votre téléphone/PC…" else "Association rapide temporairement indisponible pendant la sécurisation",
-                        color = if (codeRegistered) CinevoGreen else CinevoMuted,
-                        fontSize = 11.sp
-                    )
-                    Button(
-                        onClick = { linkCode = (100000 + Random.nextInt(900000)).toString() },
-                        colors = ButtonDefaults.colors(containerColor = Color.White.copy(alpha = 0.14f), focusedContainerColor = Color.White, contentColor = Color.White, focusedContentColor = CinevoBg)
-                    ) { Text("Générer un nouveau code", fontSize = 12.sp) }
+                    Text("PAIRAGE SÉCURISÉ EN COURS DE MIGRATION", color = CinevoGold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
 
                 // Carte 2 : Connexion classique E-mail & Mot de passe
