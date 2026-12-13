@@ -1652,7 +1652,7 @@ fun TvSettingsScreen(
                 modifier = Modifier
                     .width(240.dp)
                     .height(38.dp)
-            ) { Text("Rechercher une mise à jour", fontSize = 11.sp, fontWeight = FontWeight.SemiBold) }
+            ) { Text("Mettre à jour", fontSize = 11.sp, fontWeight = FontWeight.SemiBold) }
             if (updateStatus != null) Text(updateStatus!!, color = CinevoGold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             if (networkResult != null) Text(networkResult!!, color = CinevoGreen, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             if (actionFeedback != null) Text(actionFeedback!!, color = CinevoGold, fontSize = 13.sp, fontWeight = FontWeight.Bold)
