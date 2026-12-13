@@ -1,16 +1,30 @@
 // Cinevo authenticated playback gateway — draft implementation.
 // Deploy only after the private-table migration is applied and client integration is tested.
 // This endpoint is intentionally TV-only: the current Android TV app allows Premium/Ultra.
-const corsHeaders = {
+const ALLOWED_WEB_ORIGIN = "https://gamblingshield.github.io";
+
+function corsHeadersFor(origin: string | null) {
+  const headers: Record<string, string> = {
+    "Access-Control-Allow-Headers": "authorization, apikey, content-type",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Vary": "Origin",
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+  };
+  if (origin === ALLOWED_WEB_ORIGIN) headers["Access-Control-Allow-Origin"] = ALLOWED_WEB_ORIGIN;
+  return headers;
+}
+
+/* const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Content-Type": "application/json; charset=utf-8",
   "Cache-Control": "no-store",
-};
+}; */
 
-function json(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), { status, headers: corsHeaders });
+function json(body: unknown, status = 200, origin: string | null = null) {
+  return new Response(JSON.stringify(body), { status, headers: corsHeadersFor(origin) });
 }
 
 export function sanitizeForPlan(value: unknown, plan: string, parentKey = ""): unknown {
@@ -54,29 +68,31 @@ export function sanitizeForPlan(value: unknown, plan: string, parentKey = ""): u
 
 if (import.meta.main) {
 Deno.serve(async (req: Request) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
-  if (req.method !== "POST") return json({ error: "method_not_allowed" }, 405);
+  const origin = req.headers.get("Origin");
+  if (origin && origin !== ALLOWED_WEB_ORIGIN) return json({ error: "origin_not_allowed" }, 403, origin);
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeadersFor(origin) });
+  if (req.method !== "POST") return json({ error: "method_not_allowed" }, 405, origin);
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!supabaseUrl || !anonKey || !serviceKey) {
     console.error("Missing required Supabase function environment variables");
-    return json({ error: "server_not_configured" }, 500);
+    return json({ error: "server_not_configured" }, 500, origin);
   }
 
   const authorization = req.headers.get("Authorization") ?? "";
   const tokenMatch = authorization.match(/^Bearer\s+(.+)$/i);
-  if (!tokenMatch) return json({ error: "unauthorized" }, 401);
+  if (!tokenMatch) return json({ error: "unauthorized" }, 401, origin);
 
   let body: { catalog_id?: unknown };
   try {
     body = await req.json();
   } catch {
-    return json({ error: "invalid_json" }, 400);
+    return json({ error: "invalid_json" }, 400, origin);
   }
   const catalogId = typeof body.catalog_id === "string" ? body.catalog_id.trim() : "";
-  if (!catalogId || catalogId.length > 200) return json({ error: "invalid_catalog_id" }, 400);
+  if (!catalogId || catalogId.length > 200) return json({ error: "invalid_catalog_id" }, 400, origin);
 
   // Validate the caller's access token against Supabase Auth; never trust a client email or plan.
   const authResponse = await fetch(`${supabaseUrl}/auth/v1/user`, {
@@ -85,7 +101,7 @@ Deno.serve(async (req: Request) => {
   if (!authResponse.ok) return json({ error: "unauthorized" }, 401);
   const authUser = await authResponse.json();
   const email = typeof authUser.email === "string" ? authUser.email.trim().toLowerCase() : "";
-  if (!email) return json({ error: "account_email_required" }, 403);
+  if (!email) return json({ error: "account_email_required" }, 403, origin);
 
   const serviceHeaders = {
     apikey: serviceKey,
@@ -95,17 +111,22 @@ Deno.serve(async (req: Request) => {
   const memberUrl = new URL(`${supabaseUrl}/rest/v1/cinevo_members`);
   memberUrl.searchParams.set("email", `eq.${email}`);
   memberUrl.searchParams.set("select", "plan,role");
-  memberUrl.searchParams.set("limit", "1");
+  memberUrl.searchParams.set("limit", "2");
   const memberResponse = await fetch(memberUrl, { headers: serviceHeaders });
   if (!memberResponse.ok) {
     console.error("Member entitlement lookup failed", memberResponse.status);
-    return json({ error: "entitlement_check_failed" }, 503);
+    return json({ error: "entitlement_check_failed" }, 503, origin);
   }
   const members = await memberResponse.json();
-  const member = Array.isArray(members) ? members[0] : null;
+  // Email is not a declared unique key in the current schema. Fail closed if
+  // the lookup is ambiguous instead of silently choosing an arbitrary plan.
+  if (!Array.isArray(members) || members.length !== 1) {
+    return json({ error: "entitlement_not_unique" }, 403, origin);
+  }
+  const member = members[0];
   const plan = typeof member?.plan === "string" ? member.plan.toLowerCase() : "free";
   if (!member || !["premium", "ultra"].includes(plan)) {
-    return json({ error: "tv_subscription_required" }, 403);
+    return json({ error: "tv_subscription_required" }, 403, origin);
   }
 
   const playbackUrl = new URL(`${supabaseUrl}/rest/v1/cinevo_playback`);
@@ -115,15 +136,15 @@ Deno.serve(async (req: Request) => {
   const playbackResponse = await fetch(playbackUrl, { headers: serviceHeaders });
   if (!playbackResponse.ok) {
     console.error("Private playback lookup failed", playbackResponse.status);
-    return json({ error: "playback_lookup_failed" }, 503);
+    return json({ error: "playback_lookup_failed" }, 503, origin);
   }
   const rows = await playbackResponse.json();
-  if (!Array.isArray(rows) || !rows[0]?.playback_data) return json({ error: "playback_not_found" }, 404);
+  if (!Array.isArray(rows) || !rows[0]?.playback_data) return json({ error: "playback_not_found" }, 404, origin);
 
   return json({
     catalog_id: catalogId,
     plan,
     playback_data: sanitizeForPlan(rows[0].playback_data, plan),
-  });
+  }, 200, origin);
 });
 }
