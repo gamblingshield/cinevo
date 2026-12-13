@@ -1668,7 +1668,12 @@ fun TvSettingsScreen(
                     updatingApp = true
                     updateStatus = "Recherche de mise à jour…"
                     scope.launch {
-                        val update = SupabaseClient.checkAppUpdate(BuildConfig.VERSION_CODE)
+                        val updateResult = SupabaseClient.checkAppUpdate(BuildConfig.VERSION_CODE)
+                        val update = updateResult.getOrElse { error ->
+                            updateStatus = "Erreur de vérification : ${error.message ?: "connexion impossible"}"
+                            updatingApp = false
+                            return@launch
+                        }
                         if (update == null) {
                             updateStatus = "Application à jour (v${BuildConfig.VERSION_NAME}) ✓"
                             updatingApp = false
