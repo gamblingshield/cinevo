@@ -2564,47 +2564,34 @@
         // Étape 4 : Choix de l'offre immédiatement après l'inscription
         openPlansModal(state.pendingWatchItem);
       } else {
-        if (sb) {
-          const sbRes = await supabaseAuth('token?grant_type=password', { email, password });
-          if (sbRes && !sbRes.ok) {
-            if (!sbRes?.ok || !sbRes?.data?.access_token) {
-            errorEl.textContent = 'Identifiants incorrects ou compte inexistant.';
-            errorEl.hidden = false;
-            return;
-          }
-          const userName = sbRes.data?.user?.user_metadata?.name || email.split('@')[0];
-          state.user = ensureUserProfiles({
-            name: userName,
-            email,
-            role: 'member',
-            plan: null,
-            accessToken: sbRes.data.access_token,
-            refreshToken: sbRes.data.refresh_token || null,
-            screens: ['Cet appareil (Navigateur actif)']
-          });
-          try {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(state.user));
-          } catch {
-            // Ignore storage errors
-          }
-          renderAuthHeader();
-          await syncMembersFromSupabase();
-        } else {
-          if (!existing) {
-            errorEl.textContent = 'Aucun compte trouvé pour cette adresse e-mail.';
-            errorEl.hidden = false;
-            return;
-          }
-          const isMatch = existing.passwordHash
-            ? existing.passwordHash === pwdHash
-            : existing.password === password;
-          if (!isMatch) {
-            errorEl.textContent = 'Mot de passe incorrect.';
-            errorEl.hidden = false;
-            return;
-          }
-          saveUser(existing);
+        if (!sb) {
+          errorEl.textContent = 'Le service de compte est indisponible. Réessayez plus tard.';
+          errorEl.hidden = false;
+          return;
         }
+        const sbRes = await supabaseAuth('token?grant_type=password', { email, password });
+        if (!sbRes?.ok || !sbRes?.data?.access_token) {
+          errorEl.textContent = 'Identifiants incorrects ou compte inexistant.';
+          errorEl.hidden = false;
+          return;
+        }
+        const userName = sbRes.data?.user?.user_metadata?.name || email.split('@')[0];
+        state.user = ensureUserProfiles({
+          name: userName,
+          email,
+          role: 'member',
+          plan: null,
+          accessToken: sbRes.data.access_token,
+          refreshToken: sbRes.data.refresh_token || null,
+          screens: ['Cet appareil (Navigateur actif)']
+        });
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state.user));
+        } catch {
+          // Ignore storage errors
+        }
+        renderAuthHeader();
+        await syncMembersFromSupabase();
         if (!state.user.plan) {
           openPlansModal(state.pendingWatchItem);
         } else {
