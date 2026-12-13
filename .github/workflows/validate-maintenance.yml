@@ -33,3 +33,5 @@ jobs:
           grep -q 'maintenanceAdminPanel' js/app.js
           grep -q 'MAINTENANCE_KV' cloudflare/maintenance-worker.js
           grep -q 'CINEVO_MAINTENANCE_API' android-tv/app/build.gradle.kts
+      - name: Validate Cloudflare Worker bundle and configuration
+        run: npx --yes wrangler@4 deploy --dry-run --outdir /tmp/cinevo-worker-check
