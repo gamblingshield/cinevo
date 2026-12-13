@@ -68,3 +68,29 @@ La migration vers `cinevo_playback` devra déplacer ces écritures vers un endpo
 - Aucune migration n'a été appliquée à Supabase.
 - Aucun déploiement Cloudflare ou Edge Function n'a été effectué.
 - Le code Android TV n'a pas encore été localisé de façon fiable dans l'arborescence GitHub ; aucune conclusion supplémentaire n'est tirée sur son implémentation.
+
+
+## Android TV client audit (2026-12-13)
+
+Source reviewed on `main`: `android-tv/app/src/main/java/fr/cinevo/tv/SupabaseClient.kt` and relevant call sites in `MainActivity.kt`. Static review only; no runtime tests or production changes.
+
+### Confirmed findings
+
+1. **Catalog exposes playback data to the TV app.** `fetchCatalog()` requests `/rest/v1/cinevo_catalog?select=*&order=created_at.desc` and parses `streamUrl` (including JSON quality maps) into `TvCatalogItem`. This confirms the Android TV client depends on legacy public catalog playback fields.
+2. **Plan-based stream selection is client-side.** `TvCatalogItem.streamForPlan(plan)` returns the same `streamUrl` for non-JSON values; for JSON maps it chooses 4K/1080p/720p based on the locally held plan. This is presentation logic, not a server-side entitlement boundary.
+3. **TV code pairing currently uses direct PostgREST calls.** `registerTvLinkCode()` inserts into `cinevo_tv_codes` using the anon-key request helper. `pollTvLinkCode()` directly selects verified codes and account details. Live RLS inspection previously found deny-all policies for anon/authenticated on this table, so this direct design is incompatible with the current policy and should be replaced by a narrowly scoped server endpoint. Do not loosen the table RLS to make the client calls work.
+4. **TV login and refresh read the member plan from PostgREST.** The app authenticates with Supabase Auth and then selects `cinevo_members` using the user's access token. This is currently bounded by member self-read RLS, but plan entitlements should be checked by the playback server endpoint on every playback authorization, not trusted from a cached TV session.
+5. **TV client sends a direct catalog PATCH for click counts.** `incrementCatalogClick()` patches `cinevo_catalog` through the anon-key request helper. This is a separate write path that should move to a server-side counter endpoint or be removed if not essential; avoid broadening catalog write policies.
+6. **Profile update sends a member PATCH using the user's token.** `updateAccountProfile()` patches the member row after updating Supabase Auth. This path should be reviewed separately when consolidating account profile updates; it must not permit role/plan changes. Existing RLS constraints are the required boundary.
+
+### Required migration sequence for TV
+
+- Keep public catalog metadata reads available during transition.
+- Introduce authenticated Edge Function(s) for TV code creation/exchange and playback authorization; never expose service-role credentials in the TV APK.
+- Update TV app to fetch playback data only from the authenticated endpoint and remove playback fields from its catalog parsing after server rollout.
+- Move click-count updates off direct catalog PATCH.
+- Validate login, refresh, TV pairing, free/premium/ultra entitlements, playback failures, and offline behavior on a test environment before retiring legacy catalog columns.
+
+### Limits
+
+The review inspected source code statically on `main`. It did not build the APK, exercise live TV pairing, inspect every call site, deploy an Edge Function, apply a migration, or change Supabase/Cloudflare production settings.
