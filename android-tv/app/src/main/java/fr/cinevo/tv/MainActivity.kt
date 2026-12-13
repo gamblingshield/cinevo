@@ -253,43 +253,28 @@ fun CinevoTvApp(displayInfo: TvDisplayInfo) {
             launch {
                 val livePlan = SupabaseClient.fetchMemberPlan(current.email)
                 if (livePlan != null && livePlan != current.plan) {
-                    saveSession(current.copy(plan = livePlan, isUltra = livePlan == "ultra"))
+                    saveSession(current.copy(plan = livePlan, isUltra = true))
                 }
-                if ((livePlan ?: current.plan) in listOf("premium", "ultra")) {
-                    catalog = SupabaseClient.fetchCatalog()
-                }
+                catalog = SupabaseClient.fetchCatalog()
             }
         }
         delay(1900)
         showIntro = false
-        if (session != null && session!!.isTvAllowed && activeProfile == null) {
+        if (session != null && activeProfile == null) {
             showProfilePicker = true
         }
     }
 
     // Synchronisation temps réel instantanée via Supabase Realtime WebSocket
-    DisposableEffect(session?.email, session?.plan) {
+    DisposableEffect(session?.email) {
         val current = session
-        val stopRealtime = if (current != null && current.isTvAllowed) {
+        val stopRealtime = if (current != null) {
             SupabaseClient.observeCatalogRealtime { fresh ->
                 catalog = fresh
             }
         } else null
         onDispose {
             stopRealtime?.invoke()
-        }
-    }
-
-    // Vérification périodique du statut d'abonnement
-    LaunchedEffect(session?.email) {
-        val email = session?.email ?: return@LaunchedEffect
-        while (true) {
-            delay(30_000)
-            val livePlan = SupabaseClient.fetchMemberPlan(email)
-            val current = session
-            if (livePlan != null && current != null && livePlan != current.plan) {
-                saveSession(current.copy(plan = livePlan, isUltra = livePlan == "ultra"))
-            }
         }
     }
 
@@ -303,29 +288,11 @@ fun CinevoTvApp(displayInfo: TvDisplayInfo) {
             session == null -> {
                 TvLoginScreen { loggedIn ->
                     val avatar = prefs.getString("avatarId", "avatar-m1") ?: "avatar-m1"
-                    val withAvatar = loggedIn.copy(avatarId = avatar)
+                    val withAvatar = loggedIn.copy(avatarId = avatar, isUltra = true)
                     profiles = loadProfiles(prefs, withAvatar.name, avatar)
-                    saveSession(withAvatar, openPicker = withAvatar.isTvAllowed)
-                    if (withAvatar.isTvAllowed) {
-                        scope.launch { catalog = SupabaseClient.fetchCatalog() }
-                    }
+                    saveSession(withAvatar, openPicker = true)
+                    scope.launch { catalog = SupabaseClient.fetchCatalog() }
                 }
-            }
-            !session!!.isTvAllowed -> {
-                TvUltraRequiredScreen(
-                    email = session!!.email,
-                    plan = session!!.plan,
-                    onRefreshPlan = {
-                        scope.launch {
-                            val live = SupabaseClient.fetchMemberPlan(session!!.email)
-                            if (live != null) {
-                                saveSession(session!!.copy(plan = live, isUltra = live == "ultra"), openPicker = live == "ultra")
-                                if (live == "ultra") catalog = SupabaseClient.fetchCatalog()
-                            }
-                        }
-                    },
-                    onLogout = { saveSession(null) }
-                )
             }
             showProfilePicker -> {
                 TvProfilePickerScreen(

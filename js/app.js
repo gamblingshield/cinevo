@@ -615,9 +615,9 @@ ON CONFLICT (email) DO NOTHING;`;
   });
 
   function setRoute(route) {
-    const allowed = ['accueil', 'films', 'series', 'profil', 'parametres', 'abonnement', 'admin', 'comptes'];
+    const allowed = ['accueil', 'films', 'series', 'tvlive', 'favoris', 'notifications', 'profil', 'parametres', 'admin', 'comptes'];
     state.route = allowed.includes(route) ? route : 'accueil';
-    if (['profil', 'parametres', 'abonnement', 'admin', 'comptes'].includes(state.route) && !state.user) {
+    if (['profil', 'parametres', 'admin', 'comptes'].includes(state.route) && !state.user) {
       state.route = 'accueil';
       openAuthModal('login');
       return;
@@ -712,15 +712,7 @@ ON CONFLICT (email) DO NOTHING;`;
     }
   });
 
-  document.getElementById('sidebarPlansBtn')?.addEventListener('click', (e) => {
-    e.preventDefault();
-    openPlansModal();
-  });
-
-  document.getElementById('footerPlansLink').addEventListener('click', (e) => {
-    e.preventDefault();
-    openPlansModal();
-  });
+  /* Boutons Se connecter / Inscription (aucun abonnement requis) */
 
   /* ========================================================================
      Header Auth Slot
@@ -738,11 +730,11 @@ ON CONFLICT (email) DO NOTHING;`;
   }
 
   function hasPremiumFeatures() {
-    return state.user?.plan === 'premium' || state.user?.plan === 'ultra';
+    return Boolean(state.user);
   }
 
   function hasUltraFeatures() {
-    return state.user?.plan === 'ultra';
+    return Boolean(state.user);
   }
 
   function hasProfileImage(profile) {
@@ -752,24 +744,26 @@ ON CONFLICT (email) DO NOTHING;`;
   function renderAuthHeader() {
     const slot = document.getElementById('authHeaderSlot');
     if (!state.user) {
-      slot.innerHTML = `<button class="btn btn-primary btn-sm" id="headerLoginBtn">Connexion</button>`;
+      slot.innerHTML = `
+        <div class="auth-header-btns">
+          <button class="btn btn-ghost btn-sm" id="headerLoginBtn">Se connecter</button>
+          <button class="btn btn-primary btn-sm" id="headerRegisterBtn">Inscription</button>
+        </div>
+      `;
       document.getElementById('headerLoginBtn').addEventListener('click', () => {
         state.pendingWatchItem = null;
         openAuthModal('login');
+      });
+      document.getElementById('headerRegisterBtn').addEventListener('click', () => {
+        state.pendingWatchItem = null;
+        openAuthModal('register');
       });
     } else {
       ensureUserProfiles(state.user);
       const activeProfile = getActiveProfile();
       const displayName = activeProfile?.name || state.user.name || 'Membre';
       const initial = displayName.charAt(0).toUpperCase();
-      const planLabel =
-        state.user.plan === 'ultra'
-          ? 'Ultra'
-          : state.user.plan === 'premium'
-          ? 'Premium'
-          : state.user.plan === 'free'
-          ? 'Gratuit'
-          : 'Sans offre';
+      const planLabel = state.user.role === 'admin' ? 'Admin' : 'Membre';
       const avatarStyle = getProfileAvatarStyle(activeProfile);
       const otherProfiles = state.user.profiles.filter((p) => p.id !== activeProfile.id);
 
@@ -820,10 +814,6 @@ ON CONFLICT (email) DO NOTHING;`;
             <button class="user-dropdown-item" data-dd-route="parametres">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
               <span>Paramètres</span>
-            </button>
-            <button class="user-dropdown-item" data-dd-route="abonnement">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
-              <span>Abonnement</span>
             </button>
             ${
               state.user.role === 'admin'
@@ -987,8 +977,10 @@ ON CONFLICT (email) DO NOTHING;`;
       renderProfilePage();
     } else if (state.route === 'parametres') {
       renderSettingsPage();
-    } else if (state.route === 'abonnement') {
-      renderSubscriptionPage();
+    } else if (state.route === 'tvlive') {
+      renderTvLivePage();
+    } else if (state.route === 'notifications') {
+      renderNotificationsPage();
     } else if (state.route === 'admin') {
       renderAdminPage();
     } else if (state.route === 'comptes') {
@@ -1456,6 +1448,75 @@ ON CONFLICT (email) DO NOTHING;`;
     `;
   }
 
+  function renderNotificationsPage() {
+    const supported = typeof window.Notification !== 'undefined';
+    const perm = supported ? Notification.permission : 'unsupported';
+    const permLabel =
+      perm === 'granted'
+        ? 'Notifications activées sur cet ordinateur ✓'
+        : perm === 'denied'
+        ? 'Notifications bloquées dans votre navigateur'
+        : perm === 'unsupported'
+        ? 'Navigateur non compatible'
+        : 'Notifications non encore activées';
+
+    appRoot.innerHTML = `
+      <div class="catalog-container lunew-no-hero">
+        <div class="notif-page-card">
+          <div class="notif-top-row">
+            <a href="#accueil" class="notif-back-btn" data-nav="accueil">← Retour à l'accueil</a>
+          </div>
+          <span class="notif-red-badge">NOTIFICATIONS</span>
+          <h1 class="notif-big-title">Ne perds jamais Cinevo</h1>
+          <p class="notif-lead">
+            Reçois une notification quand un film ou une série arrive et surtout la nouvelle adresse si le site change.
+            Ça marche même si le site ferme sur ordinateur.
+          </p>
+
+          <div class="notif-inner-box">
+            <span class="notif-pc-kicker">ORDINATEUR</span>
+            <h2 class="notif-steps-title">Activer les notifications en 1 clic</h2>
+            <ol class="notif-steps-list">
+              <li><span class="notif-step-num">1</span><span>Appuie sur le bouton rouge <strong>« Activer les notifications »</strong> ci-dessous.</span></li>
+              <li><span class="notif-step-num">2</span><span>Chrome affiche une fenêtre en haut, clique sur <strong>Autoriser</strong>.</span></li>
+              <li><span class="notif-step-num">3</span><span>C'est tout : on t'envoie une notification de bienvenue pour vérifier.</span></li>
+            </ol>
+
+            <div class="notif-cta-wrap">
+              <button type="button" class="btn notif-red-btn" id="enableWebNotifBtn" ${perm === 'unsupported' ? 'disabled' : ''}>
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 3.2-1 5-2 7h16c-1-2-2-3.8-2-7Z"></path><path d="M10 20a2 2 0 0 0 4 0"></path></svg>
+                <span class="notif-btn-label">${perm === 'granted' ? 'Tester la notification' : 'Activer les notifications'}</span>
+              </button>
+              <p class="notif-disclaimer">Gratuit, sans compte, tu peux les couper quand tu veux.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    const enableBtn = document.getElementById('enableWebNotifBtn');
+    const statusEl = document.getElementById('notifPermStatus');
+    enableBtn?.addEventListener('click', async () => {
+      if (!supported) return;
+      if (Notification.permission === 'granted') {
+        new Notification('Cinevo — Notifications actives', {
+          body: 'Vous recevrez les nouveaux films, séries et la nouvelle adresse si le site change.'
+        });
+        return;
+      }
+      const res = await Notification.requestPermission();
+      if (res === 'granted') {
+        if (statusEl) statusEl.textContent = 'Notifications activées sur cet ordinateur ✓';
+        enableBtn.textContent = 'Tester la notification';
+        new Notification('Cinevo — Notifications activées', {
+          body: 'Ne perds jamais Cinevo : nouveautés et nouvelle adresse garanties.'
+        });
+      } else if (statusEl) {
+        statusEl.textContent = 'Notifications bloquées dans votre navigateur';
+      }
+    });
+  }
+
   function renderHomePage() {
     const heroItem = CATALOG[0] || null;
     const continueEntries = loadWatchHistory()
@@ -1654,21 +1715,91 @@ ON CONFLICT (email) DO NOTHING;`;
      Page Découverte (Films, Séries, Nouveautés, Tendances, Catégories)
      ======================================================================== */
 
+  async function fetchTvChannels() {
+    try {
+      const rows = await supabaseRequest('cinevo_tv_channels?select=*&order=sort_order.asc,created_at.desc');
+      return Array.isArray(rows) ? rows : [];
+    } catch {
+      return [];
+    }
+  }
+
+  async function renderTvLivePage() {
+    appRoot.innerHTML = `
+      <div class="catalog-container lunew-no-hero">
+        <header class="sec-head">
+          <h1>TV en direct</h1>
+          <span class="tvlive-pill"><span class="nav-live" aria-hidden="true"></span> EN DIRECT</span>
+        </header>
+        <div id="tvLiveGridSlot"><p style="color:var(--text-secondary);">Chargement des chaînes en direct...</p></div>
+      </div>
+    `;
+    const channels = await fetchTvChannels();
+    const slot = document.getElementById('tvLiveGridSlot');
+    if (!slot) return;
+    if (!channels.length) {
+      slot.innerHTML = `
+        <div class="empty-state">
+          <b>Aucune chaîne en direct</b>
+          <p>Ajoutez vos flux vidéo en direct (.m3u8 / MP4 / iframe) depuis le Studio Admin pour les regarder ici.</p>
+        </div>
+      `;
+      return;
+    }
+    slot.innerHTML = `
+      <div class="tvlive-grid">
+        ${channels.map((ch) => `
+          <article class="tvlive-card" data-tvlive-play="${escapeHtml(ch.id)}">
+            <div class="tvlive-thumb">
+              ${ch.logo ? `<img src="${escapeHtml(ch.logo)}" alt="${escapeHtml(ch.name)}" loading="lazy" />` : `<div class="tvlive-fallback">${escapeHtml(ch.name.slice(0, 2).toUpperCase())}</div>`}
+              <span class="tvlive-badge">● LIVE</span>
+            </div>
+            <div class="tvlive-body">
+              <div class="tvlive-name">${escapeHtml(ch.name)}</div>
+              <div class="tvlive-cat">${escapeHtml(ch.category || 'En direct')}</div>
+              <button type="button" class="btn btn-primary btn-sm" style="margin-top:0.55rem; width:100%;">Regarder en direct</button>
+            </div>
+          </article>
+        `).join('')}
+      </div>
+    `;
+    slot.querySelectorAll('[data-tvlive-play]').forEach((card) => {
+      card.addEventListener('click', () => {
+        const ch = channels.find((c) => String(c.id) === String(card.getAttribute('data-tvlive-play')));
+        if (!ch || !ch.stream_url) return;
+        openPlayerModal({
+          id: `tv-${ch.id}`,
+          title: ch.name,
+          type: 'live',
+          typeLabel: 'TV en direct',
+          year: 'LIVE',
+          duration: 'En direct',
+          streamUrl: ch.stream_url,
+          poster: ch.logo || 'assets/posters/hero-eclipse.jpg',
+          backdrop: ch.logo || 'assets/posters/hero-eclipse.jpg',
+          synopsis: `${ch.name} — Diffusion en direct.`
+        });
+      });
+    });
+  }
+
   function renderFavoritesPage() {
     const favIds = loadFavorites();
     const favItems = favIds.map((id) => CATALOG.find((c) => c.id === id)).filter(Boolean);
     appRoot.innerHTML = `
-      <div class="netflix-subbar">
-        <div class="netflix-subbar-left">
-          <h1 class="netflix-page-title">Favoris</h1>
+      <div class="catalog-container lunew-no-hero">
+        <header class="sec-head">
+          <h1>Ma liste</h1>
           <span class="meta-badge">${favItems.length} titre${favItems.length > 1 ? 's' : ''}</span>
-        </div>
-      </div>
-      <div class="catalog-container" style="padding-top: 1.5rem;">
+        </header>
         ${
           favItems.length
             ? `<div class="discover-grid">${favItems.map((item) => renderPosterCard(item)).join('')}</div>`
-            : `<p style="color:var(--text-secondary); padding:2.5rem 0;">Aucun favori pour le moment. Cliquez sur ♡ sur une affiche pour l'ajouter ici.</p>`
+            : `<div class="empty-state">
+                <b>Ta liste est vide</b>
+                <p>Ajoute des films et des séries depuis leur fiche pour les retrouver ici.</p>
+                <a class="btn btn-primary" href="#accueil" data-nav="accueil">Parcourir le catalogue</a>
+              </div>`
         }
       </div>
     `;
@@ -1759,8 +1890,6 @@ ON CONFLICT (email) DO NOTHING;`;
         </div>
         ` : ''}
       </div>
-
-      ${renderHeroSection(catalogHeroItems, routeCfg.label, routeCfg.score)}
 
       <div class="catalog-container">
         ${
@@ -2180,16 +2309,6 @@ ON CONFLICT (email) DO NOTHING;`;
 
     if (!state.user) {
       openAuthModal('register', item);
-      return;
-    }
-
-    if (!state.user.plan) {
-      openPlansModal(item);
-      return;
-    }
-
-    if (state.user.plan === 'free' && window.NOCTURNE_AD_CONFIG?.adGateEnabled && !item.isTrailer) {
-      openAdGateModal(item, episodeObj);
       return;
     }
 
@@ -3148,7 +3267,42 @@ ON CONFLICT (email) DO NOTHING;`;
 
           <div class="profile-box full-width">
             <div class="profile-box-title">
-              <span>Liens publicitaires partenaires (4 clics — Offre Gratuite)</span>
+              <span>TV en direct — Chaînes &amp; Flux Live</span>
+              <span class="meta-badge" id="admTvCountBadge">Supabase</span>
+            </div>
+            <p style="font-size:0.82rem; color:var(--text-muted); margin-bottom:0.85rem;">
+              Ajoutez ici vos chaînes et URLs de flux en direct (.m3u8, MP4 ou lien embed). Elles apparaissent uniquement dans la page <strong>TV en direct</strong>, séparée des Films et Séries.
+            </p>
+            <form id="admTvChannelForm" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap:0.75rem; align-items:end; margin-bottom:1rem;">
+              <div class="form-group" style="margin:0;">
+                <label class="form-label">Nom de la chaîne *</label>
+                <input type="text" class="form-input" id="admTvName" placeholder="Ex: France 24, Cinevo Live..." required />
+              </div>
+              <div class="form-group" style="margin:0;">
+                <label class="form-label">URL du flux en direct *</label>
+                <input type="url" class="form-input" id="admTvStreamUrl" placeholder="https://.../live/master.m3u8" required />
+              </div>
+              <div class="form-group" style="margin:0;">
+                <label class="form-label">Catégorie</label>
+                <input type="text" class="form-input" id="admTvCategory" placeholder="Info, Sport, Cinéma..." value="En direct" />
+              </div>
+              <div class="form-group" style="margin:0;">
+                <label class="form-label">Logo (URL optionnelle)</label>
+                <input type="url" class="form-input" id="admTvLogo" placeholder="https://.../logo.png" />
+              </div>
+              <div style="display:flex; gap:0.5rem;">
+                <button type="submit" class="btn btn-primary btn-sm" id="admTvSubmitBtn">Ajouter le flux TV</button>
+              </div>
+            </form>
+            <div id="admTvStatusMsg" style="font-size:0.82rem; color:#7ce8a6; margin-bottom:0.6rem;" hidden></div>
+            <div id="admTvList" style="display:flex; flex-direction:column; gap:0.5rem;">
+              <p style="font-size:0.84rem; color:var(--text-muted);">Chargement des chaînes...</p>
+            </div>
+          </div>
+
+          <div class="profile-box full-width">
+            <div class="profile-box-title">
+              <span>Liens publicitaires partenaires</span>
               <span class="meta-badge">${loadAdGateLinks().length} lien(s)</span>
             </div>
             <p style="font-size:0.82rem; color:var(--text-muted); margin-bottom:0.65rem;">
@@ -3234,6 +3388,70 @@ ON CONFLICT (email) DO NOTHING;`;
         renderAdminPage();
       } finally {
         if (admBannerSubmitBtn) admBannerSubmitBtn.disabled = false;
+      }
+    });
+
+    const admTvList = document.getElementById('admTvList');
+    const admTvForm = document.getElementById('admTvChannelForm');
+    const admTvStatusMsg = document.getElementById('admTvStatusMsg');
+    const admTvCountBadge = document.getElementById('admTvCountBadge');
+
+    async function refreshAdminTvList() {
+      if (!admTvList) return;
+      const channels = await fetchTvChannels();
+      if (admTvCountBadge) admTvCountBadge.textContent = `${channels.length} chaîne(s)`;
+      if (!channels.length) {
+        admTvList.innerHTML = '<p style="font-size:0.84rem; color:var(--text-muted);">Aucune chaîne TV en direct ajoutée pour le moment.</p>';
+        return;
+      }
+      admTvList.innerHTML = channels.map((ch) => `
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:0.75rem; padding:0.65rem 0.85rem; border-radius:var(--radius-sm); background:rgba(255,255,255,0.03); border:1px solid var(--border-subtle); flex-wrap:wrap;">
+          <div style="min-width:200px;">
+            <strong style="font-size:0.9rem;">${escapeHtml(ch.name)}</strong>
+            <div style="font-size:0.78rem; color:var(--text-secondary); word-break:break-all;">${escapeHtml(ch.category || 'En direct')} • ${escapeHtml(ch.stream_url)}</div>
+          </div>
+          <button type="button" class="btn btn-ghost btn-sm" data-tv-del="${escapeHtml(ch.id)}" style="color:#ff8596;">Supprimer</button>
+        </div>
+      `).join('');
+      admTvList.querySelectorAll('[data-tv-del]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const id = btn.getAttribute('data-tv-del');
+          await supabaseRequestRaw(`cinevo_tv_channels?id=eq.${encodeURIComponent(id)}`, { method: 'DELETE' });
+          refreshAdminTvList();
+        });
+      });
+    }
+    refreshAdminTvList();
+
+    admTvForm?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const name = document.getElementById('admTvName')?.value.trim() || '';
+      const streamUrl = document.getElementById('admTvStreamUrl')?.value.trim() || '';
+      const category = document.getElementById('admTvCategory')?.value.trim() || 'En direct';
+      const logo = document.getElementById('admTvLogo')?.value.trim() || '';
+      if (!name || !streamUrl) return;
+      const btn = document.getElementById('admTvSubmitBtn');
+      if (btn) btn.disabled = true;
+      try {
+        await supabaseRequestRaw('cinevo_tv_channels', {
+          method: 'POST',
+          body: JSON.stringify({
+            id: `tv-${Date.now()}`,
+            name,
+            stream_url: streamUrl,
+            category,
+            logo,
+            sort_order: 0
+          })
+        });
+        admTvForm.reset();
+        if (admTvStatusMsg) {
+          admTvStatusMsg.textContent = 'Chaîne TV en direct ajoutée ✓';
+          admTvStatusMsg.hidden = false;
+        }
+        await refreshAdminTvList();
+      } finally {
+        if (btn) btn.disabled = false;
       }
     });
 
