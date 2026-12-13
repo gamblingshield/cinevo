@@ -45,3 +45,18 @@ Statut : audit de code sur `security/playback-separation-draft`. Aucun changemen
 - Aucun déploiement, aucune migration de production, aucun changement RLS dans cette phase.
 - Ne jamais envoyer de clé `service_role` dans le site ou l'APK.
 - Ne jamais réintroduire un accès direct client aux URLs privées comme solution de secours.
+
+
+## Mise à jour — projection publique (2026-12-13)
+
+Une migration additive a été ajoutée sur cette branche :
+- Fichier : `supabase/migrations/20261213210000_create_public_catalog_projection.sql`.
+- Vue : `public.cinevo_catalog_public`.
+- Champs exposés : métadonnées uniquement (`id,title,type,typeLabel,year,duration,rating,quality,genres,isNew,isTrending,director,cast,poster,backdrop,synopsis,created_at,tmdb_id`).
+- Champs explicitement absents : `streamUrl,episodes,stream_sources,stream_format,stream_status,force_validation`.
+- La vue utilise `security_invoker = true`; elle ne contourne donc pas les droits/RLS de la table source.
+- Cette migration n'a pas été appliquée à Supabase et ne change aucun comportement du site ou de l'APK.
+
+### Condition avant utilisation
+
+Le site et Android TV doivent d'abord basculer leurs lectures de catalogue vers cette vue. La table historique ne doit pas perdre ses droits tant que les clients ne sont pas migrés. Les compteurs, les écritures administrateur et l'association TV restent à traiter séparément.
