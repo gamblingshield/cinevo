@@ -250,7 +250,7 @@
 
 
   async function upsertMemberToSupabase(account) {
-    if (!account?.email || !supabaseMembersTableReady) return false;
+    if (!account?.email) return false;
     const sb = getSupabaseConfig();
     if (!sb) return false;
     const emailKey = String(account.email).trim().toLowerCase();
@@ -538,6 +538,8 @@
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return null;
       const parsed = JSON.parse(raw);
+      // A cached profile without a Supabase session is not an authenticated user.
+      if (!parsed.refreshToken && !parsed.accessToken) return null;
       // Roles and plans are reloaded from Supabase; never trust cached local privileges.
       parsed.role = 'member';
       parsed.plan = null;
