@@ -84,3 +84,14 @@ Les points suivants ont été vérifiés dans `js/app.js` :
 - Les règles commerciales exactes des offres Standard/Premium/Ultra doivent être confirmées dans le produit avant de coder les autorisations serveur. Le serveur devra reproduire les droits attendus, sans supposer que Standard n'a aucun accès à la lecture.
 - Les écritures de catalogue, les codes TV et les opérations de gestion des membres doivent faire l'objet de tests d'intégration séparés.
 
+
+
+## Préparation de la première Edge Function (2026-12-13)
+
+- Source ajoutée : `supabase/functions/cinevo-tv-playback/index.ts`.
+- Contrat et prérequis : `docs/TV_PLAYBACK_FUNCTION.md`.
+- Le brouillon valide le JWT auprès de Supabase Auth, relit le plan courant dans `cinevo_members` avec une clé serveur, refuse les comptes autres que Premium/Ultra (règle TV actuelle), puis lit la table privée `cinevo_playback`.
+- Le filtrage des variantes qualité retire les URL 4K pour Premium et conserve les variantes prévues pour Ultra. Le filtrage est récursif afin de couvrir les données d'épisodes imbriquées.
+- Le endpoint est prévu pour `verify_jwt = true`.
+
+**Non déployé et non testé contre la base.** La migration privée n'a pas été appliquée, les clients web/TV n'appellent pas encore cette fonction et l'ancienne lecture publique du catalogue reste inchangée. Avant déploiement, vérifier les formes réelles des données d'épisodes et les noms de clés de qualité sur une base de staging, puis tester les cas JWT expiré, compte Free, Premium, Ultra et identifiant inconnu.
