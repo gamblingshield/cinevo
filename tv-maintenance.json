@@ -1,7 +1,7 @@
 {
   "enabled": true,
-  "title": "Maintenance prolongée",
-  "message": "Un serveur de notre système est tombé en panne. La maintenance est prolongée jusqu’au mercredi 16 décembre 2026.",
-  "requiredVersionCode": 21,
-  "updatedAt": "2026-12-13T01:20:00Z"
+  "title": "Maintenance en cours",
+  "message": "Une intervention est actuellement en cours sur nos services. Merci de votre patience.",
+  "requiredVersionCode": 22,
+  "updatedAt": "2026-12-13T02:00:00Z"
 }
