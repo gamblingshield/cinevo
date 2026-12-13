@@ -7,6 +7,7 @@ on:
       - 'js/**'
       - 'android-tv/**'
       - 'supabase/migrations/**'
+      - 'supabase/functions/**'
       - '.github/workflows/security-ci.yml'
 
 permissions:
@@ -22,6 +23,11 @@ jobs:
           node-version: '22'
       - name: Check web JavaScript syntax
         run: node --check js/app.js
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Test playback entitlement filtering
+        run: deno test --allow-none supabase/functions/cinevo-tv-playback/index_test.ts
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
