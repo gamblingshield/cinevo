@@ -115,8 +115,8 @@ if (import.meta.main) {
     return json({ error: "entitlement_check_failed" }, 503, origin);
   }
   const members = await memberResponse.json();
-  // Email is not a declared unique key in the current schema. Fail closed if
-  // the lookup is ambiguous instead of silently choosing an arbitrary plan.
+  // cinevo_members.email is the table's primary key in production. Keep the
+  // defensive row-count check so unexpected schema drift or API behavior fails closed.
   if (!Array.isArray(members) || members.length !== 1) {
     return json({ error: "entitlement_not_unique" }, 403, origin);
   }
