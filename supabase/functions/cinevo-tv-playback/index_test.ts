@@ -159,3 +159,14 @@ Deno.test("Premium never receives an ambiguous auto fallback URL", () => {
     throw new Error("Premium 1080p source missing");
   }
 });
+
+
+Deno.test("Premium rejects an auto-only legacy source map", () => {
+  const result = sanitizeForPlan({
+    stream_sources: { auto: "unclassified-fallback-url" },
+  }, "premium") as { stream_sources: { auto: unknown } };
+
+  if (result.stream_sources.auto !== null) {
+    throw new Error("Premium received an auto-only unclassified source");
+  }
+});
