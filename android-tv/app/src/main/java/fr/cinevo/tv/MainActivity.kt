@@ -2321,6 +2321,11 @@ fun TvExoPlayerScreen(item: TvCatalogItem, plan: String, displayInfo: TvDisplayI
 
 @Composable
 private fun TvMaintenanceScreen(title: String, message: String) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var updateStatus by remember { mutableStateOf<String?>(null) }
+    var updatingApp by remember { mutableStateOf(false) }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -2386,6 +2391,87 @@ private fun TvMaintenanceScreen(title: String, message: String) {
                     color = Color(0xFFD7D2DC),
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold
+                )
+            }
+
+            Button(
+                enabled = !updatingApp,
+                onClick = {
+                    if (updatingApp) return@Button
+                    updatingApp = true
+                    updateStatus = "Recherche de mise à jour…"
+                    scope.launch {
+                        val update = SupabaseClient.checkAppUpdate(BuildConfig.VERSION_CODE)
+                        if (update == null) {
+                            updateStatus = "Aucune mise à jour disponible (v${BuildConfig.VERSION_NAME})"
+                            updatingApp = false
+                            return@launch
+                        }
+
+                        updateStatus = "Téléchargement de la version ${update.versionName}…"
+                        val apkFile = File(ctx.cacheDir, "updates/CinevoTV.apk")
+                        val downloaded = SupabaseClient.downloadUpdateApk(update.apkUrl, apkFile)
+                        if (!downloaded) {
+                            updateStatus = "Échec du téléchargement. Réessayez."
+                            updatingApp = false
+                            return@launch
+                        }
+
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                            !ctx.packageManager.canRequestPackageInstalls()
+                        ) {
+                            updateStatus = "Autorisez l’installation de sources inconnues, puis relancez la mise à jour."
+                            updatingApp = false
+                            runCatching {
+                                ctx.startActivity(
+                                    Intent(
+                                        Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                        Uri.parse("package:${ctx.packageName}")
+                                    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                )
+                            }
+                            return@launch
+                        }
+
+                        updateStatus = "Ouverture de l’installeur Android…"
+                        runCatching {
+                            val uri = FileProvider.getUriForFile(
+                                ctx,
+                                "${ctx.packageName}.fileprovider",
+                                apkFile
+                            )
+                            val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                                setDataAndType(uri, "application/vnd.android.package-archive")
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            }
+                            ctx.startActivity(installIntent)
+                        }.onFailure {
+                            updateStatus = "Impossible d’ouvrir l’installeur Android."
+                            updatingApp = false
+                        }
+                    }
+                },
+                colors = ButtonDefaults.colors(
+                    containerColor = CinevoCrimson,
+                    focusedContainerColor = Color.White,
+                    contentColor = Color.White,
+                    focusedContentColor = CinevoBg,
+                    disabledContainerColor = CinevoCrimson.copy(alpha = 0.5f),
+                    disabledContentColor = Color.White.copy(alpha = 0.7f)
+                )
+            ) {
+                Text(
+                    if (updatingApp) "Mise à jour en cours…" else "Rechercher une mise à jour",
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            if (updateStatus != null) {
+                Text(
+                    text = updateStatus!!,
+                    color = CinevoGold,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    textAlign = TextAlign.Center
                 )
             }
         }
