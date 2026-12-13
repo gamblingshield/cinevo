@@ -2975,6 +2975,9 @@
           <div class="profile-box full-width">
             <div class="profile-box-title"><span id="admFormHeading">Ajouter un Film ou un Épisode de Série</span></div>
             <form id="adminAddMediaForm" class="admin-form-grid" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem;">
+              <p id="admPlaybackNotice" style="grid-column:1 / -1; margin:0; padding:0.75rem 0.9rem; border:1px solid rgba(255,190,90,0.35); border-radius:var(--radius-sm); color:#ffd18a; background:rgba(255,190,90,0.07);">
+                Catalogue en mode métadonnées : l'ajout et la modification des liens vidéo sont temporairement désactivés pendant la vérification des droits de diffusion.
+              </p>
               <div class="form-group">
                 <label class="form-label" for="admTitle">Titre *</label>
                 <input class="form-input" id="admTitle" type="text" placeholder="Ex. Le Dernier Acte" required />
