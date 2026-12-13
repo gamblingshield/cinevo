@@ -658,6 +658,7 @@ fun TvLoginScreen(onSuccess: (TvUserSession) -> Unit) {
 
     LaunchedEffect(linkCode) {
         codeRegistered = SupabaseClient.registerTvLinkCode(linkCode)
+        if (!codeRegistered) return@LaunchedEffect
         while (true) {
             delay(2500)
             val linkedSession = SupabaseClient.pollTvLinkCode(linkCode)
@@ -710,7 +711,7 @@ fun TvLoginScreen(onSuccess: (TvUserSession) -> Unit) {
                         letterSpacing = 6.sp
                     )
                     Text(
-                        text = if (codeRegistered) "En attente de validation sur votre téléphone/PC…" else "Table cinevo_tv_codes prête dès création sur Supabase",
+                        text = if (codeRegistered) "En attente de validation sur votre téléphone/PC…" else "Association rapide temporairement indisponible pendant la sécurisation",
                         color = if (codeRegistered) CinevoGreen else CinevoMuted,
                         fontSize = 11.sp
                     )
