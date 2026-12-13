@@ -87,3 +87,56 @@ Deno.test("Ultra retains a plain stream URL when no quality map exists", () => {
   const result = sanitizeForPlan({ streamUrl: plain }, "ultra") as Record<string, unknown>;
   if (result.streamUrl !== plain) throw new Error("Ultra plain stream URL unexpectedly changed");
 });
+
+Deno.test("Premium filters quality maps inside stream_sources", () => {
+  const result = sanitizeForPlan({
+    stream_sources: {
+      vf: {
+        "4k": "vf-4k",
+        "1080p": "vf-1080",
+        "720p": "vf-720",
+      },
+      vo: {
+        "4k": "vo-4k",
+        "1080p": "vo-1080",
+      },
+    },
+  }, "premium") as {
+    stream_sources: Record<string, Record<string, unknown>>;
+  };
+
+  for (const source of Object.values(result.stream_sources)) {
+    if ("4k" in source) throw new Error("Premium response leaked a nested 4K source");
+  }
+  if (result.stream_sources.vf["1080p"] !== "vf-1080") {
+    throw new Error("Premium VF 1080p source missing");
+  }
+  if (result.stream_sources.vo["1080p"] !== "vo-1080") {
+    throw new Error("Premium VO 1080p source missing");
+  }
+});
+
+Deno.test("Ultra filtering is recursive inside source maps and episode arrays", () => {
+  const result = sanitizeForPlan({
+    stream_sources: {
+      main: { "4k": "main-4k", "1080p": "main-1080" },
+    },
+    episodes: [{
+      streamUrl: {
+        "4k": "episode-4k",
+        "1080p": "episode-1080",
+        "720p": "episode-720",
+      },
+    }],
+  }, "ultra") as {
+    stream_sources: { main: Record<string, unknown> };
+    episodes: Array<{ streamUrl: Record<string, unknown> }>;
+  };
+
+  if (result.stream_sources.main["4k"] !== "main-4k") {
+    throw new Error("Ultra source map lost 4K");
+  }
+  if (result.episodes[0].streamUrl["4k"] !== "episode-4k") {
+    throw new Error("Ultra episode map lost 4K");
+  }
+});
