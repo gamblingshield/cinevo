@@ -214,6 +214,55 @@ fun CinevoTvApp(displayInfo: TvDisplayInfo) {
     // La maintenance reste active pour toutes les versions tant que le propriétaire ne la désactive pas.
     // Publier une nouvelle APK ne doit jamais lever automatiquement le blocage.
     val maintenanceRequired = maintenanceStatus?.enabled ?: true
+    var maintenanceUpdateStatus by remember { mutableStateOf<String?>(null) }
+    var maintenanceUpdating by remember { mutableStateOf(false) }
+
+    fun startMaintenanceUpdate() {
+        if (maintenanceUpdating) return
+        maintenanceUpdating = true
+        maintenanceUpdateStatus = "Recherche de mise à jour…"
+        scope.launch {
+            val update = SupabaseClient.checkAppUpdate(BuildConfig.VERSION_CODE)
+            if (update == null) {
+                maintenanceUpdateStatus = "Cinevo TV est déjà à jour"
+                maintenanceUpdating = false
+                return@launch
+            }
+            maintenanceUpdateStatus = "Téléchargement v${update.versionName}…"
+            val apkFile = File(context.cacheDir, "updates/CinevoTV.apk")
+            val ok = SupabaseClient.downloadUpdateApk(update.apkUrl, apkFile)
+            if (!ok) {
+                maintenanceUpdateStatus = "Échec du téléchargement. Réessayez."
+                maintenanceUpdating = false
+                return@launch
+            }
+            maintenanceUpdateStatus = "Ouverture de l’installation…"
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !context.packageManager.canRequestPackageInstalls()) {
+                maintenanceUpdateStatus = "Autorisez l’installation pour Cinevo TV, puis réessayez."
+                runCatching {
+                    context.startActivity(
+                        Intent(
+                            Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                            Uri.parse("package:${context.packageName}")
+                        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    )
+                }
+                maintenanceUpdating = false
+                return@launch
+            }
+            runCatching {
+                val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", apkFile)
+                val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                    setDataAndType(uri, "application/vnd.android.package-archive")
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                context.startActivity(installIntent)
+            }.onFailure {
+                maintenanceUpdateStatus = "Impossible d’ouvrir l’installateur Android."
+            }
+            maintenanceUpdating = false
+        }
+    }
 
     fun effectiveClicks(item: TvCatalogItem): Int {
         val local = clickCounts[item.id] ?: prefs.getInt("clicks_${item.id}", 0)
@@ -331,7 +380,10 @@ fun CinevoTvApp(displayInfo: TvDisplayInfo) {
                 BackHandler { (context as? Activity)?.finish() }
                 TvMaintenanceScreen(
                     title = maintenanceStatus!!.title,
-                    message = maintenanceStatus!!.message
+                    message = maintenanceStatus!!.message,
+                    updating = maintenanceUpdating,
+                    updateStatus = maintenanceUpdateStatus,
+                    onUpdate = { startMaintenanceUpdate() }
                 )
             }
             showIntro -> TvStreamIntroSplash()
@@ -2323,7 +2375,13 @@ fun TvExoPlayerScreen(item: TvCatalogItem, plan: String, displayInfo: TvDisplayI
 
 
 @Composable
-private fun TvMaintenanceScreen(title: String, message: String) {
+private fun TvMaintenanceScreen(
+    title: String,
+    message: String,
+    updating: Boolean,
+    updateStatus: String?,
+    onUpdate: () -> Unit
+) {
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -2375,6 +2433,36 @@ private fun TvMaintenanceScreen(title: String, message: String) {
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.sp
+                )
+            }
+            Button(
+                onClick = onUpdate,
+                enabled = !updating,
+                colors = ButtonDefaults.colors(
+                    containerColor = CinevoCrimson,
+                    focusedContainerColor = Color.White,
+                    contentColor = Color.White,
+                    focusedContentColor = CinevoBg,
+                    disabledContainerColor = CinevoCrimson.copy(alpha = 0.55f),
+                    disabledContentColor = Color.White.copy(alpha = 0.75f)
+                ),
+                contentPadding = PaddingValues(horizontal = 28.dp, vertical = 10.dp),
+                modifier = Modifier.widthIn(min = 230.dp).height(48.dp)
+            ) {
+                Text(
+                    text = if (updating) "MISE À JOUR EN COURS…" else "METTRE À JOUR CINEVO TV",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 0.5.sp
+                )
+            }
+            if (updateStatus != null) {
+                Text(
+                    text = updateStatus,
+                    color = CinevoGold,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    textAlign = TextAlign.Center
                 )
             }
         }
