@@ -15,6 +15,15 @@ function json(body: unknown, status = 200) {
 
 function sanitizeForPlan(value: unknown, plan: string): unknown {
   if (Array.isArray(value)) return value.map((item) => sanitizeForPlan(item, plan));
+  // Android TV currently stores some quality maps as JSON text in streamUrl.
+  // Parse those strings before filtering; otherwise a Premium response could leak 4K.
+  if (typeof value === "string" && value.trim().startsWith("{")) {
+    try {
+      return sanitizeForPlan(JSON.parse(value), plan);
+    } catch {
+      return value;
+    }
+  }
   if (!value || typeof value !== "object") return value;
 
   const input = value as Record<string, unknown>;
