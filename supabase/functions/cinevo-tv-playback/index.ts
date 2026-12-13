@@ -13,7 +13,7 @@ function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: corsHeaders });
 }
 
-function sanitizeForPlan(value: unknown, plan: string): unknown {
+export function sanitizeForPlan(value: unknown, plan: string): unknown {
   if (Array.isArray(value)) return value.map((item) => sanitizeForPlan(item, plan));
   // Android TV currently stores some quality maps as JSON text in streamUrl.
   // Parse those strings before filtering; otherwise a Premium response could leak 4K.
@@ -47,6 +47,7 @@ function sanitizeForPlan(value: unknown, plan: string): unknown {
   );
 }
 
+if (import.meta.main) {
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "method_not_allowed" }, 405);
@@ -120,3 +121,4 @@ Deno.serve(async (req: Request) => {
     playback_data: sanitizeForPlan(rows[0].playback_data, plan),
   });
 });
+}
