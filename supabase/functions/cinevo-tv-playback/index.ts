@@ -49,6 +49,9 @@ export function sanitizeForPlan(value: unknown, plan: string, parentKey = ""): u
       if (typeof input[key] === "string" && input[key] !== "") filtered[key] = input[key];
     }
     for (const [key, child] of Object.entries(input)) {
+      // "auto" is a legacy fallback URL with no declared quality. Premium
+      // must not receive it because it could resolve to a 4K master.
+      if (plan === "premium" && /^auto$/i.test(key) && typeof child === "string") continue;
       if (!qualityKeys.includes(key)) filtered[key] = sanitizeForPlan(child, plan, key);
     }
     return filtered;
