@@ -25,7 +25,7 @@ Actions proposées :
 - `poll` : appareil vérifie le code avec un secret d'appareil / jeton de liaison dédié. Le résultat ne renvoie qu'un jeton de session d'appareil échangeable, jamais le plan fourni par le client.
 - Code consommé après échange, tentatives limitées, expiration, réponses génériques et aucun accès direct à la table.
 
-Point à décider : conserver l'authentification par mot de passe déjà présente sur TV en solution de secours, ou faire du pairage le parcours principal. Ne pas coder le pairage avant d'avoir défini la durée de vie et le stockage sécurisé du jeton d'appareil.
+Décision produit confirmée : conserver l'authentification par e-mail/mot de passe déjà présente sur TV comme solution de secours au code d'association. Ne pas coder le pairage avant d'avoir défini la durée de vie et le stockage sécurisé du jeton d'appareil.
 
 ## 3. `cinevo-web-playback` (à créer séparément)
 
@@ -33,10 +33,7 @@ Le endpoint TV ne doit pas être réutilisé sur le site : il bloque actuellemen
 
 Entrée proposée : `{ "catalog_id": "...", "episode_id": "..."? }`. L'utilisateur est identifié exclusivement par son JWT. Le serveur lit le plan et les données de lecture privées et applique les règles d'accès côté serveur.
 
-**Règle produit manquante à valider avant implémentation :**
-- Les comptes Free peuvent-ils réellement lire un flux après le parcours publicitaire ?
-- Si oui, le serveur doit émettre un droit de lecture temporaire après validation d'un événement serveur fiable. Un compteur JavaScript ou des clics locaux ne constituent pas une preuve.
-- Si non, les règles actuelles du site doivent être changées explicitement avant migration.
+**Décision produit confirmée :** le compte Free conserve un parcours de lecture après publicité récompensée. Cependant, le propriétaire a confirmé ne pas disposer actuellement des licences/autorisation écrites pour les films et séries du catalogue. Ce parcours publicitaire ne peut donc être activé que pour des contenus dont les droits de diffusion et de monétisation auront été obtenus. Aucun événement publicitaire ne doit débloquer les contenus actuels non autorisés. Le serveur devra émettre un droit temporaire uniquement après validation d'un événement fiable de la régie; un clic ou compteur JavaScript ne constitue pas une preuve.
 
 Ne pas accepter `plan`, `streamUrl`, qualité autorisée ou statut publicitaire dans le corps comme preuve d'autorisation. Le serveur choisit les URLs depuis `cinevo_playback`.
 
