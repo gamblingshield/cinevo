@@ -18,17 +18,6 @@ android {
         buildConfigField("String", "SUPABASE_ANON_KEY", "\"sb_publishable_3FYWB64qv_PIRBcBWusr7g_YOk1Pr2A\"")
     }
 
-    signingConfigs {
-        getByName("debug") {
-            val ks = file("cinevo-signing.jks")
-            if (ks.exists()) {
-                storeFile = ks
-                storePassword = "cinevo2026tv"
-                keyAlias = "cinevotv"
-                keyPassword = "cinevo2026tv"
-            }
-        }
-    }
 
     buildTypes {
         release {
