@@ -2531,30 +2531,36 @@
       const existing = accounts.find((a) => a.email.toLowerCase() === email);
 
       if (currentTab === 'register') {
-        if (sb) {
-          const sbRes = await supabaseAuth('signup', {
-            email,
-            password,
-            data: { name: name || email.split('@')[0] }
-          });
-          if (sbRes && !sbRes.ok) {
-            errorEl.textContent = sbRes.data?.msg || sbRes.data?.error_description || 'Erreur lors de la création du compte.';
-            errorEl.hidden = false;
-            return;
-          }
-        } else if (existing) {
-          errorEl.textContent = 'Un compte existe déjà avec cette adresse e-mail. Connectez-vous.';
+        if (!sb) {
+          errorEl.textContent = 'Le service de compte est indisponible. Réessayez plus tard.';
+          errorEl.hidden = false;
+          return;
+        }
+        const sbRes = await supabaseAuth('signup', {
+          email,
+          password,
+          data: { name: name || email.split('@')[0] }
+        });
+        if (!sbRes?.ok) {
+          errorEl.textContent = sbRes?.data?.msg || sbRes?.data?.error_description || 'Erreur lors de la création du compte.';
+          errorEl.hidden = false;
+          return;
+        }
+        if (!sbRes.data?.access_token) {
+          errorEl.textContent = 'Compte créé. Confirmez votre adresse e-mail, puis connectez-vous pour activer votre session.';
           errorEl.hidden = false;
           return;
         }
         saveUser({
           name: name || email.split('@')[0],
           email,
-          passwordHash: pwdHash,
           role: 'member',
-          plan: null,
+          plan: 'free',
+          accessToken: sbRes.data.access_token,
+          refreshToken: sbRes.data.refresh_token || null,
           screens: ['Cet appareil (Navigateur actif)']
         });
+        await syncMembersFromSupabase();
         // Étape 4 : Choix de l'offre immédiatement après l'inscription
         openPlansModal(state.pendingWatchItem);
       } else {
@@ -2567,7 +2573,7 @@
             return;
           }
           const userName = sbRes.data?.user?.user_metadata?.name || email.split('@')[0];
-          saveUser({
+          state.user = ensureUserProfiles({
             name: userName,
             email,
             role: 'member',
@@ -2576,6 +2582,12 @@
             refreshToken: sbRes.data.refresh_token || null,
             screens: ['Cet appareil (Navigateur actif)']
           });
+          try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(state.user));
+          } catch {
+            // Ignore storage errors
+          }
+          renderAuthHeader();
           await syncMembersFromSupabase();
         } else {
           if (!existing) {
