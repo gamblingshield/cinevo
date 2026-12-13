@@ -2412,6 +2412,7 @@
     if (!hash.includes('access_token=')) return;
     const params = new URLSearchParams(hash.replace(/^#/, ''));
     const accessToken = params.get('access_token');
+    const refreshToken = params.get('refresh_token') || '';
     const type = params.get('type');
     if (!accessToken) return;
     history.replaceState(null, '', window.location.pathname + window.location.search);
@@ -2432,23 +2433,46 @@
       const email = String(u.email || '').trim().toLowerCase();
       if (!email) return;
       const displayName = u.user_metadata?.full_name || u.user_metadata?.name || email.substring(0, email.indexOf('@'));
-      let memberRows = await supabaseRequest(`cinevo_members?email=eq.${encodeURIComponent(email)}&select=*`);
+
+      state.user = ensureUserProfiles({
+        email,
+        name: displayName,
+        role: 'member',
+        plan: null,
+        accessToken,
+        refreshToken
+      });
+
+      const memberRes = await fetch(`${sb.url}/rest/v1/cinevo_members?email=eq.${encodeURIComponent(email)}&select=email,name,plan,role`, {
+        headers: { apikey: sb.key, Authorization: `Bearer ${accessToken}` }
+      });
+      if (!memberRes.ok) return;
+      const memberRows = await memberRes.json();
       let member = Array.isArray(memberRows) && memberRows.length ? memberRows[0] : null;
       if (!member) {
-        await supabaseRequest('cinevo_members', {
+        const createRes = await fetch(`${sb.url}/rest/v1/cinevo_members`, {
           method: 'POST',
+          headers: {
+            apikey: sb.key,
+            Authorization: `Bearer ${accessToken}`,
+            'Content-Type': 'application/json',
+            Prefer: 'return=representation'
+          },
           body: JSON.stringify({ email, name: displayName, plan: 'free', role: 'member' })
         });
-        member = { email, name: displayName, plan: 'free', role: 'member' };
+        if (!createRes.ok) return;
+        const created = await createRes.json().catch(() => []);
+        member = Array.isArray(created) && created.length ? created[0] : { email, name: displayName, plan: 'free', role: 'member' };
       }
-      state.user = {
-        email,
+
+      state.user = ensureUserProfiles({
+        ...state.user,
         name: member.name || displayName,
         plan: member.plan || 'free',
-        role: member.role || 'member',
-        accessToken
-      };
-      saveUser(state.user);
+        role: member.role || 'member'
+      });
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state.user));
+      await syncMembersFromSupabase();
       renderAuthHeader();
       renderPage();
     } catch {
