@@ -1,0 +1,34 @@
+name: Cinevo Security Change Validation
+
+on:
+  pull_request:
+    branches: [ main ]
+    paths:
+      - 'js/**'
+      - 'android-tv/**'
+      - 'supabase/migrations/**'
+      - '.github/workflows/security-ci.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check web JavaScript syntax
+        run: node --check js/app.js
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Build Android TV debug APK
+        working-directory: android-tv
+        run: gradle assembleDebug --no-daemon

@@ -48,10 +48,17 @@
       headers.Authorization = `Bearer ${sb.key}`;
     }
     try {
-      const res = await fetch(`${sb.url}/rest/v1/${path}`, {
+      let res = await fetch(`${sb.url}/rest/v1/${path}`, {
         ...options,
         headers
       });
+      if (res.status === 401 && state.user?.refreshToken) {
+        const refreshedToken = await refreshSupabaseSession();
+        if (refreshedToken) {
+          headers.Authorization = `Bearer ${refreshedToken}`;
+          res = await fetch(`${sb.url}/rest/v1/${path}`, { ...options, headers });
+        }
+      }
       const text = await res.text();
       let data = null;
       try { data = text ? JSON.parse(text) : null; } catch { data = null; }
@@ -240,25 +247,10 @@
   }
 
   let supabaseMembersTableReady = true;
-  const MEMBERS_SQL_SETUP = `CREATE TABLE IF NOT EXISTS public.cinevo_members (
-  email TEXT PRIMARY KEY,
-  name TEXT,
-  role TEXT DEFAULT 'member',
-  plan TEXT DEFAULT 'free',
-  created_at TIMESTAMPTZ DEFAULT now()
-);
-ALTER TABLE public.cinevo_members ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Allow anon read members" ON public.cinevo_members FOR SELECT USING (true);
-CREATE POLICY "Allow anon insert members" ON public.cinevo_members FOR INSERT WITH CHECK (true);
-CREATE POLICY "Allow anon update members" ON public.cinevo_members FOR UPDATE USING (true);
-CREATE POLICY "Allow anon delete members" ON public.cinevo_members FOR DELETE USING (true);
-INSERT INTO public.cinevo_members (email, name, role, plan, created_at)
-SELECT email, COALESCE(raw_user_meta_data->>'name', split_part(email, '@', 1)), 'member', 'free', created_at
-FROM auth.users
-ON CONFLICT (email) DO NOTHING;`;
+
 
   async function upsertMemberToSupabase(account) {
-    if (!account?.email || !supabaseMembersTableReady) return false;
+    if (!account?.email) return false;
     const sb = getSupabaseConfig();
     if (!sb) return false;
     const emailKey = String(account.email).trim().toLowerCase();
@@ -268,27 +260,51 @@ ON CONFLICT (email) DO NOTHING;`;
       role: account.role || 'member',
       plan: account.plan || 'free'
     };
+    let accessToken = state.user?.accessToken;
+    if (!accessToken) return false;
     const hdrs = {
       apikey: sb.key,
-      Authorization: `Bearer ${sb.key}`,
+      Authorization: `Bearer ${accessToken}`,
       'Content-Type': 'application/json',
       Prefer: 'return=representation'
     };
     try {
-      const patchRes = await fetch(`${sb.url}/rest/v1/cinevo_members?email=eq.${encodeURIComponent(emailKey)}`, {
+      let patchRes = await fetch(`${sb.url}/rest/v1/cinevo_members?email=eq.${encodeURIComponent(emailKey)}`, {
         method: 'PATCH',
         headers: hdrs,
         body: JSON.stringify({ name: payload.name, role: payload.role, plan: payload.plan })
       });
+      if (patchRes.status === 401) {
+        accessToken = await refreshSupabaseSession();
+        if (accessToken) {
+          hdrs.Authorization = `Bearer ${accessToken}`;
+          patchRes = await fetch(`${sb.url}/rest/v1/cinevo_members?email=eq.${encodeURIComponent(emailKey)}`, {
+            method: 'PATCH',
+            headers: hdrs,
+            body: JSON.stringify({ name: payload.name, role: payload.role, plan: payload.plan })
+          });
+        }
+      }
       if (patchRes.ok) {
         const patched = await patchRes.json().catch(() => []);
         if (Array.isArray(patched) && patched.length > 0) return true;
       }
-      const postRes = await fetch(`${sb.url}/rest/v1/cinevo_members`, {
+      let postRes = await fetch(`${sb.url}/rest/v1/cinevo_members`, {
         method: 'POST',
         headers: { ...hdrs, Prefer: 'resolution=merge-duplicates,return=representation' },
         body: JSON.stringify(payload)
       });
+      if (postRes.status === 401) {
+        accessToken = await refreshSupabaseSession();
+        if (accessToken) {
+          hdrs.Authorization = `Bearer ${accessToken}`;
+          postRes = await fetch(`${sb.url}/rest/v1/cinevo_members`, {
+            method: 'POST',
+            headers: { ...hdrs, Prefer: 'resolution=merge-duplicates,return=representation' },
+            body: JSON.stringify(payload)
+          });
+        }
+      }
       return postRes.ok;
     } catch {
       return false;
@@ -297,12 +313,13 @@ ON CONFLICT (email) DO NOTHING;`;
 
   async function syncMembersFromSupabase() {
     const sb = getSupabaseConfig();
-    if (!sb) return;
+    const accessToken = (await refreshSupabaseSession()) || state.user?.accessToken;
+    if (!sb || !accessToken) return;
     try {
       const res = await fetch(`${sb.url}/rest/v1/cinevo_members?select=*&order=created_at.desc`, {
         headers: {
           apikey: sb.key,
-          Authorization: `Bearer ${sb.key}`
+          Authorization: `Bearer ${accessToken}`
         }
       });
       if (res.status === 404) {
@@ -313,11 +330,7 @@ ON CONFLICT (email) DO NOTHING;`;
       supabaseMembersTableReady = true;
       const rows = await res.json();
       if (!Array.isArray(rows)) return;
-      const local = loadAccounts();
       const map = new Map();
-      local.forEach((a) => {
-        if (a?.email) map.set(a.email.toLowerCase(), a);
-      });
       rows.forEach((r) => {
         if (!r?.email) return;
         const key = String(r.email).trim().toLowerCase();
@@ -326,8 +339,8 @@ ON CONFLICT (email) DO NOTHING;`;
           ...prev,
           email: key,
           name: r.name || prev.name || key.split('@')[0],
-          role: key === DEFAULT_PREMIUM_ACCOUNT.email ? 'admin' : (r.role || prev.role || 'member'),
-          plan: r.plan || prev.plan || (key === DEFAULT_PREMIUM_ACCOUNT.email ? 'premium' : 'free')
+          role: r.role || 'member',
+          plan: r.plan || 'free'
         });
       });
       localStorage.setItem(ACCOUNTS_KEY, JSON.stringify([...map.values()]));
@@ -350,37 +363,9 @@ ON CONFLICT (email) DO NOTHING;`;
     }
   }
 
-  async function hashPassword(pwd) {
-    try {
-      if (window.crypto?.subtle) {
-        const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(pwd));
-        return Array.from(new Uint8Array(buf))
-          .map((b) => b.toString(16).padStart(2, '0'))
-          .join('');
-      }
-    } catch {
-      // Fallback if subtle crypto unavailable
-    }
-    return `h_${btoa(pwd)}`;
-  }
-
   const STORAGE_KEY = 'nocturne_user_v1';
   const ACCOUNTS_KEY = 'nocturne_accounts_v1';
   const TRACKER_KEY = 'nocturne_tracker_v1';
-
-  const DEFAULT_PREMIUM_ACCOUNT = {
-    name: 'Lucas',
-    email: 'premium@cinevo.fr',
-    password: 'cinevo2026',
-    role: 'admin',
-    plan: 'ultra',
-    screens: ['Cet appareil (Navigateur actif)'],
-    profiles: [
-      { id: 'p1', name: 'Lucas', color: 'linear-gradient(135deg, #e01b24, #5e0e1e)', wallpaper: 'eclipse' },
-      { id: 'p2', name: 'Camille', color: 'linear-gradient(135deg, #9b1b30, #2b0710)', wallpaper: 'abysse' }
-    ],
-    activeProfileId: 'p1'
-  };
 
   function loadAccounts() {
     let list = [];
@@ -390,15 +375,7 @@ ON CONFLICT (email) DO NOTHING;`;
     } catch {
       list = [];
     }
-    list = list
-      .filter((a) => a.email.toLowerCase() !== 'premium@nocturne.fr')
-      .map((a) =>
-        a.email.toLowerCase() === DEFAULT_PREMIUM_ACCOUNT.email ? { ...a, role: 'admin' } : a
-      );
-    if (!list.some((a) => a.email.toLowerCase() === DEFAULT_PREMIUM_ACCOUNT.email)) {
-      list = [DEFAULT_PREMIUM_ACCOUNT, ...list];
-    }
-    return list;
+    return list.filter((a) => a && typeof a.email === 'string');
   }
 
   function saveAccountRecord(account) {
@@ -547,9 +524,11 @@ ON CONFLICT (email) DO NOTHING;`;
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return null;
       const parsed = JSON.parse(raw);
-      if (parsed?.email?.toLowerCase() === DEFAULT_PREMIUM_ACCOUNT.email) {
-        parsed.role = 'admin';
-      }
+      // A cached profile without a Supabase session is not an authenticated user.
+      if (!parsed.refreshToken && !parsed.accessToken) return null;
+      // Roles and plans are reloaded from Supabase; never trust cached local privileges.
+      parsed.role = 'member';
+      parsed.plan = null;
       return parsed;
     } catch {
       return null;
@@ -595,6 +574,40 @@ ON CONFLICT (email) DO NOTHING;`;
       // Ignore storage quota errors
     }
     renderAuthHeader();
+  }
+
+  let refreshSessionPromise = null;
+  async function refreshSupabaseSession() {
+    if (refreshSessionPromise) return refreshSessionPromise;
+    refreshSessionPromise = (async () => {
+      const sb = getSupabaseConfig();
+      const refreshToken = state.user?.refreshToken;
+      if (!sb || !refreshToken) return null;
+      try {
+        const res = await fetch(`${sb.url}/auth/v1/token?grant_type=refresh_token`, {
+          method: 'POST',
+          headers: { apikey: sb.key, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ refresh_token: refreshToken })
+        });
+        if (!res.ok) return null;
+        const data = await res.json();
+        if (!data?.access_token) return null;
+        state.user = {
+          ...state.user,
+          accessToken: data.access_token,
+          refreshToken: data.refresh_token || refreshToken
+        };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state.user));
+        return data.access_token;
+      } catch {
+        return null;
+      }
+    })();
+    try {
+      return await refreshSessionPromise;
+    } finally {
+      refreshSessionPromise = null;
+    }
   }
 
   const appRoot = document.getElementById('appRoot');
@@ -2399,6 +2412,7 @@ ON CONFLICT (email) DO NOTHING;`;
     if (!hash.includes('access_token=')) return;
     const params = new URLSearchParams(hash.replace(/^#/, ''));
     const accessToken = params.get('access_token');
+    const refreshToken = params.get('refresh_token') || '';
     const type = params.get('type');
     if (!accessToken) return;
     history.replaceState(null, '', window.location.pathname + window.location.search);
@@ -2419,23 +2433,46 @@ ON CONFLICT (email) DO NOTHING;`;
       const email = String(u.email || '').trim().toLowerCase();
       if (!email) return;
       const displayName = u.user_metadata?.full_name || u.user_metadata?.name || email.substring(0, email.indexOf('@'));
-      let memberRows = await supabaseRequest(`cinevo_members?email=eq.${encodeURIComponent(email)}&select=*`);
+
+      state.user = ensureUserProfiles({
+        email,
+        name: displayName,
+        role: 'member',
+        plan: null,
+        accessToken,
+        refreshToken
+      });
+
+      const memberRes = await fetch(`${sb.url}/rest/v1/cinevo_members?email=eq.${encodeURIComponent(email)}&select=email,name,plan,role`, {
+        headers: { apikey: sb.key, Authorization: `Bearer ${accessToken}` }
+      });
+      if (!memberRes.ok) return;
+      const memberRows = await memberRes.json();
       let member = Array.isArray(memberRows) && memberRows.length ? memberRows[0] : null;
       if (!member) {
-        await supabaseRequest('cinevo_members', {
+        const createRes = await fetch(`${sb.url}/rest/v1/cinevo_members`, {
           method: 'POST',
+          headers: {
+            apikey: sb.key,
+            Authorization: `Bearer ${accessToken}`,
+            'Content-Type': 'application/json',
+            Prefer: 'return=representation'
+          },
           body: JSON.stringify({ email, name: displayName, plan: 'free', role: 'member' })
         });
-        member = { email, name: displayName, plan: 'free', role: 'member' };
+        if (!createRes.ok) return;
+        const created = await createRes.json().catch(() => []);
+        member = Array.isArray(created) && created.length ? created[0] : { email, name: displayName, plan: 'free', role: 'member' };
       }
-      state.user = {
-        email,
+
+      state.user = ensureUserProfiles({
+        ...state.user,
         name: member.name || displayName,
         plan: member.plan || 'free',
-        role: member.role || 'member',
-        accessToken
-      };
-      saveUser(state.user);
+        role: member.role || 'member'
+      });
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state.user));
+      await syncMembersFromSupabase();
       renderAuthHeader();
       renderPage();
     } catch {
@@ -2563,82 +2600,72 @@ ON CONFLICT (email) DO NOTHING;`;
         return;
       }
 
-      const pwdHash = await hashPassword(password);
       const sb = getSupabaseConfig();
       const accounts = loadAccounts();
       const existing = accounts.find((a) => a.email.toLowerCase() === email);
 
       if (currentTab === 'register') {
-        if (sb) {
-          const sbRes = await supabaseAuth('signup', {
-            email,
-            password,
-            data: { name: name || email.split('@')[0] }
-          });
-          if (sbRes && !sbRes.ok) {
-            errorEl.textContent = sbRes.data?.msg || sbRes.data?.error_description || 'Erreur lors de la création du compte.';
-            errorEl.hidden = false;
-            return;
-          }
-        } else if (existing) {
-          errorEl.textContent = 'Un compte existe déjà avec cette adresse e-mail. Connectez-vous.';
+        if (!sb) {
+          errorEl.textContent = 'Le service de compte est indisponible. Réessayez plus tard.';
+          errorEl.hidden = false;
+          return;
+        }
+        const sbRes = await supabaseAuth('signup', {
+          email,
+          password,
+          data: { name: name || email.split('@')[0] }
+        });
+        if (!sbRes?.ok) {
+          errorEl.textContent = sbRes?.data?.msg || sbRes?.data?.error_description || 'Erreur lors de la création du compte.';
+          errorEl.hidden = false;
+          return;
+        }
+        if (!sbRes.data?.access_token) {
+          errorEl.textContent = 'Compte créé. Confirmez votre adresse e-mail, puis connectez-vous pour activer votre session.';
           errorEl.hidden = false;
           return;
         }
         saveUser({
           name: name || email.split('@')[0],
           email,
-          passwordHash: pwdHash,
           role: 'member',
-          plan: null,
+          plan: 'free',
+          accessToken: sbRes.data.access_token,
+          refreshToken: sbRes.data.refresh_token || null,
           screens: ['Cet appareil (Navigateur actif)']
         });
+        await syncMembersFromSupabase();
         // Étape 4 : Choix de l'offre immédiatement après l'inscription
         openPlansModal(state.pendingWatchItem);
       } else {
-        if (sb) {
-          const sbRes = await supabaseAuth('token?grant_type=password', { email, password });
-          if (sbRes && !sbRes.ok) {
-            const localMatch =
-              existing &&
-              email === DEFAULT_PREMIUM_ACCOUNT.email &&
-              (existing.passwordHash ? existing.passwordHash === pwdHash : existing.password === password);
-            if (localMatch) {
-              saveUser(existing);
-            } else {
-              errorEl.textContent = 'Identifiants incorrects ou compte inexistant.';
-              errorEl.hidden = false;
-              return;
-            }
-          } else {
-            await syncMembersFromSupabase();
-            const syncedAcc = loadAccounts().find((a) => a.email.toLowerCase() === email);
-            const userName = sbRes?.data?.user?.user_metadata?.name || syncedAcc?.name || existing?.name || email.split('@')[0];
-            saveUser({
-              ...(existing || {}),
-              ...(syncedAcc || {}),
-              name: userName,
-              email,
-              role: syncedAcc?.role || existing?.role || (email === DEFAULT_PREMIUM_ACCOUNT.email ? 'admin' : 'member'),
-              plan: syncedAcc?.plan || existing?.plan || null
-            });
-          }
-        } else {
-          if (!existing) {
-            errorEl.textContent = 'Aucun compte trouvé pour cette adresse e-mail.';
-            errorEl.hidden = false;
-            return;
-          }
-          const isMatch = existing.passwordHash
-            ? existing.passwordHash === pwdHash
-            : existing.password === password;
-          if (!isMatch) {
-            errorEl.textContent = 'Mot de passe incorrect.';
-            errorEl.hidden = false;
-            return;
-          }
-          saveUser(existing);
+        if (!sb) {
+          errorEl.textContent = 'Le service de compte est indisponible. Réessayez plus tard.';
+          errorEl.hidden = false;
+          return;
         }
+        const sbRes = await supabaseAuth('token?grant_type=password', { email, password });
+        if (!sbRes?.ok || !sbRes?.data?.access_token) {
+          errorEl.textContent = 'Identifiants incorrects ou compte inexistant.';
+          errorEl.hidden = false;
+          return;
+        }
+        const userName = sbRes.data?.user?.user_metadata?.name || email.split('@')[0];
+        state.user = ensureUserProfiles({
+          name: userName,
+          email,
+          role: 'member',
+          plan: null,
+          accessToken: sbRes.data.access_token,
+          refreshToken: sbRes.data.refresh_token || null,
+          screens: ['Cet appareil (Navigateur actif)']
+        });
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state.user));
+        } catch {
+          // Ignore storage errors
+        }
+        renderAuthHeader();
+        await syncMembersFromSupabase();
         if (!state.user.plan) {
           openPlansModal(state.pendingWatchItem);
         } else {
@@ -4073,25 +4100,8 @@ ON CONFLICT (email) DO NOTHING;`;
         return;
       }
       statusEl.style.color = '#ffd984';
-      statusEl.textContent = 'Connexion du téléviseur en cours…';
-      const res = await supabaseRequest('cinevo_tv_codes', {
-        method: 'POST',
-        headers: { Prefer: 'resolution=merge-duplicates,return=representation' },
-        body: JSON.stringify({
-          code: cleanCode,
-          email: state.user.email,
-          name: state.user.name || state.user.email.split('@')[0],
-          plan: state.user.plan || 'ultra',
-          verified: true
-        })
-      });
-      if (Array.isArray(res) && res.length > 0) {
-        statusEl.style.color = '#7ce8a6';
-        statusEl.textContent = `Téléviseur connecté avec succès (${cleanCode}) ✓ Regardez votre écran TV.`;
-      } else {
-        statusEl.style.color = '#ff8596';
-        statusEl.textContent = 'Impossible de valider ce code. Vérifiez votre connexion ou réessayez.';
-      }
+      statusEl.textContent = 'Association par code temporairement suspendue pendant la sécurisation du service. Utilisez la connexion par e-mail sur votre téléviseur.';
+      return;
     });
   }
 
@@ -4375,7 +4385,7 @@ ON CONFLICT (email) DO NOTHING;`;
                 ? `
               <div style="padding:0.85rem 1rem; margin-bottom:0.9rem; border-radius:var(--radius-sm); background:rgba(245,185,66,0.08); border:1px solid rgba(245,185,66,0.35); font-size:0.82rem; color:#f4e3b8; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.65rem;">
                 <span>Pour importer automatiquement tous les anciens comptes créés dans Supabase Auth (sur d'autres appareils ou au début du projet), exécutez le script SQL dans votre éditeur Supabase :</span>
-                <button type="button" class="btn btn-secondary btn-sm" id="accCopyMembersSqlBtn">Copier le SQL Supabase</button>
+                
               </div>
             `
                 : ''
@@ -4439,16 +4449,6 @@ ON CONFLICT (email) DO NOTHING;`;
       if (state.user) saveAccountRecord(state.user);
       await syncMembersFromSupabase();
       renderAccountsAdminPage();
-    });
-
-    document.getElementById('accCopyMembersSqlBtn')?.addEventListener('click', async () => {
-      try {
-        await navigator.clipboard.writeText(MEMBERS_SQL_SETUP);
-        const b = document.getElementById('accCopyMembersSqlBtn');
-        if (b) b.textContent = 'SQL copié ✓';
-      } catch {
-        // Ignore clipboard errors
-      }
     });
 
     appRoot.querySelectorAll('[data-set-plan-idx]').forEach((btn) => {

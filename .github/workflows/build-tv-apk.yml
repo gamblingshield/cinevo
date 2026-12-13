@@ -6,6 +6,11 @@ on:
     paths:
       - 'android-tv/**'
       - '.github/workflows/build-tv-apk.yml'
+  pull_request:
+    branches: [ main ]
+    paths:
+      - 'android-tv/**'
+      - '.github/workflows/build-tv-apk.yml'
   workflow_dispatch:
 
 permissions:
@@ -21,16 +26,6 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
-      - name: Ensure Permanent Signing Keystore
-        run: |
-          if [ ! -f android-tv/app/cinevo-signing.jks ]; then
-            keytool -genkeypair -v -keystore android-tv/app/cinevo-signing.jks -storetype PKCS12 -keyalg RSA -keysize 2048 -validity 10000 -alias cinevotv -storepass cinevo2026tv -keypass cinevo2026tv -dname "CN=Cinevo TV, O=Cinevo, C=FR"
-            git config user.name "github-actions[bot]"
-            git config user.email "github-actions[bot]@users.noreply.github.com"
-            git add android-tv/app/cinevo-signing.jks
-            git commit -m "Add permanent Cinevo TV signing keystore [skip ci]"
-            git push origin HEAD:main
-          fi
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
@@ -40,6 +35,7 @@ jobs:
       - name: Copy APK
         run: cp android-tv/app/build/outputs/apk/debug/app-debug.apk CinevoTV-debug.apk
       - name: Publish Release APK
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: tv-latest
@@ -48,7 +44,7 @@ jobs:
           prerelease: false
           make_latest: true
       - name: Cleanup Old Workflow Runs
-        if: success()
+        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
