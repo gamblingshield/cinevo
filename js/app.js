@@ -260,7 +260,7 @@
       role: account.role || 'member',
       plan: account.plan || 'free'
     };
-    const accessToken = (await refreshSupabaseSession()) || state.user?.accessToken;
+    let accessToken = state.user?.accessToken;
     if (!accessToken) return false;
     const hdrs = {
       apikey: sb.key,
@@ -269,20 +269,42 @@
       Prefer: 'return=representation'
     };
     try {
-      const patchRes = await fetch(`${sb.url}/rest/v1/cinevo_members?email=eq.${encodeURIComponent(emailKey)}`, {
+      let patchRes = await fetch(`${sb.url}/rest/v1/cinevo_members?email=eq.${encodeURIComponent(emailKey)}`, {
         method: 'PATCH',
         headers: hdrs,
         body: JSON.stringify({ name: payload.name, role: payload.role, plan: payload.plan })
       });
+      if (patchRes.status === 401) {
+        accessToken = await refreshSupabaseSession();
+        if (accessToken) {
+          hdrs.Authorization = `Bearer ${accessToken}`;
+          patchRes = await fetch(`${sb.url}/rest/v1/cinevo_members?email=eq.${encodeURIComponent(emailKey)}`, {
+            method: 'PATCH',
+            headers: hdrs,
+            body: JSON.stringify({ name: payload.name, role: payload.role, plan: payload.plan })
+          });
+        }
+      }
       if (patchRes.ok) {
         const patched = await patchRes.json().catch(() => []);
         if (Array.isArray(patched) && patched.length > 0) return true;
       }
-      const postRes = await fetch(`${sb.url}/rest/v1/cinevo_members`, {
+      let postRes = await fetch(`${sb.url}/rest/v1/cinevo_members`, {
         method: 'POST',
         headers: { ...hdrs, Prefer: 'resolution=merge-duplicates,return=representation' },
         body: JSON.stringify(payload)
       });
+      if (postRes.status === 401) {
+        accessToken = await refreshSupabaseSession();
+        if (accessToken) {
+          hdrs.Authorization = `Bearer ${accessToken}`;
+          postRes = await fetch(`${sb.url}/rest/v1/cinevo_members`, {
+            method: 'POST',
+            headers: { ...hdrs, Prefer: 'resolution=merge-duplicates,return=representation' },
+            body: JSON.stringify(payload)
+          });
+        }
+      }
       return postRes.ok;
     } catch {
       return false;
@@ -566,28 +588,37 @@
     renderAuthHeader();
   }
 
+  let refreshSessionPromise = null;
   async function refreshSupabaseSession() {
-    const sb = getSupabaseConfig();
-    const refreshToken = state.user?.refreshToken;
-    if (!sb || !refreshToken) return null;
+    if (refreshSessionPromise) return refreshSessionPromise;
+    refreshSessionPromise = (async () => {
+      const sb = getSupabaseConfig();
+      const refreshToken = state.user?.refreshToken;
+      if (!sb || !refreshToken) return null;
+      try {
+        const res = await fetch(`${sb.url}/auth/v1/token?grant_type=refresh_token`, {
+          method: 'POST',
+          headers: { apikey: sb.key, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ refresh_token: refreshToken })
+        });
+        if (!res.ok) return null;
+        const data = await res.json();
+        if (!data?.access_token) return null;
+        state.user = {
+          ...state.user,
+          accessToken: data.access_token,
+          refreshToken: data.refresh_token || refreshToken
+        };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state.user));
+        return data.access_token;
+      } catch {
+        return null;
+      }
+    })();
     try {
-      const res = await fetch(`${sb.url}/auth/v1/token?grant_type=refresh_token`, {
-        method: 'POST',
-        headers: { apikey: sb.key, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ refresh_token: refreshToken })
-      });
-      if (!res.ok) return null;
-      const data = await res.json();
-      if (!data?.access_token) return null;
-      state.user = {
-        ...state.user,
-        accessToken: data.access_token,
-        refreshToken: data.refresh_token || refreshToken
-      };
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state.user));
-      return data.access_token;
-    } catch {
-      return null;
+      return await refreshSessionPromise;
+    } finally {
+      refreshSessionPromise = null;
     }
   }
 
