@@ -65,3 +65,22 @@ Conserver un catalogue public de métadonnées et déplacer les informations de 
 - La liaison TV fonctionne sans accès direct public à `cinevo_tv_codes`.
 - Les films et séries continuent de fonctionner sur le site et sur Android TV.
 - Les anciennes données ne sont supprimées qu'après une période de validation concluante.
+
+
+## Audit complémentaire du client web (branche de préparation)
+
+Les points suivants ont été vérifiés dans `js/app.js` :
+
+- `syncCatalogFromSupabase()` effectue une lecture `cinevo_catalog?select=*`. Les URLs et épisodes arrivent donc dans le navigateur dès la synchronisation du catalogue, avant même le clic sur « Lecture ».
+- `collectInitialSources()` choisit les URLs selon `state.user.plan`, puis le lecteur les utilise directement. Le choix de qualité et les avantages Premium/Ultra sont donc des contrôles d'interface, pas une barrière de sécurité serveur.
+- `openPlayerModal()` active la publicité et les fonctions Premium à partir du plan présent dans l'état client. Il faut conserver ces règles d'expérience utilisateur, mais ne jamais les considérer comme une autorisation d'accès aux flux.
+- Le formulaire d'administration écrit les champs `streamUrl`, `streamUrlVo`, `streamBackup` et `episodes` directement dans `cinevo_catalog` via `supabaseCatalogWrite()`. Ces écritures devront être migrées vers le service serveur et la table privée.
+- `upsertMemberToSupabase()` tente des PATCH/POST sur `cinevo_members` avec le rôle et le plan fournis par l'objet client. Les politiques RLS existantes limitent normalement les changements d'un membre à son profil de base, mais le client ne doit pas tenter de gérer les autorisations de cette manière. La gestion des plans doit devenir une action serveur réservée aux administrateurs.
+- `syncMembersFromSupabase()` charge les membres lorsque l'utilisateur est connecté. Les règles RLS doivent rester la protection effective ; la simple présence d'un écran d'administration ou d'un rôle dans le stockage local ne constitue pas une protection.
+
+## Périmètre restant à vérifier avant toute migration
+
+- Le code source Android TV n'a pas encore pu être localisé de façon fiable dans l'arborescence GitHub pendant cet audit ; les dépendances Android mentionnées plus haut proviennent de l'inspection précédente. Il faut retrouver le chemin exact et vérifier le flux de liaison TV, les appels REST et le traitement des erreurs avant de modifier le client.
+- Les règles commerciales exactes des offres Standard/Premium/Ultra doivent être confirmées dans le produit avant de coder les autorisations serveur. Le serveur devra reproduire les droits attendus, sans supposer que Standard n'a aucun accès à la lecture.
+- Les écritures de catalogue, les codes TV et les opérations de gestion des membres doivent faire l'objet de tests d'intégration séparés.
+
