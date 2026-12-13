@@ -2331,6 +2331,11 @@ private fun TvMaintenanceScreen(title: String, message: String) {
     val scope = rememberCoroutineScope()
     var updateStatus by remember { mutableStateOf<String?>(null) }
     var updatingApp by remember { mutableStateOf(false) }
+    val updateButtonFocusRequester = remember { FocusRequester() }
+
+    LaunchedEffect(Unit) {
+        runCatching { updateButtonFocusRequester.requestFocus() }
+    }
 
     Box(
         modifier = Modifier
@@ -2344,16 +2349,18 @@ private fun TvMaintenanceScreen(title: String, message: String) {
     ) {
         Column(
             modifier = Modifier
+                .widthIn(max = 920.dp)
                 .fillMaxWidth()
-                .padding(horizontal = 64.dp, vertical = 40.dp),
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 36.dp, vertical = 22.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(20.dp)
+            verticalArrangement = Arrangement.spacedBy(11.dp)
         ) {
             Image(
                 painter = painterResource(id = R.drawable.ic_cinevo_logo),
                 contentDescription = "Logo Cinevo",
                 modifier = Modifier
-                    .size(104.dp)
+                    .size(72.dp)
                     .clip(RoundedCornerShape(24.dp))
             )
             Text(
@@ -2366,22 +2373,22 @@ private fun TvMaintenanceScreen(title: String, message: String) {
             Text(
                 text = title,
                 color = Color.White,
-                fontSize = 38.sp,
+                fontSize = 30.sp,
                 fontWeight = FontWeight.ExtraBold,
                 textAlign = TextAlign.Center
             )
             Text(
                 text = message,
                 color = CinevoMuted,
-                fontSize = 18.sp,
-                lineHeight = 28.sp,
+                fontSize = 15.sp,
+                lineHeight = 21.sp,
                 textAlign = TextAlign.Center
             )
             Text(
                 text = "Une mise à jour importante de Cinevo TV est en cours. Pour retrouver l’accès à l’application, cliquez sur « Rechercher une mise à jour », puis téléchargez et installez la nouvelle version. Une fois l’installation terminée, relancez Cinevo TV. L’accès sera automatiquement rétabli avec la version requise.",
                 color = Color.White,
-                fontSize = 17.sp,
-                lineHeight = 25.sp,
+                fontSize = 14.sp,
+                lineHeight = 20.sp,
                 textAlign = TextAlign.Center,
                 fontWeight = FontWeight.Medium
             )
@@ -2390,7 +2397,7 @@ private fun TvMaintenanceScreen(title: String, message: String) {
                     .clip(CircleShape)
                     .background(Color.White.copy(alpha = 0.06f))
                     .border(1.dp, Color.White.copy(alpha = 0.10f), CircleShape)
-                    .padding(horizontal = 18.dp, vertical = 12.dp),
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -2403,12 +2410,13 @@ private fun TvMaintenanceScreen(title: String, message: String) {
                 Text(
                     text = "Nos équipes interviennent",
                     color = Color(0xFFD7D2DC),
-                    fontSize = 14.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold
                 )
             }
 
             Button(
+                modifier = Modifier.focusRequester(updateButtonFocusRequester),
                 enabled = !updatingApp,
                 onClick = {
                     if (updatingApp) return@Button
@@ -2476,7 +2484,8 @@ private fun TvMaintenanceScreen(title: String, message: String) {
             ) {
                 Text(
                     if (updatingApp) "Mise à jour en cours…" else "Rechercher une mise à jour",
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 16.sp
                 )
             }
             if (updateStatus != null) {
