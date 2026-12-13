@@ -334,7 +334,7 @@ fun CinevoTvApp(displayInfo: TvDisplayInfo) {
         if (current != null) {
             if (activeProfile == null) activeProfile = profiles.firstOrNull()
             launch {
-                val livePlan = SupabaseClient.fetchMemberPlan(current.email)
+                val livePlan = SupabaseClient.fetchMemberPlan(current.email, current.accessToken)
                 if (livePlan != null && livePlan != current.plan) {
                     saveSession(current.copy(plan = livePlan, isUltra = livePlan == "ultra"))
                 }
@@ -366,13 +366,13 @@ fun CinevoTvApp(displayInfo: TvDisplayInfo) {
     // Vérification périodique du statut d'abonnement
     LaunchedEffect(session?.email, maintenanceRequired) {
         if (maintenanceRequired) return@LaunchedEffect
-        val email = session?.email ?: return@LaunchedEffect
         while (true) {
             delay(30_000)
-            val livePlan = SupabaseClient.fetchMemberPlan(email)
-            val current = session
-            if (livePlan != null && current != null && livePlan != current.plan) {
-                saveSession(current.copy(plan = livePlan, isUltra = livePlan == "ultra"))
+            val current = session ?: return@LaunchedEffect
+            val livePlan = SupabaseClient.fetchMemberPlan(current.email, current.accessToken)
+            val latest = session
+            if (livePlan != null && latest != null && livePlan != latest.plan) {
+                saveSession(latest.copy(plan = livePlan, isUltra = livePlan == "ultra"))
             }
         }
     }
@@ -412,7 +412,7 @@ fun CinevoTvApp(displayInfo: TvDisplayInfo) {
                     plan = session!!.plan,
                     onRefreshPlan = {
                         scope.launch {
-                            val live = SupabaseClient.fetchMemberPlan(session!!.email)
+                            val live = SupabaseClient.fetchMemberPlan(session!!.email, session!!.accessToken)
                             if (live != null) {
                                 saveSession(session!!.copy(plan = live, isUltra = live == "ultra"), openPicker = live == "ultra")
                                 if (live == "ultra") catalog = SupabaseClient.fetchCatalog()
@@ -454,7 +454,7 @@ fun CinevoTvApp(displayInfo: TvDisplayInfo) {
                 TvUltraUpgradeQrOverlay(
                     onRefreshPlan = {
                         scope.launch {
-                            val live = SupabaseClient.fetchMemberPlan(session!!.email)
+                            val live = SupabaseClient.fetchMemberPlan(session!!.email, session!!.accessToken)
                             if (live != null) {
                                 saveSession(session!!.copy(plan = live, isUltra = live == "ultra"))
                                 if (live == "ultra") showUltraQrModal = false
@@ -552,7 +552,7 @@ fun CinevoTvApp(displayInfo: TvDisplayInfo) {
                             },
                             onRefreshSessionPlan = {
                                 scope.launch {
-                                    val live = SupabaseClient.fetchMemberPlan(session!!.email)
+                                    val live = SupabaseClient.fetchMemberPlan(session!!.email, session!!.accessToken)
                                     if (live != null) {
                                         saveSession(session!!.copy(plan = live, isUltra = live == "ultra"))
                                     }
