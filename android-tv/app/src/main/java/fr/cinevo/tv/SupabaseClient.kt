@@ -425,25 +425,31 @@ object SupabaseClient {
         }
     }
 
-    suspend fun checkAppUpdate(currentVersionCode: Int): TvAppUpdateInfo? = withContext(Dispatchers.IO) {
+    suspend fun checkAppUpdate(currentVersionCode: Int): Result<TvAppUpdateInfo?> = withContext(Dispatchers.IO) {
         runCatching {
             val conn = (URL("https://gamblingshield.github.io/cinevo/tv-version.json?t=${System.currentTimeMillis()}").openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
                 connectTimeout = 10000
                 readTimeout = 10000
+                useCaches = false
             }
-            if (conn.responseCode !in 200..299) return@withContext null
+            val httpCode = conn.responseCode
+            if (httpCode !in 200..299) {
+                throw IllegalStateException("manifest HTTP $httpCode")
+            }
             val text = conn.inputStream.bufferedReader().use { it.readText() }
             val obj = JSONObject(text)
             val remoteCode = obj.optInt("versionCode", 0)
             val remoteName = obj.optString("versionName", "")
             val apkUrl = obj.optString("apkUrl", "")
-            if (remoteCode > currentVersionCode && apkUrl.isNotBlank()) {
+            if (remoteCode <= 0) throw IllegalStateException("versionCode absent ou invalide")
+            if (apkUrl.isBlank()) throw IllegalStateException("URL APK absente")
+            if (remoteCode > currentVersionCode) {
                 TvAppUpdateInfo(remoteCode, remoteName, apkUrl)
             } else {
                 null
             }
-        }.getOrNull()
+        }
     }
 
     suspend fun downloadUpdateApk(apkUrl: String, destFile: java.io.File): Boolean = withContext(Dispatchers.IO) {
