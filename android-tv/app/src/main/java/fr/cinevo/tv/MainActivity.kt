@@ -11,6 +11,7 @@ import android.os.Bundle
 import android.provider.Settings
 import android.view.KeyEvent
 import android.view.View
+import android.view.WindowManager
 import androidx.core.content.FileProvider
 import java.io.File
 import android.webkit.WebChromeClient
@@ -119,6 +120,8 @@ data class TvProfile(
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Empêche Android TV d'éteindre l'écran tant que Cinevo TV est au premier plan.
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val displayInfo = DisplayCapabilities.detect(this)
         setContent {
             MaterialTheme(
