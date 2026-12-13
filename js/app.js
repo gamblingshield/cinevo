@@ -117,14 +117,24 @@
   }
 
   async function supabaseCatalogWrite(path, method, payload) {
+    // Admin metadata writes must never persist playback sources in the public catalogue.
+    const allowed = new Set([
+      'id', 'title', 'type', 'typeLabel', 'year', 'duration', 'rating', 'quality',
+      'genres', 'isNew', 'isTrending', 'director', 'cast', 'poster', 'backdrop',
+      'synopsis', 'tmdb_id', 'created_at'
+    ]);
+    const safePayload = Object.fromEntries(
+      Object.entries(payload || {}).filter(([key]) => allowed.has(key))
+    );
+    if (!Object.keys(safePayload).length) return null;
     const res = await supabaseRequestRaw(path, {
       method,
       headers: { Prefer: 'return=representation' },
-      body: JSON.stringify(payload)
+      body: JSON.stringify(safePayload)
     });
     if (res.ok) return res.data;
-    if (isMissingExtendedColumnError(res) && ('episodes' in payload || 'tmdb_id' in payload)) {
-      const { episodes: _e, tmdb_id: _t, ...fallback } = payload;
+    if (isMissingExtendedColumnError(res) && ('tmdb_id' in safePayload)) {
+      const { tmdb_id: _t, ...fallback } = safePayload;
       const retry = await supabaseRequestRaw(path, {
         method,
         headers: { Prefer: 'return=representation' },
@@ -370,7 +380,7 @@
     const accessToken = (await refreshSupabaseSession()) || state.user?.accessToken;
     if (!sb || !accessToken) return;
     try {
-      const res = await fetch(`${sb.url}/rest/v1/cinevo_members?select=*&order=created_at.desc`, {
+      const res = await fetch(`${sb.url}/rest/v1/cinevo_members?select=email,name,role,plan,created_at&order=created_at.desc`, {
         headers: {
           apikey: sb.key,
           Authorization: `Bearer ${accessToken}`
@@ -1289,7 +1299,7 @@
   }
 
   async function syncBannersFromSupabase() {
-    const res = await supabaseRequestRaw('cinevo_banners?select=*&order=sort_order.asc');
+    const res = await supabaseRequestRaw('cinevo_banners?select=id,title,image_url,link_url,sort_order,active,created_at&order=sort_order.asc');
     if (res.ok && Array.isArray(res.data)) {
       saveLocalBanners(res.data);
       if (['accueil', 'films', 'series', 'decouverte'].includes(state.route)) renderPage();
