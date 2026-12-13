@@ -16,6 +16,13 @@ Intégrer de vraies campagnes fournies par une régie publicitaire, avec mesure 
 - L'intégration doit respecter les instructions officielles Google et les politiques éditeur.
 - Ne pas supposer que l'inscription ou l'inventaire sera accepté : Google demande notamment des contenus conformes et, pour les annonces vidéo, des droits de monétisation détenus ou une autorisation écrite du titulaire des droits.
 
+## Décisions et limites confirmées le 13/12/2026
+- Le propriétaire indique ne pas disposer actuellement de licences/autorisation écrites pour les films et séries du catalogue.
+- En conséquence, aucune publicité ne doit être demandée, affichée ou comptabilisée sur les pages de lecture, les fiches liées à ces contenus ou les flux vidéo concernés. Aucun tag publicitaire ne doit être injecté dans le lecteur ni dans l'application TV pour ce catalogue.
+- Le parcours Free avec publicité récompensée est conservé comme objectif produit uniquement pour des contenus dont Cinevo aura préalablement obtenu les droits de diffusion ET de monétisation. Tant que cette condition n'est pas satisfaite, aucun déblocage de lecture ne doit être conditionné à une publicité sur les contenus actuels.
+- La connexion Android TV par e-mail/mot de passe est conservée comme solution de secours au code d'association.
+- Une monétisation séparée pourra être étudiée uniquement sur des pages éditoriales originales et légales, sans intégrer ni promouvoir des flux non autorisés. Aucune page de ce type n'a encore été validée.
+
 ## Conditions bloquantes avant activation
 1. Confirmer que chaque film, épisode, bande-annonce ou vidéo est détenu par Cinevo ou couvert par une licence/autorisation écrite autorisant explicitement la monétisation publicitaire. Un lien de lecture accessible ne constitue pas une autorisation.
 2. Préparer les pages publiques indispensables : présentation du service, contact, politique de confidentialité, politique cookies, conditions d'utilisation et informations éditeur.
@@ -40,6 +47,7 @@ Intégrer de vraies campagnes fournies par une régie publicitaire, avec mesure 
 ## Hors périmètre / non fait
 - Aucun compte publicitaire créé, aucun contrat accepté, aucun identifiant de régie ni tag publicitaire ajouté.
 - Aucun script publicitaire injecté dans le site, aucune publicité réelle diffusée.
+- Aucun droit de monétisation n'ayant été confirmé pour le catalogue actuel, aucune publicité ne sera intégrée à ses pages/lecteurs.
 - Aucun changement déployé en production.
 - Ne pas retirer les anciennes URLs de lecture ni modifier les règles RLS pour ce chantier.
 
