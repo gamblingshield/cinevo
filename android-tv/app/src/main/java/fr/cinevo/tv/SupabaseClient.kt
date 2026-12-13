@@ -94,7 +94,7 @@ object SupabaseClient {
     private val baseUrl = BuildConfig.SUPABASE_URL.trimEnd('/')
     private val anonKey = BuildConfig.SUPABASE_ANON_KEY
     private const val TMDB_API_KEY = "fb7f554719d35d6aaa90d0ff9259e0e0"
-    private const val MAINTENANCE_STATUS_URL = "https://gamblingshield.github.io/cinevo/tv-maintenance.json"
+    private val MAINTENANCE_API_URL = BuildConfig.CINEVO_MAINTENANCE_API.trimEnd('/')
 
     val websiteAvatars = listOf(
         "avatar-f1" to "https://gamblingshield.github.io/cinevo/assets/avatars/avatar-f1.jpg",
@@ -136,12 +136,13 @@ object SupabaseClient {
     }
 
     suspend fun fetchMaintenanceStatus(): TvMaintenanceStatus? = withContext(Dispatchers.IO) {
-        val raw = simpleGet("$MAINTENANCE_STATUS_URL?ts=${System.currentTimeMillis()}")
-            ?: return@withContext null
+        if (MAINTENANCE_API_URL.isBlank()) return@withContext null
+        val raw = simpleGet("$MAINTENANCE_API_URL/status") ?: return@withContext null
         runCatching {
             val json = JSONObject(raw)
+            if (json.optInt("version", 0) != 2) return@withContext null
             TvMaintenanceStatus(
-                enabled = json.optBoolean("enabled", false),
+                enabled = json.optBoolean("enabled", true),
                 title = json.optString("title", "Maintenance en cours"),
                 message = json.optString(
                     "message",

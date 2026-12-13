@@ -1,0 +1,13 @@
+name = "cinevo-maintenance"
+main = "cloudflare/maintenance-worker.js"
+compatibility_date = "2026-12-13"
+
+[[kv_namespaces]]
+binding = "MAINTENANCE_KV"
+id = "b56f08e89dd744c4895f8bec652f0bcd"
+
+[vars]
+SUPABASE_URL = "https://ubsvtzoitmlwdxtxenvn.supabase.co"
+
+[secrets]
+required = ["SUPABASE_PUBLISHABLE_KEY"]

@@ -1,0 +1,37 @@
+name: Validate Cinevo maintenance
+
+on:
+  push:
+    branches: [maintenance/worker-integration]
+  pull_request:
+    branches: [main]
+    paths:
+      - 'js/**'
+      - 'cloudflare/**'
+      - 'wrangler.toml'
+      - '.github/workflows/validate-maintenance.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  javascript:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check JavaScript syntax
+        run: |
+          node --check js/maintenance.js
+          node --check js/app.js
+          node --check cloudflare/maintenance-worker.js
+      - name: Check maintenance integration markers
+        run: |
+          grep -q 'CINEVO_MAINTENANCE_API' js/data.js
+          grep -q 'maintenanceAdminPanel' js/app.js
+          grep -q 'MAINTENANCE_KV' cloudflare/maintenance-worker.js
+          grep -q 'CINEVO_MAINTENANCE_API' android-tv/app/build.gradle.kts
+      - name: Validate Cloudflare Worker bundle and configuration
+        run: npx --yes wrangler@4 deploy --dry-run --outdir /tmp/cinevo-worker-check

@@ -26,6 +26,8 @@ window.NOCTURNE_TMDB_CONFIG = {
   language: 'fr-FR'
 };
 
+window.CINEVO_MAINTENANCE_API = 'https://snowy-sky-03d9cinevo-maintenance.laplucas71.workers.dev';
+
 window.NOCTURNE_DB_CONFIG = {
   // Base de données Supabase (PostgreSQL + Auth + RLS)
   supabaseUrl: 'https://ubsvtzoitmlwdxtxenvn.supabase.co',

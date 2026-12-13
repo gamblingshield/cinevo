@@ -16,6 +16,7 @@ android {
 
         buildConfigField("String", "SUPABASE_URL", "\"https://ubsvtzoitmlwdxtxenvn.supabase.co\"")
         buildConfigField("String", "SUPABASE_ANON_KEY", "\"sb_publishable_3FYWB64qv_PIRBcBWusr7g_YOk1Pr2A\"")
+        buildConfigField("String", "CINEVO_MAINTENANCE_API", "\"https://snowy-sky-03d9cinevo-maintenance.laplucas71.workers.dev\"")
     }
 
 
