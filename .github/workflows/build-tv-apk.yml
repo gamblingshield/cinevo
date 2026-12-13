@@ -35,7 +35,7 @@ jobs:
       - name: Copy APK
         run: cp android-tv/app/build/outputs/apk/debug/app-debug.apk CinevoTV-debug.apk
       - name: Publish Release APK
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: false # Debug APKs must never replace a production TV release.
         uses: softprops/action-gh-release@v2
         with:
           tag_name: tv-latest
@@ -44,7 +44,7 @@ jobs:
           prerelease: false
           make_latest: true
       - name: Cleanup Old Workflow Runs
-        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: false # Keep build history while the release pipeline is being hardened.
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
