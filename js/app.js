@@ -33,6 +33,40 @@
     return null;
   }
 
+  function getMaintenanceApiBase() {
+    return String(window.CINEVO_MAINTENANCE_API || '').trim().replace(/\\/+$/, '');
+  }
+
+  async function fetchMaintenanceStatus() {
+    const api = getMaintenanceApiBase();
+    if (!api) throw new Error('API de maintenance non configurée.');
+    const response = await fetch(api + '/status', { cache: 'no-store' });
+    if (!response.ok) throw new Error('Statut de maintenance indisponible.');
+    return response.json();
+  }
+
+  async function setMaintenanceStatus(action, title, message) {
+    const api = getMaintenanceApiBase();
+    if (!api) throw new Error('API de maintenance non configurée.');
+    let token = state.user?.accessToken || '';
+    if (!token && state.user?.refreshToken) token = await refreshSupabaseSession() || '';
+    if (!token) throw new Error('Reconnectez-vous avec le compte administrateur.');
+
+    const send = (accessToken) => fetch(api + '/admin', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + accessToken, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action, title, message })
+    });
+    let response = await send(token);
+    if (response.status === 403 && state.user?.refreshToken) {
+      const refreshed = await refreshSupabaseSession();
+      if (refreshed) response = await send(refreshed);
+    }
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || 'Action refusée par le serveur.');
+    return data;
+  }
+
   async function supabaseRequestRaw(path, options = {}) {
     const sb = getSupabaseConfig();
     if (!sb) return { ok: false, status: 0, data: null, errorText: 'Configuration Supabase absente' };
@@ -2880,6 +2914,21 @@
           <button class="btn btn-secondary btn-sm" id="backFromAdminBtn">← Retour à l'accueil</button>
         </div>
 
+          <div class="profile-box full-width" id="maintenanceAdminPanel">
+            <div class="profile-box-title"><span>Mode maintenance global</span></div>
+            <div id="maintenanceAdminStatus" role="status" aria-live="polite" style="margin:.75rem 0;color:var(--text-secondary);">Chargement du statut…</div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:.75rem;">
+              <input class="form-input" id="maintenanceTitleInput" maxlength="100" value="Maintenance en cours" aria-label="Titre de maintenance">
+              <input class="form-input" id="maintenanceMessageInput" maxlength="600" value="CINEVO est temporairement indisponible. Nos équipes travaillent à rétablir le service. Merci de votre patience." aria-label="Message de maintenance">
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:.6rem;margin-top:.75rem;">
+              <button type="button" class="btn btn-primary btn-sm" id="maintenanceEnableBtn">Activer la maintenance</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="maintenanceDisableBtn">Désactiver la maintenance</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="maintenanceRefreshBtn">Actualiser le statut</button>
+            </div>
+            <p id="maintenanceAdminHint" style="color:var(--text-muted);font-size:.78rem;margin-top:.75rem;">La commande est sécurisée par Supabase Auth et le rôle administrateur stocké dans app_metadata.</p>
+          </div>
+
         <div class="profile-dashboard-grid">
           <div class="profile-box full-width">
             <div class="profile-box-title">
@@ -3302,6 +3351,55 @@
         addActorFromInput();
       }
     });
+
+    const maintenanceStatusEl = document.getElementById('maintenanceAdminStatus');
+    const maintenanceHintEl = document.getElementById('maintenanceAdminHint');
+    const maintenanceButtons = [
+      document.getElementById('maintenanceEnableBtn'),
+      document.getElementById('maintenanceDisableBtn')
+    ];
+    const refreshMaintenancePanel = async () => {
+      if (!maintenanceStatusEl) return;
+      maintenanceStatusEl.textContent = 'Vérification du statut…';
+      try {
+        const status = await fetchMaintenanceStatus();
+        maintenanceStatusEl.textContent = status.enabled
+          ? '⚠️ Maintenance ACTIVÉE — le site et Cinevo TV sont bloqués.'
+          : '✓ Service normal — la maintenance est désactivée.';
+        const titleInput = document.getElementById('maintenanceTitleInput');
+        const messageInput = document.getElementById('maintenanceMessageInput');
+        if (titleInput && status.title) titleInput.value = status.title;
+        if (messageInput && status.message) messageInput.value = status.message;
+      } catch (error) {
+        maintenanceStatusEl.textContent = error.message || 'Impossible de lire le statut.';
+      }
+    };
+    const runMaintenanceAction = async (action) => {
+      const button = action === 'enable' ? maintenanceButtons[0] : maintenanceButtons[1];
+      if (!button) return;
+      const question = action === 'enable'
+        ? 'Confirmer le blocage du site et de Cinevo TV ?'
+        : 'Confirmer la réouverture du site et de Cinevo TV ?';
+      if (!window.confirm(question)) return;
+      maintenanceButtons.forEach((item) => { if (item) item.disabled = true; });
+      try {
+        const title = document.getElementById('maintenanceTitleInput')?.value || '';
+        const message = document.getElementById('maintenanceMessageInput')?.value || '';
+        const result = await setMaintenanceStatus(action, title, message);
+        if (maintenanceStatusEl) maintenanceStatusEl.textContent = result.enabled
+          ? '⚠️ Maintenance activée.'
+          : '✓ Maintenance désactivée.';
+      } catch (error) {
+        if (maintenanceStatusEl) maintenanceStatusEl.textContent = error.message || 'Erreur pendant la mise à jour.';
+      } finally {
+        maintenanceButtons.forEach((item) => { if (item) item.disabled = false; });
+        await refreshMaintenancePanel();
+      }
+    };
+    document.getElementById('maintenanceEnableBtn')?.addEventListener('click', () => runMaintenanceAction('enable'));
+    document.getElementById('maintenanceDisableBtn')?.addEventListener('click', () => runMaintenanceAction('disable'));
+    document.getElementById('maintenanceRefreshBtn')?.addEventListener('click', refreshMaintenancePanel);
+    refreshMaintenancePanel();
 
     document.getElementById('backFromAdminBtn').addEventListener('click', () => setRoute('accueil'));
 
