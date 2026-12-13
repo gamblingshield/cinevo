@@ -2008,6 +2008,8 @@ fun TvTrailerWebViewScreen(url: String, title: String, onBack: () -> Unit) {
         AndroidView(
             factory = { ctx ->
                 WebView(ctx).apply {
+                    // Les bandes-annonces intégrées doivent aussi empêcher la veille.
+                    keepScreenOn = true
                     setBackgroundColor(android.graphics.Color.BLACK)
                     settings.javaScriptEnabled = true
                     settings.domStorageEnabled = true
