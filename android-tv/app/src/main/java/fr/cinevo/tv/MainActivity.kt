@@ -118,15 +118,8 @@ data class TvProfile(
 )
 
 class MainActivity : ComponentActivity() {
-    private fun keepScreenAwake() {
-        // Réapplique la protection à chaque retour au premier plan.
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        window.decorView.keepScreenOn = true
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        keepScreenAwake()
         val displayInfo = DisplayCapabilities.detect(this)
         setContent {
             MaterialTheme(
@@ -145,15 +138,6 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    override fun onResume() {
-        super.onResume()
-        keepScreenAwake()
-    }
-
-    override fun onWindowFocusChanged(hasFocus: Boolean) {
-        super.onWindowFocusChanged(hasFocus)
-        if (hasFocus) keepScreenAwake()
-    }
 }
 
 private fun loadProfiles(prefs: android.content.SharedPreferences, fallbackName: String, fallbackAvatar: String): List<TvProfile> {
@@ -227,6 +211,22 @@ fun CinevoTvApp(displayInfo: TvDisplayInfo) {
     var detailItem by remember { mutableStateOf<TvCatalogItem?>(null) }
     var playingItem by remember { mutableStateOf<TvCatalogItem?>(null) }
     var trailerUrl by remember { mutableStateOf<String?>(null) }
+
+    // Sur Android TV, empêcher Ambient Mode uniquement pendant une session de lecture
+    // lancée par l'utilisateur, pas sur les écrans statiques (maintenance, menus, catalogue).
+    val playbackActive = playingItem != null || trailerUrl != null
+    DisposableEffect(playbackActive) {
+        val window = (context as? Activity)?.window
+        if (playbackActive) {
+            window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        } else {
+            window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+        onDispose {
+            window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+    }
+
     val topNavFocusRequester = remember { FocusRequester() }
     val contentFocusRequester = remember { FocusRequester() }
     val scope = rememberCoroutineScope()
