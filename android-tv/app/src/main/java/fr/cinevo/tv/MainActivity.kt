@@ -29,6 +29,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
@@ -67,7 +68,9 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -162,6 +165,8 @@ private fun saveProfiles(prefs: android.content.SharedPreferences, profiles: Lis
 fun CinevoTvApp(displayInfo: TvDisplayInfo) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("cinevo_tv_prefs", Context.MODE_PRIVATE) }
+    var maintenanceStatus by remember { mutableStateOf<TvMaintenanceStatus?>(null) }
+    var maintenanceChecked by remember { mutableStateOf(false) }
     var showIntro by remember { mutableStateOf(true) }
     var session by remember {
         mutableStateOf(
@@ -246,7 +251,23 @@ fun CinevoTvApp(displayInfo: TvDisplayInfo) {
         }.apply()
     }
 
+    // Le statut est lu depuis le même fichier public que celui consulté par le site.
+    // En cas d'échec de vérification, l'accès reste suspendu par sécurité.
     LaunchedEffect(Unit) {
+        while (true) {
+            val remoteStatus = SupabaseClient.fetchMaintenanceStatus()
+            maintenanceStatus = remoteStatus ?: TvMaintenanceStatus(
+                enabled = true,
+                title = "CINEVO temporairement indisponible",
+                message = "Le statut de maintenance ne peut pas être vérifié. Par sécurité, l’accès à l’application reste suspendu."
+            )
+            maintenanceChecked = true
+            delay(30_000)
+        }
+    }
+
+    LaunchedEffect(maintenanceChecked, maintenanceStatus?.enabled) {
+        if (!maintenanceChecked || maintenanceStatus?.enabled != false) return@LaunchedEffect
         val current = session
         if (current != null) {
             if (activeProfile == null) activeProfile = profiles.firstOrNull()
@@ -268,9 +289,9 @@ fun CinevoTvApp(displayInfo: TvDisplayInfo) {
     }
 
     // Synchronisation temps réel instantanée via Supabase Realtime WebSocket
-    DisposableEffect(session?.email, session?.plan) {
+    DisposableEffect(session?.email, session?.plan, maintenanceStatus?.enabled) {
         val current = session
-        val stopRealtime = if (current != null && current.isTvAllowed) {
+        val stopRealtime = if (maintenanceStatus?.enabled == false && current != null && current.isTvAllowed) {
             SupabaseClient.observeCatalogRealtime { fresh ->
                 catalog = fresh
             }
@@ -281,7 +302,8 @@ fun CinevoTvApp(displayInfo: TvDisplayInfo) {
     }
 
     // Vérification périodique du statut d'abonnement
-    LaunchedEffect(session?.email) {
+    LaunchedEffect(session?.email, maintenanceStatus?.enabled) {
+        if (maintenanceStatus?.enabled != false) return@LaunchedEffect
         val email = session?.email ?: return@LaunchedEffect
         while (true) {
             delay(30_000)
@@ -299,6 +321,14 @@ fun CinevoTvApp(displayInfo: TvDisplayInfo) {
 
     Box(modifier = Modifier.fillMaxSize().background(CinevoBg)) {
         when {
+            !maintenanceChecked -> TvStreamIntroSplash()
+            maintenanceStatus?.enabled == true -> {
+                BackHandler { }
+                TvMaintenanceScreen(
+                    title = maintenanceStatus!!.title,
+                    message = maintenanceStatus!!.message
+                )
+            }
             showIntro -> TvStreamIntroSplash()
             session == null -> {
                 TvLoginScreen { loggedIn ->
@@ -2283,6 +2313,80 @@ fun TvExoPlayerScreen(item: TvCatalogItem, plan: String, displayInfo: TvDisplayI
                         )
                     }
                 }
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun TvMaintenanceScreen(title: String, message: String) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                Brush.radialGradient(
+                    colors = listOf(Color(0xFF2A0B13), CinevoBg)
+                )
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 64.dp, vertical = 40.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(20.dp)
+        ) {
+            Image(
+                painter = painterResource(id = R.drawable.ic_cinevo_logo),
+                contentDescription = "Logo Cinevo",
+                modifier = Modifier
+                    .size(104.dp)
+                    .clip(RoundedCornerShape(24.dp))
+            )
+            Text(
+                text = "CINEVO • INFORMATION",
+                color = Color(0xFFE98A91),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = 3.sp
+            )
+            Text(
+                text = title,
+                color = Color.White,
+                fontSize = 38.sp,
+                fontWeight = FontWeight.ExtraBold,
+                textAlign = TextAlign.Center
+            )
+            Text(
+                text = message,
+                color = CinevoMuted,
+                fontSize = 18.sp,
+                lineHeight = 28.sp,
+                textAlign = TextAlign.Center
+            )
+            Row(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.06f))
+                    .border(1.dp, Color.White.copy(alpha = 0.10f), CircleShape)
+                    .padding(horizontal = 18.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(CinevoCrimson)
+                )
+                Text(
+                    text = "Nos équipes interviennent",
+                    color = Color(0xFFD7D2DC),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
             }
         }
     }
