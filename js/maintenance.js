@@ -6,7 +6,7 @@
   gate.setAttribute('role', 'status');
   gate.setAttribute('aria-live', 'polite');
   gate.hidden = true;
-  gate.innerHTML = '<div class="cinevo-maintenance-card"><div class="cinevo-maintenance-mark">C</div><p class="cinevo-maintenance-eyebrow">CINEVO • INFORMATION</p><h1 id="cinevoMaintenanceTitle">Maintenance en cours</h1><p id="cinevoMaintenanceMessage">Le service est temporairement indisponible.</p><span class="cinevo-maintenance-indicator"><i></i> Nos équipes interviennent</span></div>';
+  gate.innerHTML = '<div class="cinevo-maintenance-card"><img class="cinevo-maintenance-logo" src="assets/cinevo-logo.svg?v=39" alt="Logo CINEVO" /><p class="cinevo-maintenance-eyebrow">CINEVO • INFORMATION</p><h1 id="cinevoMaintenanceTitle">Maintenance en cours</h1><p id="cinevoMaintenanceMessage">Le service est temporairement indisponible.</p><span class="cinevo-maintenance-indicator"><i></i> Nos équipes interviennent</span></div>';
 
   const style = document.createElement('style');
   style.textContent = `
@@ -17,7 +17,7 @@
     #cinevoMaintenanceGate { position: fixed; inset: 0; z-index: 2147483000; display: grid; place-items: center; padding: 28px; color: #fff; background: radial-gradient(ellipse at 50% 35%, rgba(116,12,30,.28), transparent 55%), #070608; font-family: Outfit, Arial, sans-serif; text-align: center; }
     #cinevoMaintenanceGate[hidden] { display: none !important; }
     .cinevo-maintenance-card { width: min(100%, 560px); }
-    .cinevo-maintenance-mark { display: grid; place-items: center; width: 76px; height: 76px; margin: 0 auto 24px; border: 1px solid rgba(229,9,20,.55); border-radius: 22px; color: #e50914; font-size: 48px; font-weight: 900; box-shadow: 0 0 60px rgba(229,9,20,.18); }
+    .cinevo-maintenance-logo { display: block; width: 76px; height: 76px; margin: 0 auto 24px; border-radius: 18px; filter: drop-shadow(0 0 22px rgba(229,9,20,.22)); }
     .cinevo-maintenance-eyebrow { color: #e98a91; letter-spacing: .22em; font-size: 11px; font-weight: 800; }
     #cinevoMaintenanceTitle { margin: 12px 0; font-size: clamp(30px, 5vw, 48px); font-weight: 800; }
     #cinevoMaintenanceMessage { color: #bdb8c5; line-height: 1.8; font-size: 16px; }
