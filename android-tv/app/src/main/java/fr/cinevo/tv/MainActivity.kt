@@ -2384,14 +2384,6 @@ private fun TvMaintenanceScreen(title: String, message: String) {
                 lineHeight = 21.sp,
                 textAlign = TextAlign.Center
             )
-            Text(
-                text = "Une mise à jour importante de Cinevo TV est en cours. Pour retrouver l’accès à l’application, cliquez sur « Rechercher une mise à jour », puis téléchargez et installez la nouvelle version. Une fois l’installation terminée, relancez Cinevo TV. L’accès sera automatiquement rétabli avec la version requise.",
-                color = Color.White,
-                fontSize = 14.sp,
-                lineHeight = 20.sp,
-                textAlign = TextAlign.Center,
-                fontWeight = FontWeight.Medium
-            )
             Row(
                 modifier = Modifier
                     .clip(CircleShape)
@@ -2408,7 +2400,7 @@ private fun TvMaintenanceScreen(title: String, message: String) {
                         .background(CinevoCrimson)
                 )
                 Text(
-                    text = "Nos équipes interviennent",
+                    text = "Retour prévu : mercredi 16 décembre 2026",
                     color = Color(0xFFD7D2DC),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold
