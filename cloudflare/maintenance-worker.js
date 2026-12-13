@@ -39,6 +39,7 @@ async function readStatus(env) {
   if (!raw) return DEFAULT_STATUS;
   try {
     const value = JSON.parse(raw);
+    if (value.version !== 2) return DEFAULT_STATUS;
     return {
       version: 2,
       enabled: value.enabled !== false,
