@@ -62,7 +62,7 @@
       const response = await fetch(url, { cache: 'no-store' });
       if (!response.ok) return null;
       const status = await response.json();
-      return status && typeof status.enabled === 'boolean' ? status : null;
+      return status && status.version === 2 && typeof status.enabled === 'boolean' ? status : null;
     } catch { return null; }
   }
 
