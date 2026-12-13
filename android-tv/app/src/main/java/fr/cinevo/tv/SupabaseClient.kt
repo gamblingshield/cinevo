@@ -433,7 +433,7 @@ object SupabaseClient {
 
     suspend fun fetchBanners(): List<TvBannerItem> = withContext(Dispatchers.IO) {
         val res = runCatching {
-            request("GET", "$baseUrl/rest/v1/cinevo_banners?select=*&order=sort_order.asc", null)
+            request("GET", "$baseUrl/rest/v1/cinevo_banners?select=id,media_id,target_route,banner_url,sort_order,active&order=sort_order.asc", null)
         }.getOrNull() ?: return@withContext emptyList()
         if (res.first !in 200..299) return@withContext emptyList()
         val arr = JSONArray(res.second)
