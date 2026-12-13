@@ -176,8 +176,23 @@
     if (catalogSyncInFlight) return;
     catalogSyncInFlight = true;
     try {
-      const cleanedLocal = loadCustomCatalog().filter((c) => !LEGACY_TEST_IDS.has(c.id));
-      const rows = await supabaseRequest('cinevo_catalog?select=*&order=created_at.desc');
+      // The public projection contains metadata only. Never preserve cached playback
+      // URLs or episode sources from older localStorage catalogue entries.
+      const cleanedLocal = loadCustomCatalog()
+        .filter((c) => !LEGACY_TEST_IDS.has(c.id))
+        .map((c) => ({
+          ...c,
+          streamUrl: '',
+          trailerUrl: '',
+          stream720: '',
+          stream1080: '',
+          stream4k: '',
+          episodes: [],
+          stream_sources: [],
+          rawJsonStream: false
+        }));
+      const fields = 'id,title,type,typeLabel,year,duration,rating,quality,genres,isNew,isTrending,director,cast,poster,backdrop,synopsis,created_at,tmdb_id';
+      const rows = await supabaseRequest('cinevo_catalog_public?select=' + fields + '&order=created_at.desc');
       const seenKeys = new Set();
       const deduped = [];
       const addUnique = (item) => {
@@ -185,20 +200,23 @@
         const key = `${String(item.title).trim().toLowerCase()}::${item.type || 'film'}`;
         if (seenKeys.has(key)) return;
         seenKeys.add(key);
-        deduped.push(item);
+        deduped.push({
+          ...item,
+          streamUrl: '',
+          trailerUrl: '',
+          stream720: '',
+          stream1080: '',
+          stream4k: '',
+          episodes: [],
+          stream_sources: [],
+          rawJsonStream: false
+        });
       };
 
       if (Array.isArray(rows)) {
-        const localById = new Map(cleanedLocal.map((i) => [i.id, i]));
-        const prevSig = cleanedLocal.map((i) => `${i.id}:${i.title}:${i.streamUrl || ''}:${(i.episodes || []).length}:${i.clicks || 0}`).join('|');
-        rows.forEach((row) => {
-          const prev = localById.get(row.id);
-          if ((row.episodes === undefined || row.episodes === null) && Array.isArray(prev?.episodes) && prev.episodes.length) {
-            row.episodes = prev.episodes;
-          }
-          addUnique(row);
-        });
-        const nextSig = deduped.map((i) => `${i.id}:${i.title}:${i.streamUrl || ''}:${(i.episodes || []).length}:${i.clicks || 0}`).join('|');
+        const prevSig = cleanedLocal.map((i) => `${i.id}:${i.title}`).join('|');
+        rows.forEach(addUnique);
+        const nextSig = deduped.map((i) => `${i.id}:${i.title}`).join('|');
         saveCustomCatalog(deduped);
         CATALOG.length = 0;
         CATALOG.push(...deduped, ...(window.NOCTURNE_CATALOG || []));
