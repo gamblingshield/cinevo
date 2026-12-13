@@ -42,7 +42,9 @@
     if (!api) throw new Error('API de maintenance non configurée.');
     const response = await fetch(api + '/status', { cache: 'no-store' });
     if (!response.ok) throw new Error('Statut de maintenance indisponible.');
-    return response.json();
+    const status = await response.json();
+    if (status?.version !== 2 || typeof status.enabled !== 'boolean') throw new Error('Le Worker de maintenance doit être mis à jour avant toute commande.');
+    return status;
   }
 
   async function setMaintenanceStatus(action, title, message) {
