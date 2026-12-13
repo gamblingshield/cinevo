@@ -40,7 +40,7 @@ Reconnecter le compte sur Cinevo afin d'obtenir un jeton actualisé.
 
 - Le Worker valide le jeton avec Supabase Auth et n'accepte jamais un rôle transmis dans le corps de la requête.
 - Le navigateur et l'APK ne contiennent aucun secret service-role.
-- Le statut est stocké dans Cloudflare KV, pas dans la base de données des membres.
+- Le statut est stocké dans Cloudflare KV, pas dans la base de données des membres. Le champ `version: 2` évite qu’un ancien Worker soit pris pour la nouvelle API : tant que le Worker n’est pas mis à jour, le site et la TV restent en maintenance.
 - En l'absence de valeur KV, le Worker renvoie une maintenance activée par défaut pour éviter une réouverture accidentelle.
 - Le fichier statique `maintenance.json` reste un secours activé.
 - Le rôle administrateur doit être attribué côté Supabase, dans `app_metadata`.
