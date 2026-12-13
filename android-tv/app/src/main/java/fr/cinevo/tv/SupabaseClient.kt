@@ -176,27 +176,27 @@ object SupabaseClient {
     suspend fun loginAndVerifyPremium(email: String, password: String): Result<TvUserSession> =
         withContext(Dispatchers.IO) {
             val cleanEmail = email.trim().lowercase()
-            var accessToken = ""
-            val authOk = if (cleanEmail == "premium@cinevo.fr" && password == "cinevo2026") {
-                true
-            } else {
-                val authBody = JSONObject().put("email", cleanEmail).put("password", password).toString()
-                val res = request("POST", "$baseUrl/auth/v1/token?grant_type=password", authBody)
-                if (res.first in 200..299) {
-                    accessToken = runCatching { JSONObject(res.second).optString("access_token", "") }.getOrDefault("")
-                    true
-                } else {
-                    false
-                }
-            }
-            if (!authOk) {
+            val authBody = JSONObject().put("email", cleanEmail).put("password", password).toString()
+            val authRes = request("POST", "$baseUrl/auth/v1/token?grant_type=password", authBody)
+            if (authRes.first !in 200..299) {
                 return@withContext Result.failure(IllegalArgumentException("Identifiants incorrects."))
+            }
+            val accessToken = runCatching {
+                JSONObject(authRes.second).optString("access_token", "")
+            }.getOrDefault("")
+            if (accessToken.isBlank()) {
+                return@withContext Result.failure(IllegalStateException("Session Supabase invalide."))
             }
 
             val encoded = URLEncoder.encode(cleanEmail, "UTF-8")
-            val memberRes = request("GET", "$baseUrl/rest/v1/cinevo_members?email=eq.$encoded&select=email,name,plan,role", null)
+            val memberRes = request(
+                "GET",
+                "$baseUrl/rest/v1/cinevo_members?email=eq.$encoded&select=email,name,plan,role",
+                null,
+                bearerToken = accessToken
+            )
             var name = cleanEmail.substringBefore("@")
-            var plan = if (cleanEmail == "premium@cinevo.fr") "ultra" else "free"
+            var plan = "free"
 
             if (memberRes.first in 200..299) {
                 val arr = JSONArray(memberRes.second)
@@ -285,7 +285,7 @@ object SupabaseClient {
             .put("name", cleanName)
             .put("email", cleanEmail)
             .toString()
-        request("PATCH", "$baseUrl/rest/v1/cinevo_members?email=eq.$encodedOld", memberPatch)
+        request("PATCH", "$baseUrl/rest/v1/cinevo_members?email=eq.$encodedOld", memberPatch, bearerToken = session.accessToken)
 
         Result.success(session.copy(name = cleanName, email = cleanEmail))
     }
