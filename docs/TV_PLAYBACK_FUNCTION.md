@@ -29,3 +29,16 @@ Supabase Edge Function runtime variables: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, a
 This first endpoint is TV-only because the current TV client explicitly restricts TV access to Premium/Ultra. It does not implement web playback, TV code pairing, admin writes, click counters, rate limiting, or signed/short-lived media URLs. It must not be deployed as a complete migration. Direct reads of `cinevo_catalog?select=*` remain active until all clients are migrated.
 
 Source is a draft on the GitHub security branch only. It has not been deployed or run against production.
+
+## Vérification de structure (lecture seule, production, 2026-12-13)
+
+La requête d'introspection n'a retourné que des statistiques et noms de clés, aucune URL :
+- 3 lignes dans le catalogue au moment du contrôle.
+- 0 ligne avec des épisodes dans le champ `episodes`.
+- 2 lignes avec les clés `4k`, `1080p` et `720p` dans `stream_sources`.
+- 2 lignes ont un `streamUrl` dont le contenu commence par un objet JSON.
+- Une autre ligne utilise donc un format différent (URL simple ou autre valeur).
+
+Conséquence : la fonction a été renforcée pour analyser également les chaînes contenant un objet JSON avant de filtrer les qualités. Sans cela, une chaîne JSON aurait pu contourner le filtrage Premium. Les épisodes ne sont pas représentés dans les trois lignes actuelles ; la forme future des épisodes reste donc à tester sur des données de staging.
+
+Cette introspection est un instantané de production et peut changer à mesure que le catalogue évolue. Aucun contenu de lecture n'a été affiché ni modifié.
