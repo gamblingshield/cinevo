@@ -69,3 +69,12 @@ Le site et Android TV doivent d'abord basculer leurs lectures de catalogue vers 
 - Le compteur de clics reste local à l'appareil ; le PATCH direct vers `cinevo_catalog` a été retiré.
 - Conséquence attendue : l'application peut afficher les métadonnées, mais la lecture reste indisponible tant que les droits et une passerelle serveur autorisée ne sont pas validés.
 - Non traité dans ce commit : pairage TV par code (les appels directs à `cinevo_tv_codes` restent incompatibles avec les politiques de production), abonnement Realtime, compilation APK et tests sur téléviseur.
+
+
+## Mise à jour — site web, lecture du catalogue (2026-12-13)
+
+- `syncCatalogFromSupabase()` lit désormais `cinevo_catalog_public` avec une liste blanche explicite de métadonnées ; il ne demande plus `select=*` sur `cinevo_catalog`.
+- Les entrées fusionnées dans le catalogue local sont normalisées avec les champs de lecture vides (`streamUrl`, variantes de qualité, `episodes`, `stream_sources`). Les anciennes données de lecture éventuellement présentes dans le cache local sont ainsi supprimées lors de la synchronisation.
+- La lecture reste volontairement indisponible : aucune URL vidéo privée n'est reconstruite ni utilisée comme solution de secours.
+- L'abonnement Realtime reste sur la table source uniquement pour déclencher une nouvelle lecture de la projection ; le client n'utilise pas les données d'événement pour construire le catalogue.
+- Vérification automatisée du JavaScript et test de chargement réel sur environnement restent à effectuer avant toute publication.
