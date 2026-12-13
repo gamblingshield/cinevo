@@ -1,4 +1,19 @@
-import { sanitizeForPlan } from "./index.ts";
+import { corsHeadersFor, sanitizeForPlan } from "./index.ts";
+
+Deno.test("CORS allows only the configured Cinevo web origin", () => {
+  const allowed = corsHeadersFor("https://gamblingshield.github.io");
+  if (allowed["Access-Control-Allow-Origin"] !== "https://gamblingshield.github.io") {
+    throw new Error("Configured web origin was not allowed");
+  }
+  const denied = corsHeadersFor("https://attacker.example");
+  if ("Access-Control-Allow-Origin" in denied) {
+    throw new Error("Untrusted origin received an allow-origin header");
+  }
+  const native = corsHeadersFor(null);
+  if ("Access-Control-Allow-Origin" in native) {
+    throw new Error("Native request unexpectedly received an allow-origin header");
+  }
+});
 
 Deno.test("Premium receives 1080p and 720p but never 4K", () => {
   const result = sanitizeForPlan({
