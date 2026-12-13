@@ -4091,25 +4091,8 @@
         return;
       }
       statusEl.style.color = '#ffd984';
-      statusEl.textContent = 'Connexion du téléviseur en cours…';
-      const res = await supabaseRequest('cinevo_tv_codes', {
-        method: 'POST',
-        headers: { Prefer: 'resolution=merge-duplicates,return=representation' },
-        body: JSON.stringify({
-          code: cleanCode,
-          email: state.user.email,
-          name: state.user.name || state.user.email.split('@')[0],
-          plan: state.user.plan || 'ultra',
-          verified: true
-        })
-      });
-      if (Array.isArray(res) && res.length > 0) {
-        statusEl.style.color = '#7ce8a6';
-        statusEl.textContent = `Téléviseur connecté avec succès (${cleanCode}) ✓ Regardez votre écran TV.`;
-      } else {
-        statusEl.style.color = '#ff8596';
-        statusEl.textContent = 'Impossible de valider ce code. Vérifiez votre connexion ou réessayez.';
-      }
+      statusEl.textContent = 'Association par code temporairement suspendue pendant la sécurisation du service. Utilisez la connexion par e-mail sur votre téléviseur.';
+      return;
     });
   }
 
