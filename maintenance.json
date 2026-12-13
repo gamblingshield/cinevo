@@ -1,6 +1,6 @@
 {
-  "enabled": false,
-  "title": "Mise à jour Cinevo TV disponible",
-  "message": "La maintenance est temporairement suspendue pour permettre la mise à jour de Cinevo TV. Ouvrez Paramètres puis choisissez « Mettre à jour l'application ».",
-  "updatedAt": "2026-12-13T00:56:00Z"
+  "enabled": true,
+  "title": "Maintenance en cours",
+  "message": "Le site Cinevo est actuellement en maintenance. Notre équipe intervient afin de rétablir le service. Merci de revenir un peu plus tard.",
+  "updatedAt": "2026-12-13T01:10:00Z"
 }
