@@ -34,9 +34,10 @@ export function sanitizeForPlan(value: unknown, plan: string, parentKey = ""): u
     }
   }
 
-  // A plain stream URL has no declared quality. Do not assume it is 720p/1080p:
-  // it could be a 4K master, so Premium receives no ambiguous stream URL.
-  if (typeof value === "string" && isStreamField && plan === "premium") return null;
+  // Plain stream URLs and legacy "auto" fallbacks have no declared quality.
+  // They could resolve to a 4K master, so Premium receives neither.
+  if (typeof value === "string" && plan === "premium" &&
+      (isStreamField || /^auto$/i.test(parentKey))) return null;
   if (!value || typeof value !== "object") return value;
 
   const input = value as Record<string, unknown>;
