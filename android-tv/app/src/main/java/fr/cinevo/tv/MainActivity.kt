@@ -328,7 +328,7 @@ fun CinevoTvApp(displayInfo: TvDisplayInfo) {
         when {
             !maintenanceChecked -> TvStreamIntroSplash()
             maintenanceRequired -> {
-                BackHandler { }
+                BackHandler { (context as? Activity)?.finish() }
                 TvMaintenanceScreen(
                     title = maintenanceStatus!!.title,
                     message = maintenanceStatus!!.message
@@ -390,7 +390,7 @@ fun CinevoTvApp(displayInfo: TvDisplayInfo) {
                 )
             }
             showUltraQrModal -> {
-                BackHandler { showUltraQrModal = false }
+                BackHandler { (context as? Activity)?.finish() }
                 TvUltraUpgradeQrOverlay(
                     onRefreshPlan = {
                         scope.launch {
@@ -405,7 +405,7 @@ fun CinevoTvApp(displayInfo: TvDisplayInfo) {
                 )
             }
             trailerUrl != null -> {
-                BackHandler { trailerUrl = null }
+                BackHandler { (context as? Activity)?.finish() }
                 TvTrailerWebViewScreen(
                     url = trailerUrl!!,
                     title = detailItem?.title ?: "Bande-annonce",
@@ -421,7 +421,7 @@ fun CinevoTvApp(displayInfo: TvDisplayInfo) {
                 )
             }
             detailItem != null -> {
-                BackHandler { detailItem = null }
+                BackHandler { (context as? Activity)?.finish() }
                 TvDetailsScreen(
                     item = detailItem!!,
                     isFav = favorites.contains(detailItem!!.id),
@@ -456,10 +456,9 @@ fun CinevoTvApp(displayInfo: TvDisplayInfo) {
                 )
             }
             else -> {
-                // Raccourci officiel Netflix 2025/2026 : Back remonte le focus sur la barre du haut
-                BackHandler(enabled = activeTab != TvTab.HOME) {
-                    activeTab = TvTab.HOME
-                    runCatching { topNavFocusRequester.requestFocus() }
+                // Le bouton Retour de la télécommande ferme l'application depuis tous les écrans.
+                BackHandler {
+                    (context as? Activity)?.finish()
                 }
                 Box(modifier = Modifier.fillMaxSize()) {
                     Box(modifier = Modifier.fillMaxSize()) {
@@ -2040,7 +2039,7 @@ fun TvExoPlayerScreen(item: TvCatalogItem, plan: String, displayInfo: TvDisplayI
     val resolvedUrl = remember(item.id, plan) { item.streamForPlan(plan) }
 
     if (resolvedUrl.isBlank()) {
-        BackHandler { onBack() }
+        BackHandler { activity?.finish() }
         Column(
             modifier = Modifier.fillMaxSize().background(CinevoBg).padding(48.dp),
             verticalArrangement = Arrangement.Center,
@@ -2114,13 +2113,9 @@ fun TvExoPlayerScreen(item: TvCatalogItem, plan: String, displayInfo: TvDisplayI
         }
     }
 
-    // 1er appui Retour : masque les contrôles sans fermer le lecteur ; 2e appui : quitte
+    // Le bouton Retour de la télécommande ferme immédiatement Cinevo TV.
     BackHandler {
-        if (hudVisible && isPlaying) {
-            hudVisible = false
-        } else {
-            onBack()
-        }
+        activity?.finish()
     }
 
     DisposableEffect(player) {
