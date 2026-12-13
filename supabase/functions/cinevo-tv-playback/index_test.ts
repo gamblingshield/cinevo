@@ -53,9 +53,22 @@ Deno.test("Filtering is recursive for episode arrays and nested stream fields", 
   if (stream["1080p"] !== "episode-1080") throw new Error("Nested 1080p missing");
 });
 
-Deno.test("Plain URLs and malformed JSON strings remain unchanged", () => {
+Deno.test("Premium does not receive an ambiguous plain stream URL", () => {
+  const result = sanitizeForPlan({
+    streamUrl: "https://media.example/unknown-quality.m3u8",
+  }, "premium") as Record<string, unknown>;
+  if (result.streamUrl !== null) throw new Error("Premium received a stream URL with unknown quality");
+});
+
+Deno.test("Premium does not receive malformed JSON in a stream field", () => {
+  const result = sanitizeForPlan({
+    streamUrl: "{not-valid-json",
+  }, "premium") as Record<string, unknown>;
+  if (result.streamUrl !== null) throw new Error("Premium received an unparseable stream field");
+});
+
+Deno.test("Ultra retains a plain stream URL when no quality map exists", () => {
   const plain = "https://media.example/movie.m3u8";
-  const malformed = "{not-valid-json";
-  if (sanitizeForPlan(plain, "premium") !== plain) throw new Error("Plain URL changed");
-  if (sanitizeForPlan(malformed, "premium") !== malformed) throw new Error("Malformed string changed");
+  const result = sanitizeForPlan({ streamUrl: plain }, "ultra") as Record<string, unknown>;
+  if (result.streamUrl !== plain) throw new Error("Ultra plain stream URL unexpectedly changed");
 });
