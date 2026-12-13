@@ -80,14 +80,9 @@ data class TvCatalogItem(
     val rawJsonStream: Boolean = false,
     val clicks: Int = 0
 ) {
-    fun streamForPlan(plan: String): String {
-        if (!rawJsonStream) return streamUrl
-        return when (plan.lowercase()) {
-            "ultra" -> stream4k
-            "premium" -> stream1080
-            else -> stream720
-        }
-    }
+    // Playback URLs are never part of the public catalogue response.
+    // Playback remains unavailable until rights and the authenticated server gateway are verified.
+    fun streamForPlan(plan: String): String = ""
 }
 
 object SupabaseClient {
@@ -153,13 +148,9 @@ object SupabaseClient {
         }.getOrNull()
     }
 
+    // Click counts stay local until a dedicated authenticated analytics endpoint exists.
     suspend fun incrementCatalogClick(itemId: String, newClicks: Int) = withContext(Dispatchers.IO) {
-        if (itemId.isBlank()) return@withContext
-        runCatching {
-            val encodedId = URLEncoder.encode(itemId, "UTF-8")
-            val body = JSONObject().put("clicks", newClicks).toString()
-            request("PATCH", "$baseUrl/rest/v1/cinevo_catalog?id=eq.$encodedId", body)
-        }
+        Unit
     }
 
     suspend fun findTmdbBackdrop(title: String, type: String): String? = withContext(Dispatchers.IO) {
@@ -508,38 +499,28 @@ object SupabaseClient {
     }
 
     suspend fun fetchCatalog(): List<TvCatalogItem> = withContext(Dispatchers.IO) {
-        val res = request("GET", "$baseUrl/rest/v1/cinevo_catalog?select=*&order=created_at.desc", null)
+        // Read metadata only. Never request select=* from the legacy catalogue table.
+        val fields = "id,title,type,typeLabel,year,duration,rating,quality,genres,isNew,isTrending,director,cast,poster,backdrop,synopsis,created_at,tmdb_id"
+        val res = request(
+            "GET",
+            "$baseUrl/rest/v1/cinevo_catalog_public?select=$fields&order=created_at.desc",
+            null
+        )
         if (res.first !in 200..299) return@withContext emptyList()
         val arr = JSONArray(res.second)
-        val raw = buildList {
+        val items = buildList {
             for (i in 0 until arr.length()) {
                 val o = arr.getJSONObject(i)
-                val rawStream = o.optString("streamUrl").trim()
-                if (rawStream.isBlank() || rawStream.startsWith("view-source:")) continue
-                var s720 = ""
-                var s1080 = ""
-                var s4k = ""
-                var resolvedDefault = rawStream
-                var isJsonMap = false
-                if (rawStream.startsWith("{")) {
-                    isJsonMap = true
-                    runCatching {
-                        val obj = JSONObject(rawStream)
-                        s720 = obj.optString("720p", "").trim()
-                        s1080 = obj.optString("1080p", "").trim()
-                        s4k = obj.optString("4k", "").trim()
-                        resolvedDefault = s4k.ifBlank { s1080 }.ifBlank { s720 }
-                    }
-                }
-                if (resolvedDefault.isBlank()) continue
+                val title = o.optString("title").trim()
+                if (title.isBlank()) continue
                 val typeLabel = o.optString("typeLabel", "Film • Cinevo")
                 val platform = typeLabel.substringAfter("•", "").trim().ifEmpty { "Cinevo Original" }
                 val genresArr = o.optJSONArray("genres")
                 val genresList = buildList {
                     if (genresArr != null) {
                         for (g in 0 until genresArr.length()) {
-                            val gv = genresArr.optString(g).trim()
-                            if (gv.isNotEmpty()) add(gv)
+                            val value = genresArr.optString(g).trim()
+                            if (value.isNotEmpty()) add(value)
                         }
                     }
                 }
@@ -547,51 +528,41 @@ object SupabaseClient {
                 val castList = buildList {
                     if (castArr != null) {
                         for (c in 0 until castArr.length()) {
-                            val cv = castArr.optString(c).trim()
-                            if (cv.isNotEmpty()) add(cv)
+                            val value = castArr.optString(c).trim()
+                            if (value.isNotEmpty()) add(value)
                         }
                     }
                 }
                 val poster = o.optString("poster")
-                val backdrop = o.optString("backdrop").ifBlank { poster }
                 add(
                     TvCatalogItem(
                         id = o.optString("id"),
-                        title = o.optString("title").trim(),
+                        title = title,
                         type = o.optString("type", "film"),
                         typeLabel = typeLabel,
                         platform = platform,
                         year = o.optInt("year", 2026),
                         duration = o.optString("duration", "2h 00"),
                         rating = o.optString("rating", "16+"),
-                        quality = o.optString("quality", "4K UHD • Dolby Vision & Atmos"),
+                        quality = o.optString("quality", ""),
                         genres = genresList,
-                        director = o.optString("director", "Distribution Cinevo"),
+                        director = o.optString("director", ""),
                         cast = castList,
                         posterUrl = poster,
-                        backdropUrl = backdrop,
+                        backdropUrl = o.optString("backdrop").ifBlank { poster },
                         synopsis = o.optString("synopsis"),
-                        streamUrl = resolvedDefault,
-                        trailerUrl = o.optString("trailerUrl", ""),
-                        stream720 = s720,
-                        stream1080 = s1080,
-                        stream4k = s4k,
-                        rawJsonStream = isJsonMap,
-                        clicks = o.optInt("clicks", 0)
+                        streamUrl = "",
+                        trailerUrl = "",
+                        stream720 = "",
+                        stream1080 = "",
+                        stream4k = "",
+                        rawJsonStream = false,
+                        clicks = 0
                     )
                 )
             }
         }
-        raw.groupBy { it.title.lowercase() }.values.map { group ->
-            group.maxByOrNull { item ->
-                when {
-                    item.streamUrl.contains("progressive_redirect", ignoreCase = true) -> 4
-                    item.streamUrl.contains(".m3u8", ignoreCase = true) -> 3
-                    item.streamUrl.contains(".mp4", ignoreCase = true) -> 2
-                    else -> 1
-                }
-            } ?: group.first()
-        }
+        items.groupBy { it.title.lowercase() }.values.map { it.first() }
     }
 
     suspend fun findTmdbTrailerEmbed(title: String, type: String): String? = withContext(Dispatchers.IO) {
