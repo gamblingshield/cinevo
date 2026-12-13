@@ -34,6 +34,13 @@ jobs:
         run: gradle assembleDebug --no-daemon
       - name: Copy APK
         run: cp android-tv/app/build/outputs/apk/debug/app-debug.apk CinevoTV-debug.apk
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: CinevoTV-debug
+          path: CinevoTV-debug.apk
+          if-no-files-found: error
+          retention-days: 14
       - name: Publish Release APK
         if: false # Debug APKs must never replace a production TV release.
         uses: softprops/action-gh-release@v2
