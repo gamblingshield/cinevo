@@ -93,7 +93,7 @@ object SupabaseClient {
     private val baseUrl = BuildConfig.SUPABASE_URL.trimEnd('/')
     private val anonKey = BuildConfig.SUPABASE_ANON_KEY
     private const val TMDB_API_KEY = "fb7f554719d35d6aaa90d0ff9259e0e0"
-    private const val MAINTENANCE_STATUS_URL = "https://gamblingshield.github.io/cinevo/maintenance.json"
+    private const val MAINTENANCE_STATUS_URL = "https://gamblingshield.github.io/cinevo/tv-maintenance.json"
 
     val websiteAvatars = listOf(
         "avatar-f1" to "https://gamblingshield.github.io/cinevo/assets/avatars/avatar-f1.jpg",
