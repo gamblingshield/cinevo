@@ -51,11 +51,11 @@ async function readStatus(env) {
 
 async function verifyAdministrator(request, env) {
   const authorization = request.headers.get("Authorization") || "";
-  const token = authorization.match(/^Bearer\\s+(.+)$/i)?.[1];
+  const token = authorization.match(/^Bearer\s+(.+)$/i)?.[1];
   if (!token || !env.SUPABASE_URL || !env.SUPABASE_PUBLISHABLE_KEY) return false;
 
   try {
-    const response = await fetch(env.SUPABASE_URL.replace(/\\/$/, "") + "/auth/v1/user", {
+    const response = await fetch(env.SUPABASE_URL.replace(/\/$/, "") + "/auth/v1/user", {
       headers: {
         apikey: env.SUPABASE_PUBLISHABLE_KEY,
         Authorization: "Bearer " + token
