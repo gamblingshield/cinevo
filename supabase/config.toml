@@ -1,0 +1,4 @@
+# Supabase local/deployment configuration for Cinevo.
+# The gateway requires a signed-in Supabase user JWT.
+[functions.cinevo-tv-playback]
+verify_jwt = true
