@@ -37,6 +37,12 @@ data class TvAppUpdateInfo(
     val apkUrl: String
 )
 
+data class TvMaintenanceStatus(
+    val enabled: Boolean,
+    val title: String,
+    val message: String
+)
+
 data class TvUserSession(
     val email: String,
     val name: String,
@@ -86,6 +92,7 @@ object SupabaseClient {
     private val baseUrl = BuildConfig.SUPABASE_URL.trimEnd('/')
     private val anonKey = BuildConfig.SUPABASE_ANON_KEY
     private const val TMDB_API_KEY = "fb7f554719d35d6aaa90d0ff9259e0e0"
+    private const val MAINTENANCE_STATUS_URL = "https://gamblingshield.github.io/cinevo/maintenance.json"
 
     val websiteAvatars = listOf(
         "avatar-f1" to "https://gamblingshield.github.io/cinevo/assets/avatars/avatar-f1.jpg",
@@ -124,6 +131,22 @@ object SupabaseClient {
             else -> null
         } ?: return null
         return "https://gamblingshield.github.io/cinevo/assets/platforms/$slug"
+    }
+
+    suspend fun fetchMaintenanceStatus(): TvMaintenanceStatus? = withContext(Dispatchers.IO) {
+        val raw = simpleGet("$MAINTENANCE_STATUS_URL?ts=${System.currentTimeMillis()}")
+            ?: return@withContext null
+        runCatching {
+            val json = JSONObject(raw)
+            TvMaintenanceStatus(
+                enabled = json.optBoolean("enabled", false),
+                title = json.optString("title", "Maintenance en cours"),
+                message = json.optString(
+                    "message",
+                    "Le service est temporairement indisponible. Merci de réessayer ultérieurement."
+                )
+            )
+        }.getOrNull()
     }
 
     suspend fun incrementCatalogClick(itemId: String, newClicks: Int) = withContext(Dispatchers.IO) {
