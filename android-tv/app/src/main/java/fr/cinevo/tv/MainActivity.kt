@@ -257,15 +257,15 @@ fun CinevoTvApp(displayInfo: TvDisplayInfo) {
         }.apply()
     }
 
-    // Le statut est lu depuis le même fichier public que celui consulté par le site.
+    // Le statut de maintenance TV est indépendant de celui du site Web.
     // En cas d'échec de vérification, l'accès reste suspendu par sécurité.
     LaunchedEffect(Unit) {
         while (true) {
             val remoteStatus = SupabaseClient.fetchMaintenanceStatus()
             maintenanceStatus = remoteStatus ?: TvMaintenanceStatus(
                 enabled = true,
-                title = "CINEVO temporairement indisponible",
-                message = "Le statut de maintenance ne peut pas être vérifié. Par sécurité, l’accès à l’application reste suspendu."
+                title = "Maintenance en cours",
+                message = "Une intervention est actuellement en cours sur nos services. Merci de votre patience."
             )
             maintenanceChecked = true
             delay(30_000)
@@ -2340,31 +2340,24 @@ private fun TvMaintenanceScreen(title: String, message: String) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                Brush.radialGradient(
-                    colors = listOf(Color(0xFF2A0B13), CinevoBg)
-                )
-            ),
+            .background(Brush.radialGradient(colors = listOf(Color(0xFF2A0B13), CinevoBg))),
         contentAlignment = Alignment.Center
     ) {
         Column(
             modifier = Modifier
-                .widthIn(max = 920.dp)
+                .widthIn(max = 860.dp)
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 36.dp, vertical = 22.dp),
+                .padding(horizontal = 36.dp, vertical = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(11.dp)
+            verticalArrangement = Arrangement.spacedBy(17.dp)
         ) {
             Image(
                 painter = painterResource(id = R.drawable.ic_cinevo_logo),
-                contentDescription = "Logo Cinevo",
-                modifier = Modifier
-                    .size(72.dp)
-                    .clip(RoundedCornerShape(24.dp))
+                contentDescription = "Logo Cinevo TV",
+                modifier = Modifier.size(82.dp).clip(RoundedCornerShape(22.dp))
             )
             Text(
-                text = "CINEVO TV • INFORMATION",
+                text = "UNE ÉQUIPE INTERVIENT",
                 color = Color(0xFFE98A91),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.ExtraBold,
@@ -2373,15 +2366,15 @@ private fun TvMaintenanceScreen(title: String, message: String) {
             Text(
                 text = title,
                 color = Color.White,
-                fontSize = 30.sp,
+                fontSize = 34.sp,
                 fontWeight = FontWeight.ExtraBold,
                 textAlign = TextAlign.Center
             )
             Text(
                 text = message,
                 color = CinevoMuted,
-                fontSize = 15.sp,
-                lineHeight = 21.sp,
+                fontSize = 17.sp,
+                lineHeight = 24.sp,
                 textAlign = TextAlign.Center
             )
             Row(
@@ -2389,26 +2382,26 @@ private fun TvMaintenanceScreen(title: String, message: String) {
                     .clip(CircleShape)
                     .background(Color.White.copy(alpha = 0.06f))
                     .border(1.dp, Color.White.copy(alpha = 0.10f), CircleShape)
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                    .padding(horizontal = 18.dp, vertical = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(8.dp)
-                        .clip(CircleShape)
-                        .background(CinevoCrimson)
-                )
+                Box(Modifier.size(8.dp).clip(CircleShape).background(CinevoCrimson))
                 Text(
-                    text = "Retour prévu : mercredi 16 décembre 2026",
+                    text = "INTERVENTION EN COURS",
                     color = Color(0xFFD7D2DC),
                     fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.sp
                 )
             }
 
             Button(
-                modifier = Modifier.focusRequester(updateButtonFocusRequester),
+                modifier = Modifier
+                    .widthIn(max = 440.dp)
+                    .fillMaxWidth()
+                    .height(60.dp)
+                    .focusRequester(updateButtonFocusRequester),
                 enabled = !updatingApp,
                 onClick = {
                     if (updatingApp) return@Button
@@ -2417,12 +2410,12 @@ private fun TvMaintenanceScreen(title: String, message: String) {
                     scope.launch {
                         val update = SupabaseClient.checkAppUpdate(BuildConfig.VERSION_CODE)
                         if (update == null) {
-                            updateStatus = "Aucune mise à jour disponible (v${BuildConfig.VERSION_NAME})"
+                            updateStatus = "Aucune mise à jour disponible (v" + BuildConfig.VERSION_NAME + ")"
                             updatingApp = false
                             return@launch
                         }
 
-                        updateStatus = "Téléchargement de la version ${update.versionName}…"
+                        updateStatus = "Téléchargement de la version " + update.versionName + "…"
                         val apkFile = File(ctx.cacheDir, "updates/CinevoTV.apk")
                         val downloaded = SupabaseClient.downloadUpdateApk(update.apkUrl, apkFile)
                         if (!downloaded) {
@@ -2434,24 +2427,24 @@ private fun TvMaintenanceScreen(title: String, message: String) {
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
                             !ctx.packageManager.canRequestPackageInstalls()
                         ) {
-                            updateStatus = "Autorisez l’installation de sources inconnues, puis relancez la mise à jour."
+                            updateStatus = "Autorisez l’installation, puis relancez la mise à jour."
                             updatingApp = false
                             runCatching {
                                 ctx.startActivity(
                                     Intent(
                                         Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                                        Uri.parse("package:${ctx.packageName}")
+                                        Uri.parse("package:" + ctx.packageName)
                                     ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                                 )
                             }
                             return@launch
                         }
 
-                        updateStatus = "Ouverture de l’installeur Android…"
+                        updateStatus = "Ouverture de l’installation…"
                         runCatching {
                             val uri = FileProvider.getUriForFile(
                                 ctx,
-                                "${ctx.packageName}.fileprovider",
+                                ctx.packageName + ".fileprovider",
                                 apkFile
                             )
                             val installIntent = Intent(Intent.ACTION_VIEW).apply {
@@ -2460,7 +2453,7 @@ private fun TvMaintenanceScreen(title: String, message: String) {
                             }
                             ctx.startActivity(installIntent)
                         }.onFailure {
-                            updateStatus = "Impossible d’ouvrir l’installeur Android."
+                            updateStatus = "Impossible d’ouvrir l’installation Android."
                             updatingApp = false
                         }
                     }
@@ -2475,9 +2468,9 @@ private fun TvMaintenanceScreen(title: String, message: String) {
                 )
             ) {
                 Text(
-                    if (updatingApp) "Mise à jour en cours…" else "Rechercher une mise à jour",
+                    if (updatingApp) "Recherche en cours…" else "Mettre à jour Cinevo TV",
                     fontWeight = FontWeight.Bold,
-                    fontSize = 16.sp
+                    fontSize = 18.sp
                 )
             }
             if (updateStatus != null) {
