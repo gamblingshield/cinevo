@@ -60,3 +60,12 @@ Une migration additive a été ajoutée sur cette branche :
 ### Condition avant utilisation
 
 Le site et Android TV doivent d'abord basculer leurs lectures de catalogue vers cette vue. La table historique ne doit pas perdre ses droits tant que les clients ne sont pas migrés. Les compteurs, les écritures administrateur et l'association TV restent à traiter séparément.
+
+
+## Mise à jour — Android TV, lecture du catalogue (2026-12-13)
+
+- `SupabaseClient.fetchCatalog()` lit désormais explicitement `cinevo_catalog_public` avec une liste blanche de colonnes de métadonnées ; il n'utilise plus `select=*` sur `cinevo_catalog`.
+- Les objets `TvCatalogItem` construits par cette lecture ont des champs de lecture vides. `streamForPlan()` ne renvoie plus d'URL locale.
+- Le compteur de clics reste local à l'appareil ; le PATCH direct vers `cinevo_catalog` a été retiré.
+- Conséquence attendue : l'application peut afficher les métadonnées, mais la lecture reste indisponible tant que les droits et une passerelle serveur autorisée ne sont pas validés.
+- Non traité dans ce commit : pairage TV par code (les appels directs à `cinevo_tv_codes` restent incompatibles avec les politiques de production), abonnement Realtime, compilation APK et tests sur téléviseur.
