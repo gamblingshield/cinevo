@@ -3558,22 +3558,13 @@
               document.getElementById('admSynopsis').value = info.synopsis;
               document.getElementById('adminAddMediaForm')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 
-              // Récupérer automatiquement les vidéos officielles + réalisation, acteurs et plateforme depuis TMDB
+              // TMDB supplies descriptive metadata only; never import playable video URLs.
               try {
-                const [frRes, enRes, credRes, provRes] = await Promise.all([
-                  fetch(`https://api.themoviedb.org/3/${info.mediaType}/${info.tmdbId}/videos?api_key=${encodeURIComponent(key)}&language=fr-FR`),
-                  fetch(`https://api.themoviedb.org/3/${info.mediaType}/${info.tmdbId}/videos?api_key=${encodeURIComponent(key)}&language=en-US`),
+                const [credRes, provRes] = await Promise.all([
                   fetch(`https://api.themoviedb.org/3/${info.mediaType}/${info.tmdbId}/credits?api_key=${encodeURIComponent(key)}&language=fr-FR`),
                   fetch(`https://api.themoviedb.org/3/${info.mediaType}/${info.tmdbId}/watch/providers?api_key=${encodeURIComponent(key)}`)
                 ]);
-                const [frData, enData, credData, provData] = await Promise.all([frRes.json(), enRes.json(), credRes.json(), provRes.json()]);
-                const ytFr = (frData.results || []).find((v) => v.site === 'YouTube');
-                const ytEn = (enData.results || []).find((v) => v.site === 'YouTube');
-                const vfUrl = ytFr?.key ? `https://www.youtube.com/embed/${ytFr.key}?autoplay=1&rel=0` : (ytEn?.key ? `https://www.youtube.com/embed/${ytEn.key}?autoplay=1&rel=0` : '');
-                const voUrl = ytEn?.key ? `https://www.youtube.com/embed/${ytEn.key}?autoplay=1&rel=0` : vfUrl;
-                if (document.getElementById('admStream')) document.getElementById('admStream').value = vfUrl;
-                if (document.getElementById('admStreamVo')) document.getElementById('admStreamVo').value = voUrl;
-
+                const [credData, provData] = await Promise.all([credRes.json(), provRes.json()]);
                 const directorObj = (credData.crew || []).find((c) => c.job === 'Director') || (credData.crew || [])[0];
                 const topCast = (credData.cast || []).slice(0, 10).map((c) => c.name).filter(Boolean);
                 if (document.getElementById('admDirector') && directorObj?.name) {
@@ -3593,7 +3584,7 @@
                   if (matchedOpt) platSelect.value = matchedOpt.value;
                 }
               } catch {
-                // Ignore si pas de vidéo/crédits TMDB disponibles
+                // Optional descriptive metadata may be unavailable.
               }
             });
           });
@@ -3620,8 +3611,21 @@
       syncEpisodeFields();
     }
 
+    // Playback-source entry is disabled while distribution rights are unverified.
+    // Keep catalogue administration limited to descriptive metadata.
+    ['admStream', 'admStreamVo', 'admStream720', 'admStream1080', 'admStream4k'].forEach((id) => {
+      const field = document.getElementById(id);
+      if (field) {
+        field.value = '';
+        field.disabled = true;
+        field.placeholder = 'Indisponible pendant la sécurisation du catalogue';
+      }
+    });
+    const admPlaybackNotice = document.getElementById('admPlaybackNotice');
+    if (admPlaybackNotice) admPlaybackNotice.hidden = false;
     const admCheckHovodBtn = document.getElementById('admCheckHovodBtn');
     const admHovodCheckStatus = document.getElementById('admHovodCheckStatus');
+    if (admCheckHovodBtn) admCheckHovodBtn.disabled = true;
     if (admCheckHovodBtn && admHovodCheckStatus) {
       admCheckHovodBtn.addEventListener('click', async () => {
         const rawUrl = document.getElementById('admStream4k')?.value.trim()
