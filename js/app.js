@@ -1299,7 +1299,7 @@
   }
 
   async function syncBannersFromSupabase() {
-    const res = await supabaseRequestRaw('cinevo_banners?select=id,title,image_url,link_url,sort_order,active,created_at&order=sort_order.asc');
+    const res = await supabaseRequestRaw('cinevo_banners?select=id,media_id,target_route,banner_url,sort_order,active&order=sort_order.asc');
     if (res.ok && Array.isArray(res.data)) {
       saveLocalBanners(res.data);
       if (['accueil', 'films', 'series', 'decouverte'].includes(state.route)) renderPage();
