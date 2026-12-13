@@ -1,4 +1,5 @@
 const DEFAULT_STATUS = {
+  version: 2,
   enabled: true,
   title: "Maintenance en cours",
   message: "CINEVO est temporairement indisponible. Nos équipes travaillent à rétablir le service. Merci de votre patience.",
@@ -39,6 +40,7 @@ async function readStatus(env) {
   try {
     const value = JSON.parse(raw);
     return {
+      version: 2,
       enabled: value.enabled !== false,
       title: String(value.title || DEFAULT_STATUS.title).slice(0, 100),
       message: String(value.message || DEFAULT_STATUS.message).slice(0, 600),
@@ -110,6 +112,7 @@ export default {
       try {
         const previous = await readStatus(env);
         const status = {
+          version: 2,
           enabled: body.action === "enable",
           title: String(body.title || previous.title || DEFAULT_STATUS.title).trim().slice(0, 100),
           message: String(body.message || previous.message || DEFAULT_STATUS.message).trim().slice(0, 600),
