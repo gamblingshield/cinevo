@@ -13,17 +13,23 @@ function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: corsHeaders });
 }
 
-export function sanitizeForPlan(value: unknown, plan: string): unknown {
-  if (Array.isArray(value)) return value.map((item) => sanitizeForPlan(item, plan));
-  // Android TV currently stores some quality maps as JSON text in streamUrl.
-  // Parse those strings before filtering; otherwise a Premium response could leak 4K.
+export function sanitizeForPlan(value: unknown, plan: string, parentKey = ""): unknown {
+  if (Array.isArray(value)) return value.map((item) => sanitizeForPlan(item, plan, parentKey));
+  const isStreamField = /^(streamurl|streamurlvo|streambackup)$/i.test(parentKey);
+
+  // Some legacy streamUrl values are JSON-encoded quality maps.
   if (typeof value === "string" && value.trim().startsWith("{")) {
     try {
-      return sanitizeForPlan(JSON.parse(value), plan);
+      return sanitizeForPlan(JSON.parse(value), plan, parentKey);
     } catch {
-      return value;
+      // An unknown/malformed stream representation cannot safely be sent to Premium.
+      return plan === "premium" && isStreamField ? null : value;
     }
   }
+
+  // A plain stream URL has no declared quality. Do not assume it is 720p/1080p:
+  // it could be a 4K master, so Premium receives no ambiguous stream URL.
+  if (typeof value === "string" && isStreamField && plan === "premium") return null;
   if (!value || typeof value !== "object") return value;
 
   const input = value as Record<string, unknown>;
@@ -35,15 +41,14 @@ export function sanitizeForPlan(value: unknown, plan: string): unknown {
     for (const key of allowed) {
       if (typeof input[key] === "string" && input[key] !== "") filtered[key] = input[key];
     }
-    // Preserve unrelated metadata, but never leak a disallowed quality URL.
     for (const [key, child] of Object.entries(input)) {
-      if (!qualityKeys.includes(key)) filtered[key] = sanitizeForPlan(child, plan);
+      if (!qualityKeys.includes(key)) filtered[key] = sanitizeForPlan(child, plan, key);
     }
     return filtered;
   }
 
   return Object.fromEntries(
-    Object.entries(input).map(([key, child]) => [key, sanitizeForPlan(child, plan)]),
+    Object.entries(input).map(([key, child]) => [key, sanitizeForPlan(child, plan, key)]),
   );
 }
 
