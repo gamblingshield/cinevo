@@ -40,7 +40,8 @@ data class TvAppUpdateInfo(
 data class TvMaintenanceStatus(
     val enabled: Boolean,
     val title: String,
-    val message: String
+    val message: String,
+    val requiredVersionCode: Int = Int.MAX_VALUE
 )
 
 data class TvUserSession(
@@ -144,7 +145,8 @@ object SupabaseClient {
                 message = json.optString(
                     "message",
                     "Le service est temporairement indisponible. Merci de réessayer ultérieurement."
-                )
+                ),
+                requiredVersionCode = json.optInt("requiredVersionCode", Int.MAX_VALUE)
             )
         }.getOrNull()
     }
