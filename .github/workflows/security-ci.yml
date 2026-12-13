@@ -27,7 +27,7 @@ jobs:
         with:
           deno-version: v2.x
       - name: Test playback entitlement filtering
-        run: deno test --allow-none supabase/functions/cinevo-tv-playback/index_test.ts
+        run: deno test supabase/functions/cinevo-tv-playback/index_test.ts
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
