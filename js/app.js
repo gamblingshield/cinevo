@@ -904,13 +904,13 @@ ON CONFLICT (email) DO NOTHING;`;
     searchOverlay.hidden = true;
   }
 
-  // Le bouton loupe garde son action, et toute la zone autour ouvre aussi la recherche.
-  netflixSearch.addEventListener('click', (e) => {
-    if (e.target === searchCloseBtn) return;
-    if (e.target === searchInput) return;
+  searchToggleBtn.addEventListener('click', (e) => {
     e.stopPropagation();
-    if (!netflixSearch.classList.contains('open')) openSearchBar();
-    else searchInput.focus();
+    if (!netflixSearch.classList.contains('open')) {
+      openSearchBar();
+    } else {
+      searchInput.focus();
+    }
   });
 
   searchCloseBtn.addEventListener('click', (e) => {
