@@ -1758,8 +1758,7 @@ ON CONFLICT (email) DO NOTHING;`;
     if (!channels.length) {
       slot.innerHTML = `
         <div class="empty-state">
-          <b>Aucune chaîne en direct</b>
-          <p>Ajoutez vos flux vidéo en direct (.m3u8 / MP4 / iframe) depuis le Studio Admin pour les regarder ici.</p>
+          <b>Bientôt disponible sur Cinevo</b>
         </div>
       `;
       return;
