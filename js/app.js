@@ -1667,10 +1667,14 @@ ON CONFLICT (email) DO NOTHING;`;
     appRoot.innerHTML = `
       ${renderHeroSection(homeHeroItems, 'CINEVO ORIGINAL', '8.6')}
 
-      <div class="catalog-container">
-        ${platformGroupsHtml}
+      <div class="catalog-container home-catalog">
+        ${selectedPlat === 'Toutes' ? continueHtml : ''}
+        ${selectedPlat === 'Toutes' ? top10Html : ''}
         ${selectedPlat === 'Toutes' && trendingItems.length ? renderPosterRow('Tendances du moment', trendingItems, 'films') : ''}
+        ${selectedPlat === 'Toutes' && newItems.length ? renderPosterRow('Les nouveautés', newItems, 'films') : ''}
         ${selectedPlat === 'Toutes' && filmsItems.length ? renderPosterRow('Films', filmsItems, 'films') : ''}
+        ${selectedPlat === 'Toutes' && seriesItems.length ? renderPosterRow('Séries', seriesItems, 'series') : ''}
+        ${platformGroupsHtml}
       </div>
     `;
     initDynamicHero(homeHeroItems);
