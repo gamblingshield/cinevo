@@ -4435,7 +4435,7 @@ ON CONFLICT (email) DO NOTHING;`;
         try {
           const response = await fetch(`${sb.url}/functions/v1/cinevo-tv-pairing`, {
             method: 'POST',
-            headers: { apikey: sb.key, Authorization: `Bearer ${sb.key}`, 'Content-Type': 'application/json' },
+            headers: { apikey: sb.key, Authorization: `Bearer ${state.user.accessToken || sb.key}`, 'Content-Type': 'application/json' },
             body: JSON.stringify({ action: 'verify', code: cleanCode, email: state.user.email })
           });
           pairingResult = response.ok ? await response.json() : null;
