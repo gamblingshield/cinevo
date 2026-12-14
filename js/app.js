@@ -157,7 +157,7 @@
     catalogSyncInFlight = true;
     try {
       const cleanedLocal = loadCustomCatalog().filter((c) => !LEGACY_TEST_IDS.has(c.id));
-      const rows = await supabaseRequest('cinevo_catalog?select=*&order=created_at.desc');
+      const rows = await supabaseRequest('cinevo_catalog?select=id,title,type,typeLabel,year,duration,rating,quality,genres,isNew,isTrending,director,cast,poster,backdrop,synopsis,created_at,clicks,tmdb_id,episodes,force_validation,stream_format,stream_status&order=created_at.desc');
       const seenKeys = new Set();
       const deduped = [];
       const addUnique = (item) => {
@@ -5405,7 +5405,19 @@ ON CONFLICT (email) DO NOTHING;`;
     }
   }
 
-  function openPlayerModal(item, episodeObj = state.pendingWatchEpisode || null) {
+  async function openPlayerModal(item, episodeObj = state.pendingWatchEpisode || null) {
+    const mediaId = String(item?.id || '').trim();
+    let secureStreamUrl = '';
+    if (state.user?.accessToken && mediaId) {
+      const streamRes = await supabaseRequestRaw('rpc/get_cinevo_stream', {
+        method: 'POST',
+        body: JSON.stringify({ p_media_id: mediaId, p_quality: 'AUTO' })
+      });
+      const streamRow = Array.isArray(streamRes.data) ? streamRes.data[0] : streamRes.data;
+      secureStreamUrl = streamRes.ok ? String(streamRow?.selected_url || '').trim() : '';
+    }
+    item = { ...item, streamUrl: secureStreamUrl, streamUrlVo: '', streamBackup: '', sources: [] };
+    if (episodeObj) episodeObj = { ...episodeObj, streamUrl: secureStreamUrl, streamUrlVo: '' };
     state.isPlaying = true;
     const isFree = state.user?.plan === 'free';
     const perksUnlocked = hasPremiumFeatures();
