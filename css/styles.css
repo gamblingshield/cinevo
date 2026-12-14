@@ -4804,3 +4804,18 @@ body {
     gap: 1.25rem 0.75rem;
   }
 }
+
+
+/* Page Films : supprimer le titre et récupérer l'espace vertical */
+.netflix-subbar.films-subbar {
+  min-height: 0;
+  height: auto;
+  padding-top: calc(var(--header-h) + 0.25rem);
+  padding-bottom: 0;
+}
+.netflix-subbar.films-subbar .netflix-subbar-left {
+  min-height: 0;
+}
+.netflix-subbar.films-subbar + .catalog-container {
+  padding-top: 0.35rem;
+}
