@@ -205,7 +205,7 @@
     const triggerSync = () => {
       clearTimeout(debounceTimer);
       debounceTimer = setTimeout(() => {
-        syncCatalogFromSupabase();
+        syncCatalogFromSupabase().then(syncReleaseOrder);
       }, 120);
     };
 
@@ -232,7 +232,7 @@
               ws.send(JSON.stringify({ topic: 'phoenix', event: 'heartbeat', payload: {}, ref: String(refCounter++) }));
             }
           }, 25000);
-          syncCatalogFromSupabase();
+          syncCatalogFromSupabase().then(syncReleaseOrder);
         };
         ws.onmessage = (evt) => {
           try {
@@ -258,7 +258,7 @@
 
     connect();
     document.addEventListener('visibilitychange', () => {
-      if (!document.hidden) syncCatalogFromSupabase();
+      if (!document.hidden) syncCatalogFromSupabase().then(syncReleaseOrder);
     });
   }
 
@@ -3603,7 +3603,7 @@ ON CONFLICT (email) DO NOTHING;`;
           alert(`Suppression impossible (${res.status}) : ${msg}`);
           return;
         }
-        await syncCatalogFromSupabase();
+        await syncCatalogFromSupabase().then(syncReleaseOrder);
         renderAdminPage();
       });
     }
@@ -4005,7 +4005,7 @@ ON CONFLICT (email) DO NOTHING;`;
           alert(`Suppression impossible (${res.status}) : ${msg}`);
           return;
         }
-        await syncCatalogFromSupabase();
+        await syncCatalogFromSupabase().then(syncReleaseOrder);
         renderAdminPage();
       });
     });
@@ -6378,8 +6378,7 @@ ON CONFLICT (email) DO NOTHING;`;
       openAuthModal('login');
     }
   }
-  syncCatalogFromSupabase();
-  syncReleaseOrder();
+  syncCatalogFromSupabase().then(syncReleaseOrder);
   syncBannersFromSupabase();
   startCatalogRealtime();
   syncMembersFromSupabase();
