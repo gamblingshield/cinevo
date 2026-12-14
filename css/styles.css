@@ -4984,6 +4984,45 @@ body {
   }
 }
 
+
+/* Petit bonnet de Noël sur le logo Cinevo — PC uniquement */
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  .sidebar-logo .logo-text {
+    position: relative;
+    display: inline-block;
+  }
+
+  .sidebar-logo .logo-text::before {
+    content: "";
+    position: absolute;
+    z-index: 2;
+    width: 18px;
+    height: 15px;
+    left: -2px;
+    top: -10px;
+    background: linear-gradient(145deg, #f04452, #b80f2c);
+    border-radius: 3px 9px 2px 2px;
+    clip-path: polygon(0 100%, 100% 100%, 78% 0);
+    transform: rotate(-13deg);
+    pointer-events: none;
+  }
+
+  .sidebar-logo .logo-text::after {
+    content: "";
+    position: absolute;
+    z-index: 3;
+    width: 18px;
+    height: 4px;
+    left: -4px;
+    top: 1px;
+    border-radius: 5px;
+    background: #fff;
+    box-shadow: 11px -9px 0 -1px #fff;
+    transform: rotate(-13deg);
+    pointer-events: none;
+  }
+}
+
 /* Cinevo — ambiance de Noël discrète, réservée aux ordinateurs */
 @media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
   body::before,
