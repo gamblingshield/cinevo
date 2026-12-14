@@ -4771,3 +4771,36 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .tvlive-coming-icon img { animation: none; }
 }
+
+
+/* Grille compacte de 13 affiches sur la page Films (format 2:3) */
+@media (min-width: 1700px) {
+  .catalog-container {
+    max-width: none;
+    width: 100%;
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+  .discover-grid.films-poster-grid {
+    grid-template-columns: repeat(13, 117.88px);
+    justify-content: space-between;
+    column-gap: 6px;
+    row-gap: 1.4rem;
+  }
+  .films-poster-grid .poster-card {
+    width: 117.88px;
+    min-width: 117.88px;
+    max-width: 117.88px;
+  }
+  .films-poster-grid .poster-frame {
+    width: 117.88px;
+    height: 176.81px;
+    aspect-ratio: auto;
+  }
+}
+@media (min-width: 1024px) and (max-width: 1699px) {
+  .discover-grid.films-poster-grid {
+    grid-template-columns: repeat(auto-fill, minmax(117.88px, 1fr));
+    gap: 1.25rem 0.75rem;
+  }
+}
