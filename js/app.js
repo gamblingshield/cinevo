@@ -3965,8 +3965,28 @@ ON CONFLICT (email) DO NOTHING;`;
         document.getElementById('admType').value = item.type || 'film';
         syncEpisodeFields();
         document.getElementById('admYear').value = item.year || 2026;
+        const releaseInput = document.getElementById('admReleaseDate');
         const privateDate = await releaseDateRequest('GET', null, item.id);
-        if (document.getElementById('admReleaseDate')) document.getElementById('admReleaseDate').value = privateDate?.releaseDate || '';
+        let resolvedReleaseDate = privateDate?.releaseDate || '';
+        // Les anciens médias n'ont pas forcément d'identifiant TMDB : recherche par titre et année.
+        if (!resolvedReleaseDate) {
+          const tmdbKey = window.NOCTURNE_TMDB_CONFIG?.apiKey;
+          if (tmdbKey && item.title) {
+            try {
+              const mediaType = item.type === 'serie' ? 'tv' : 'movie';
+              const query = new URLSearchParams({ api_key: tmdbKey, language: 'fr-FR', query: item.title });
+              const tmdbRes = await fetch('https://api.themoviedb.org/3/search/' + mediaType + '?' + query.toString());
+              const tmdbData = await tmdbRes.json();
+              const dateField = mediaType === 'tv' ? 'first_air_date' : 'release_date';
+              const matches = tmdbData.results || [];
+              const match = matches.find((entry) => entry[dateField] && String(entry[dateField]).slice(0, 4) === String(item.year)) || matches.find((entry) => entry[dateField]);
+              resolvedReleaseDate = match?.[dateField] || '';
+            } catch (error) {
+              console.warn('Récupération TMDB de la date de sortie impossible', error);
+            }
+          }
+        }
+        if (releaseInput) releaseInput.value = resolvedReleaseDate;
         const durStr = String(item.duration || '');
         const hmMatch = durStr.match(/(\d+)\s*h\s*(\d+)?/i);
         const minMatch = durStr.match(/(\d+)\s*min/i);
