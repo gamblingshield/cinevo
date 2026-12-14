@@ -1891,9 +1891,9 @@ ON CONFLICT (email) DO NOTHING;`;
     const catalogHeroItems = getHeroItemsForRoute(state.route, catalogHeroPool, 8);
     const showToolbarControls = state.route !== 'films' && state.route !== 'series';
     appRoot.innerHTML = `
-      <div class="netflix-subbar">
+      <div class="netflix-subbar ${state.route === 'films' ? 'films-subbar' : ''}">
         <div class="netflix-subbar-left">
-          <h1 class="netflix-page-title">${subbarTitle}</h1>
+          ${state.route === 'films' ? '' : `<h1 class="netflix-page-title">${subbarTitle}</h1>`}
           ${showToolbarControls ? `
           <select class="netflix-genre-select" id="netflixGenreSelect" aria-label="Choisir un genre">
             ${genres
