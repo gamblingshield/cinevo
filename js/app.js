@@ -1770,7 +1770,7 @@ ON CONFLICT (email) DO NOTHING;`;
 
   async function fetchTvChannels() {
     try {
-      const rows = await supabaseRequest('cinevo_tv_channels?select=*&order=sort_order.asc,created_at.desc');
+      const rows = await supabaseRequest('cinevo_tv_channels?select=id,name,logo,category,sort_order,created_at&order=sort_order.asc,created_at.desc');
       return Array.isArray(rows) ? rows : [];
     } catch {
       return [];
@@ -1837,7 +1837,7 @@ ON CONFLICT (email) DO NOTHING;`;
           typeLabel: 'TV en direct',
           year: 'LIVE',
           duration: 'En direct',
-          streamUrl: ch.stream_url,
+          streamUrl: '',
           poster: ch.logo || 'assets/posters/hero-eclipse.jpg',
           backdrop: ch.logo || 'assets/posters/hero-eclipse.jpg',
           synopsis: `${ch.name} — Diffusion en direct.`
@@ -3465,7 +3465,7 @@ ON CONFLICT (email) DO NOTHING;`;
 
     async function refreshAdminTvList() {
       if (!admTvList) return;
-      const channels = await fetchTvChannels();
+      const channels = await supabaseRequest('rpc/admin_get_cinevo_tv_channels', { method: 'POST', body: '{}' }) || [];
       if (admTvCountBadge) admTvCountBadge.textContent = `${channels.length} chaîne(s)`;
       if (!channels.length) {
         admTvList.innerHTML = '<p style="font-size:0.84rem; color:var(--text-muted);">Aucune chaîne TV en direct ajoutée pour le moment.</p>';
@@ -3483,7 +3483,7 @@ ON CONFLICT (email) DO NOTHING;`;
       admTvList.querySelectorAll('[data-tv-del]').forEach((btn) => {
         btn.addEventListener('click', async () => {
           const id = btn.getAttribute('data-tv-del');
-          await supabaseRequestRaw(`cinevo_tv_channels?id=eq.${encodeURIComponent(id)}`, { method: 'DELETE' });
+          await supabaseRequestRaw(`cinevo_tv_channels?id=eq.${encodeURIComponent(id)}`, { method: 'DELETE', headers: { Prefer: 'return=minimal' } });
           refreshAdminTvList();
         });
       });
@@ -3502,6 +3502,7 @@ ON CONFLICT (email) DO NOTHING;`;
       try {
         await supabaseRequestRaw('cinevo_tv_channels', {
           method: 'POST',
+          headers: { Prefer: 'return=minimal' },
           body: JSON.stringify({
             id: `tv-${Date.now()}`,
             name,
