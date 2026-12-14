@@ -4819,3 +4819,14 @@ body {
 .netflix-subbar.films-subbar + .catalog-container {
   padding-top: 0.35rem;
 }
+
+
+/* Corrige le découpage du haut des affiches au survol sur la page Films */
+.films-poster-grid {
+  overflow: visible;
+  padding-top: 9px;
+  margin-top: -9px;
+}
+.films-poster-grid .poster-card { position: relative; z-index: 0; }
+.films-poster-grid .poster-card:hover { z-index: 3; }
+.films-poster-grid .poster-card:hover .poster-frame { transform: translateY(0); }
