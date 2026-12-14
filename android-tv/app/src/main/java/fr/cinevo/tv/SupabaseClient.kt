@@ -43,7 +43,8 @@ data class TvUserSession(
     val plan: String,
     val isUltra: Boolean,
     val accessToken: String = "",
-    val avatarId: String = "avatar-m1"
+    val avatarId: String = "avatar-m1",
+    val deviceToken: String = ""
 ) {
     val isTvAllowed: Boolean get() = plan.equals("ultra", ignoreCase = true) || plan.equals("premium", ignoreCase = true)
 }
@@ -152,26 +153,20 @@ object SupabaseClient {
         withContext(Dispatchers.IO) {
             val cleanEmail = email.trim().lowercase()
             var accessToken = ""
-            val authOk = if (cleanEmail == "premium@cinevo.fr" && password == "cinevo2026") {
-                true
-            } else {
-                val authBody = JSONObject().put("email", cleanEmail).put("password", password).toString()
-                val res = request("POST", "$baseUrl/auth/v1/token?grant_type=password", authBody)
-                if (res.first in 200..299) {
-                    accessToken = runCatching { JSONObject(res.second).optString("access_token", "") }.getOrDefault("")
-                    true
-                } else {
-                    false
-                }
+            val authBody = JSONObject().put("email", cleanEmail).put("password", password).toString()
+            val authRes = request("POST", "$baseUrl/auth/v1/token?grant_type=password", authBody)
+            val authOk = authRes.first in 200..299
+            if (authOk) {
+                accessToken = runCatching { JSONObject(authRes.second).optString("access_token", "") }.getOrDefault("")
             }
             if (!authOk) {
                 return@withContext Result.failure(IllegalArgumentException("Identifiants incorrects."))
             }
 
             val encoded = URLEncoder.encode(cleanEmail, "UTF-8")
-            val memberRes = request("GET", "$baseUrl/rest/v1/cinevo_members?email=eq.$encoded&select=email,name,plan,role", null)
+            val memberRes = request("GET", "$baseUrl/rest/v1/cinevo_members?email=eq.$encoded&select=email,name,plan,role", null, accessToken)
             var name = cleanEmail.substringBefore("@")
-            var plan = if (cleanEmail == "premium@cinevo.fr") "ultra" else "free"
+            var plan = "free"
 
             if (memberRes.first in 200..299) {
                 val arr = JSONArray(memberRes.second)
@@ -181,6 +176,7 @@ object SupabaseClient {
                     plan = obj.optString("plan", plan)
                 }
             }
+            if (accessToken.isBlank()) return@withContext Result.failure(IllegalArgumentException("Session Cinevo invalide."))
             Result.success(TvUserSession(cleanEmail, name, plan, plan == "ultra", accessToken = accessToken))
         }
 
@@ -211,7 +207,9 @@ object SupabaseClient {
         if (email.isBlank()) return@withContext null
         val name = obj.optString("name", email.substringBefore("@"))
         val plan = obj.optString("plan", "free")
-        TvUserSession(email = email, name = name, plan = plan, isUltra = plan.equals("ultra", true))
+        val deviceToken = obj.optString("device_token", "")
+        if (deviceToken.isBlank()) return@withContext null
+        TvUserSession(email = email, name = name, plan = plan, isUltra = plan.equals("ultra", true), deviceToken = deviceToken)
     }
 
     suspend fun measureNetworkStatus(): Pair<Boolean, Long> = withContext(Dispatchers.IO) {
@@ -436,30 +434,18 @@ object SupabaseClient {
     }
 
     suspend fun fetchCatalog(): List<TvCatalogItem> = withContext(Dispatchers.IO) {
-        val res = request("GET", "$baseUrl/rest/v1/cinevo_catalog?select=*&order=created_at.desc", null)
+        val columns = "id,title,type,typeLabel,year,duration,rating,quality,genres,director,cast,poster,backdrop,synopsis,clicks"
+        val res = request("GET", "$baseUrl/rest/v1/cinevo_catalog?select=$columns&order=created_at.desc", null)
         if (res.first !in 200..299) return@withContext emptyList()
         val arr = JSONArray(res.second)
         val raw = buildList {
             for (i in 0 until arr.length()) {
                 val o = arr.getJSONObject(i)
-                val rawStream = o.optString("streamUrl").trim()
-                if (rawStream.isBlank() || rawStream.startsWith("view-source:")) continue
-                var s720 = ""
-                var s1080 = ""
-                var s4k = ""
-                var resolvedDefault = rawStream
-                var isJsonMap = false
-                if (rawStream.startsWith("{")) {
-                    isJsonMap = true
-                    runCatching {
-                        val obj = JSONObject(rawStream)
-                        s720 = obj.optString("720p", "").trim()
-                        s1080 = obj.optString("1080p", "").trim()
-                        s4k = obj.optString("4k", "").trim()
-                        resolvedDefault = s4k.ifBlank { s1080 }.ifBlank { s720 }
-                    }
-                }
-                if (resolvedDefault.isBlank()) continue
+                val s720 = ""
+                val s1080 = ""
+                val s4k = ""
+                val resolvedDefault = ""
+                val isJsonMap = false
                 val typeLabel = o.optString("typeLabel", "Film • Cinevo")
                 val platform = typeLabel.substringAfter("•", "").trim().ifEmpty { "Cinevo Original" }
                 val genresArr = o.optJSONArray("genres")
@@ -499,7 +485,7 @@ object SupabaseClient {
                         posterUrl = poster,
                         backdropUrl = backdrop,
                         synopsis = o.optString("synopsis"),
-                        streamUrl = resolvedDefault,
+                        streamUrl = "",
                         trailerUrl = o.optString("trailerUrl", ""),
                         stream720 = s720,
                         stream1080 = s1080,
@@ -520,6 +506,14 @@ object SupabaseClient {
                 }
             } ?: group.first()
         }
+    }
+
+    suspend fun fetchStream(mediaId: String, bearerToken: String, quality: String = "AUTO"): String? = withContext(Dispatchers.IO) {
+        if (mediaId.isBlank() || bearerToken.isBlank()) return@withContext null
+        val body = JSONObject().put("media_id", mediaId).put("quality", quality).toString()
+        val res = request("POST", "$baseUrl/functions/v1/cinevo-stream", body, bearerToken)
+        if (res.first !in 200..299) return@withContext null
+        runCatching { JSONObject(res.second).optString("selected_url").takeIf { it.startsWith("http") } }.getOrNull()
     }
 
     suspend fun findTmdbTrailerEmbed(title: String, type: String): String? = withContext(Dispatchers.IO) {
