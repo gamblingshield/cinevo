@@ -24,6 +24,29 @@
   }
 
   const CATALOG = [...loadCustomCatalog(), ...(window.NOCTURNE_CATALOG || [])];
+  let releaseOrderIds = [];
+  async function releaseDateRequest(method, payload, id) {
+    const sb = getSupabaseConfig(); if (!sb) return null;
+    const headers = { apikey: sb.key, 'Content-Type': 'application/json' };
+    if (state.user?.accessToken) headers.Authorization = 'Bearer ' + state.user.accessToken;
+    try {
+      const base = sb.url + '/functions/v1/cinevo-release-dates';
+      const url = method === 'GET' ? base + '?id=' + encodeURIComponent(id) : base;
+      const res = await fetch(url, { method, headers, ...(payload ? { body: JSON.stringify(payload) } : {}) });
+      const data = await res.json().catch(() => ({})); return res.ok ? data : null;
+    } catch { return null; }
+  }
+  async function syncReleaseOrder() {
+    const sb = getSupabaseConfig(); if (!sb) return;
+    try {
+      const res = await fetch(sb.url + '/functions/v1/cinevo-release-dates?action=order', { headers: { apikey: sb.key } });
+      if (!res.ok) return; const data = await res.json();
+      if (Array.isArray(data.ids)) { releaseOrderIds = data.ids; CATALOG.sort((a,b) => {
+        const ai = releaseOrderIds.indexOf(a.id), bi = releaseOrderIds.indexOf(b.id);
+        return (ai < 0 ? 999999 : ai) - (bi < 0 ? 999999 : bi);
+      }); if (['decouverte','films','series'].includes(state.route)) renderPage(); }
+    } catch { /* classement facultatif */ }
+  }
 
   function getSupabaseConfig() {
     const cfg = window.NOCTURNE_DB_CONFIG || {};
@@ -3032,6 +3055,11 @@ ON CONFLICT (email) DO NOTHING;`;
                 <input class="form-input" id="admYear" type="number" value="2026" min="1950" max="2030" required />
               </div>
               <div class="form-group">
+                <label class="form-label" for="admReleaseDate">Date de sortie (privée)</label>
+                <input class="form-input" id="admReleaseDate" type="date" />
+                <small style="color:var(--text-muted);font-size:.72rem;">Visible uniquement dans Studio Admin. Préremplie depuis TMDB.</small>
+              </div>
+              <div class="form-group">
                 <label class="form-label" for="admDurationHours">Durée (Heures &amp; Minutes)</label>
                 <div style="display:flex; gap:0.45rem; align-items:center;">
                   <input class="form-input" id="admDurationHours" type="number" min="0" max="24" value="2" aria-label="Heures" style="width:76px;" required />
@@ -3612,6 +3640,7 @@ ON CONFLICT (email) DO NOTHING;`;
               tmdbId: h.id,
               title: h.title || h.name,
               year: (h.release_date || h.first_air_date || '2025').slice(0, 4),
+              releaseDate: h.release_date || h.first_air_date || '',
               poster: h.poster_path ? `https://image.tmdb.org/t/p/w780${h.poster_path}` : 'assets/posters/hero-eclipse.jpg',
               backdrop: h.backdrop_path ? `https://image.tmdb.org/t/p/w1280${h.backdrop_path}` : (h.poster_path ? `https://image.tmdb.org/t/p/w780${h.poster_path}` : 'assets/posters/hero-eclipse.jpg'),
               type: h.media_type === 'tv' ? 'serie' : 'film',
@@ -3641,6 +3670,7 @@ ON CONFLICT (email) DO NOTHING;`;
               document.getElementById('admType').value = info.type;
               document.getElementById('admType').dispatchEvent(new Event('change'));
               document.getElementById('admYear').value = info.year;
+              if (document.getElementById('admReleaseDate')) document.getElementById('admReleaseDate').value = info.releaseDate || '';
               document.getElementById('admGenre').value = info.genre;
               if (document.getElementById('admDurationHours')) document.getElementById('admDurationHours').value = info.type === 'serie' ? 0 : 2;
               if (document.getElementById('admDurationMinutes')) document.getElementById('admDurationMinutes').value = info.type === 'serie' ? 45 : 5;
@@ -3811,6 +3841,7 @@ ON CONFLICT (email) DO NOTHING;`;
           episodes: type === 'serie' && updatedEpisodes.length ? updatedEpisodes : existingItem?.episodes,
           synopsis: document.getElementById('admSynopsis').value.trim()
         };
+        const privateReleaseDate = document.getElementById('admReleaseDate')?.value || '';
         if (existingIdx >= 0) customItems[existingIdx] = updatedItem;
         else customItems.unshift(updatedItem);
         saveCustomCatalog(customItems);
@@ -3829,6 +3860,9 @@ ON CONFLICT (email) DO NOTHING;`;
           if (ki >= 0) CATALOG[ki] = updatedItem;
           await supabaseCatalogWrite('cinevo_catalog', 'POST', { ...supabasePatch, id: freshId });
         }
+        const privateDateSaved = await releaseDateRequest('POST', { id: updatedItem.id, releaseDate: privateReleaseDate });
+        if (!privateDateSaved) alert("Le média a été enregistré, mais sa date privée n'a pas pu être sauvegardée. Vérifie ta connexion administrateur.");
+        await syncReleaseOrder();
         editingItemId = null;
         document.getElementById('admSuccessMsg').hidden = false;
         renderAdminPage();
@@ -3881,11 +3915,17 @@ ON CONFLICT (email) DO NOTHING;`;
         ...(episodeObj ? { episodes: [episodeObj] } : {}),
         synopsis: document.getElementById('admSynopsis').value.trim()
       };
+      const privateReleaseDate = document.getElementById('admReleaseDate')?.value || '';
       const updatedCustom = [newItem, ...customItems];
       saveCustomCatalog(updatedCustom);
       CATALOG.unshift(newItem);
       const { streamBackup: _omitBackup, streamUrlVo: _omitVo, ...supabaseItem } = newItem;
       const postRes = await supabaseCatalogWrite('cinevo_catalog', 'POST', supabaseItem);
+      if (postRes) {
+        const privateDateSaved = await releaseDateRequest('POST', { id: newItem.id, releaseDate: privateReleaseDate });
+        if (!privateDateSaved) alert("Le média est ajouté, mais la date privée n'a pas pu être sauvegardée. Vérifie ta connexion administrateur.");
+        await syncReleaseOrder();
+      }
       if (!postRes) {
         alert('Erreur lors de la publication sur Supabase. Vérifiez vos droits d’écriture.');
         return;
@@ -3913,7 +3953,7 @@ ON CONFLICT (email) DO NOTHING;`;
     });
 
     appRoot.querySelectorAll('[data-adm-edit]').forEach((btn) => {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', async () => {
         const id = btn.getAttribute('data-adm-edit');
         const item = customItems.find((c) => c.id === id);
         if (!item) return;
@@ -3922,6 +3962,8 @@ ON CONFLICT (email) DO NOTHING;`;
         document.getElementById('admType').value = item.type || 'film';
         syncEpisodeFields();
         document.getElementById('admYear').value = item.year || 2026;
+        const privateDate = await releaseDateRequest('GET', null, item.id);
+        if (document.getElementById('admReleaseDate')) document.getElementById('admReleaseDate').value = privateDate?.releaseDate || '';
         const durStr = String(item.duration || '');
         const hmMatch = durStr.match(/(\d+)\s*h\s*(\d+)?/i);
         const minMatch = durStr.match(/(\d+)\s*min/i);
@@ -6334,6 +6376,7 @@ ON CONFLICT (email) DO NOTHING;`;
     }
   }
   syncCatalogFromSupabase();
+  syncReleaseOrder();
   syncBannersFromSupabase();
   startCatalogRealtime();
   syncMembersFromSupabase();
