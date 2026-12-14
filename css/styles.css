@@ -3759,12 +3759,22 @@ body {
   display: flex;
   align-items: center;
   gap: 0.55rem;
-  width: 100%;
+  width: 38px;
   max-width: 420px;
-  background: #13161f;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  height: 38px;
+  padding: 0;
+  overflow: hidden;
+  background: transparent;
+  border: 1px solid transparent;
   border-radius: 999px;
+  transition: width 0.3s ease, padding 0.3s ease, background-color 0.25s ease, border-color 0.25s ease;
+}
+
+.lunew-search.open {
+  width: clamp(220px, 24vw, 310px);
   padding: 0.35rem 0.85rem;
+  background: #13161f;
+  border-color: rgba(255, 255, 255, 0.18);
 }
 
 .lunew-search:focus-within {
@@ -3774,8 +3784,9 @@ body {
 
 .lunew-search .netflix-search-trigger {
   position: static;
-  width: auto;
-  height: auto;
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
   border: none;
   background: transparent;
   color: #8a92a6;
@@ -3783,14 +3794,25 @@ body {
 }
 
 .lunew-search .netflix-search-input {
-  width: 100% !important;
-  opacity: 1 !important;
-  pointer-events: auto !important;
-  padding: 0.22rem 0 !important;
-  background: transparent !important;
-  border: none !important;
-  color: #f5f7fa !important;
+  flex: 0 0 0;
+  width: 0;
+  min-width: 0;
+  opacity: 0;
+  pointer-events: none;
+  padding: 0;
+  background: transparent;
+  border: none;
+  color: #f5f7fa;
   font-size: 0.88rem;
+  transition: opacity 0.2s ease;
+}
+
+.lunew-search.open .netflix-search-input {
+  flex: 1 1 auto;
+  width: auto;
+  opacity: 1;
+  pointer-events: auto;
+  padding: 0.22rem 0;
 }
 
 /* Main Content & Footer offset for Desktop Sidebar */
