@@ -3759,60 +3759,42 @@ body {
   display: flex;
   align-items: center;
   gap: 0.55rem;
-  width: 42px;
-  min-width: 42px;
+  width: 38px;
   max-width: 420px;
-  height: 42px;
+  height: 38px;
   padding: 0;
   overflow: hidden;
-  cursor: pointer;
-  background: rgba(255, 255, 255, 0.055);
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: transparent;
+  border: 1px solid transparent;
   border-radius: 999px;
-  transition: width 0.3s ease, min-width 0.3s ease, padding 0.3s ease, background-color 0.25s ease, border-color 0.25s ease;
+  transition: width 0.3s ease, padding 0.3s ease, background-color 0.25s ease, border-color 0.25s ease;
 }
 
 .lunew-search.open {
   width: clamp(220px, 24vw, 310px);
-  min-width: min(220px, calc(100vw - 120px));
-  padding: 0.25rem 0.55rem;
+  padding: 0.35rem 0.85rem;
   background: #13161f;
-  border-color: rgba(255, 255, 255, 0.3);
+  border-color: rgba(255, 255, 255, 0.18);
 }
 
 .lunew-search:focus-within {
-  border-color: rgba(255, 255, 255, 0.4);
+  border-color: rgba(255, 255, 255, 0.24);
   background: #181c28;
 }
 
 .lunew-search .netflix-search-trigger {
-  position: relative;
-  z-index: 1;
-  display: inline-flex;
-  flex: 0 0 40px;
-  width: 40px;
-  min-width: 40px;
-  height: 40px;
-  align-items: center;
-  justify-content: center;
+  position: static;
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
   border: none;
   background: transparent;
-  color: #ffffff;
+  color: #8a92a6;
   padding: 0;
-  opacity: 1;
-  visibility: visible;
-  pointer-events: auto;
-  cursor: pointer;
-}
-
-.lunew-search .netflix-search-trigger svg {
-  display: block;
-  width: 19px;
-  height: 19px;
 }
 
 .lunew-search .netflix-search-input {
-  flex: 0 1 0;
+  flex: 0 0 0;
   width: 0;
   min-width: 0;
   opacity: 0;
