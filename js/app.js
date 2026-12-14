@@ -1826,6 +1826,7 @@ ON CONFLICT (email) DO NOTHING;`;
     }).sort((a, b) => {
       if (state.discoverSort === 'alpha') return a.title.localeCompare(b.title, 'fr');
       if (state.discoverSort === 'rating') return (a.top10Rank || 99) - (b.top10Rank || 99);
+      if (state.route === 'films') return a.year - b.year || a.title.localeCompare(b.title, 'fr');
       return b.year - a.year || Number(b.isNew) - Number(a.isNew);
     });
 
