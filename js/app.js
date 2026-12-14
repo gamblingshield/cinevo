@@ -1704,9 +1704,8 @@ ON CONFLICT (email) DO NOTHING;`;
             ${favActive ? '♥' : '♡'}
           </button>
           <div class="poster-hover-overlay">
-            <button class="btn btn-primary btn-sm btn-block" data-quick-watch="${item.id}">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
-              Regarder
+            <button type="button" class="poster-play-btn" data-quick-watch="${item.id}" aria-label="Regarder ${escapeHtml(item.title)}" title="Regarder">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
             </button>
           </div>
         </div>
