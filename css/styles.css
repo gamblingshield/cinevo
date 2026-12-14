@@ -4600,3 +4600,124 @@ body {
     padding-bottom: 4.5rem;
   }
 }
+
+
+/* Cinevo — aperçu premium de la rubrique TV en direct */
+.tvlive-coming {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  width: 100%;
+  max-width: 900px;
+  min-height: 390px;
+  margin: 1.1rem auto 3rem;
+  padding: clamp(2.2rem, 6vw, 4.2rem) clamp(1.25rem, 5vw, 3.5rem);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  border: 1px solid rgba(229, 9, 20, .28);
+  border-radius: 22px;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(229, 9, 20, .17), transparent 55%),
+    linear-gradient(145deg, #151017 0%, #0b0c12 48%, #08090d 100%);
+  box-shadow: 0 24px 70px rgba(0,0,0,.32), inset 0 1px 0 rgba(255,255,255,.045);
+}
+.tvlive-coming::before,
+.tvlive-coming::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  width: 260px;
+  height: 260px;
+  border: 1px solid rgba(229,9,20,.12);
+  border-radius: 50%;
+  pointer-events: none;
+}
+.tvlive-coming::before { top: -175px; left: -90px; box-shadow: 0 0 0 28px rgba(229,9,20,.025), 0 0 0 58px rgba(229,9,20,.02); }
+.tvlive-coming::after { right: -170px; bottom: -195px; }
+.tvlive-coming-glow {
+  position: absolute;
+  z-index: -1;
+  top: 5%;
+  left: 50%;
+  width: 240px;
+  height: 160px;
+  transform: translateX(-50%);
+  background: rgba(229,9,20,.17);
+  filter: blur(75px);
+  animation: tvliveGlow 5s ease-in-out infinite alternate;
+}
+.tvlive-coming-icon {
+  width: 82px;
+  height: 82px;
+  margin-bottom: 1.5rem;
+  display: grid;
+  place-items: center;
+  border-radius: 23px;
+  background: linear-gradient(145deg, rgba(229,9,20,.2), rgba(229,9,20,.055));
+  border: 1px solid rgba(255,90,100,.32);
+  box-shadow: 0 12px 38px rgba(229,9,20,.16), inset 0 1px 0 rgba(255,255,255,.08);
+  animation: tvliveFloat 4s ease-in-out infinite;
+}
+.tvlive-coming-icon svg { width: 43px; height: 43px; fill: none; stroke: #ff5964; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.tvlive-coming-icon svg path:last-child { fill: #ff5964; stroke: none; }
+.tvlive-coming-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: .55rem;
+  color: #ff7b83;
+  font-size: .68rem;
+  font-weight: 800;
+  letter-spacing: .16em;
+  line-height: 1.5;
+}
+.tvlive-coming-kicker span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #e50914;
+  box-shadow: 0 0 12px rgba(229,9,20,.9);
+  animation: tvlivePulse 1.8s ease-in-out infinite;
+}
+.tvlive-coming h2 {
+  margin: .9rem 0 .7rem;
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: clamp(1.65rem, 4vw, 2.65rem);
+  font-weight: 850;
+  letter-spacing: -.045em;
+  line-height: 1.12;
+}
+.tvlive-coming h2 em { color: #ff424e; font-style: normal; }
+.tvlive-coming p {
+  max-width: 570px;
+  margin: 0;
+  color: #aeb3c1;
+  font-size: .94rem;
+  line-height: 1.75;
+}
+.tvlive-coming-footer {
+  display: flex;
+  align-items: center;
+  gap: .85rem;
+  margin-top: 2rem;
+  color: #777f91;
+  font-size: .72rem;
+  font-weight: 600;
+  letter-spacing: .04em;
+}
+.tvlive-coming-line { width: 34px; height: 1px; background: linear-gradient(90deg, transparent, rgba(229,9,20,.65)); }
+.tvlive-coming-line:last-child { transform: rotate(180deg); }
+@keyframes tvliveFloat { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
+@keyframes tvlivePulse { 0%,100% { opacity: 1; box-shadow: 0 0 12px rgba(229,9,20,.9); } 50% { opacity: .45; box-shadow: 0 0 3px rgba(229,9,20,.35); } }
+@keyframes tvliveGlow { from { opacity: .65; transform: translateX(-50%) scale(.88); } to { opacity: 1; transform: translateX(-50%) scale(1.12); } }
+@media (prefers-reduced-motion: reduce) {
+  .tvlive-coming-icon, .tvlive-coming-glow, .tvlive-coming-kicker span { animation: none; }
+}
+@media (max-width: 600px) {
+  .tvlive-coming { min-height: 350px; margin-top: .5rem; border-radius: 17px; }
+  .tvlive-coming p { font-size: .87rem; }
+  .tvlive-coming-kicker { font-size: .59rem; letter-spacing: .11em; }
+}
