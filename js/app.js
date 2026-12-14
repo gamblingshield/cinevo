@@ -1847,8 +1847,10 @@ ON CONFLICT (email) DO NOTHING;`;
       if (state.discoverPlatform !== 'Toutes' && getItemPlatform(item).toLowerCase() !== state.discoverPlatform.toLowerCase()) return false;
       return true;
     }).sort((a, b) => {
-      // La page Films affiche toutes les années présentes dans le catalogue, de la plus récente à la plus ancienne.
-      if (state.route === 'films') {
+      // Le classement chronologique utilise les dates privées renvoyées sous forme d'identifiants uniquement.
+      if (state.route === 'films' || state.route === 'series' || state.discoverSort === 'recent') {
+        const ai = releaseOrderIds.indexOf(a.id), bi = releaseOrderIds.indexOf(b.id);
+        if (ai >= 0 || bi >= 0) return (ai < 0 ? 999999 : ai) - (bi < 0 ? 999999 : bi);
         const yearA = Number.parseInt(a.year, 10) || 0;
         const yearB = Number.parseInt(b.year, 10) || 0;
         return yearB - yearA || a.title.localeCompare(b.title, 'fr');
