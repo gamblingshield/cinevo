@@ -4985,25 +4985,29 @@ body {
 }
 
 
-/* Petit bonnet de Noël sur le logo Cinevo — PC uniquement */
+/* Bonnet de Noël et léger scintillement du logo — PC uniquement */
 @media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
   .sidebar-logo .logo-text {
     position: relative;
     display: inline-block;
+    isolation: isolate;
   }
 
   .sidebar-logo .logo-text::before {
     content: "";
     position: absolute;
     z-index: 2;
-    width: 18px;
-    height: 15px;
-    left: -2px;
-    top: -10px;
-    background: linear-gradient(145deg, #f04452, #b80f2c);
-    border-radius: 3px 9px 2px 2px;
-    clip-path: polygon(0 100%, 100% 100%, 78% 0);
+    width: 19px;
+    height: 17px;
+    left: -3px;
+    top: -13px;
+    background: linear-gradient(145deg, #ff6873 0%, #e50935 52%, #a90b27 100%);
+    border-radius: 5px 10px 3px 3px;
+    clip-path: polygon(4% 100%, 100% 100%, 78% 0);
     transform: rotate(-13deg);
+    transform-origin: 80% 100%;
+    filter: drop-shadow(0 2px 4px rgba(229, 9, 53, .42));
+    animation: cinevo-santa-bob 3.4s ease-in-out infinite;
     pointer-events: none;
   }
 
@@ -5011,15 +5015,36 @@ body {
     content: "";
     position: absolute;
     z-index: 3;
-    width: 18px;
-    height: 4px;
-    left: -4px;
-    top: 1px;
-    border-radius: 5px;
-    background: #fff;
-    box-shadow: 11px -9px 0 -1px #fff;
+    width: 19px;
+    height: 5px;
+    left: -5px;
+    top: -1px;
+    border-radius: 6px;
+    background: linear-gradient(180deg, #fff 0%, #e8edf5 100%);
+    box-shadow: 12px -10px 0 -1px #fff, 0 1px 5px rgba(255,255,255,.55);
     transform: rotate(-13deg);
     pointer-events: none;
+  }
+
+  .sidebar-logo:hover .logo-text {
+    animation: cinevo-logo-twinkle 1.8s ease-in-out infinite;
+  }
+}
+
+@keyframes cinevo-santa-bob {
+  0%, 100% { transform: rotate(-13deg) translateY(0); }
+  50% { transform: rotate(-9deg) translateY(-2px); }
+}
+
+@keyframes cinevo-logo-twinkle {
+  0%, 100% { filter: drop-shadow(0 0 0 rgba(255,255,255,0)); }
+  50% { filter: drop-shadow(0 0 7px rgba(255,255,255,.32)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-logo .logo-text::before,
+  .sidebar-logo:hover .logo-text {
+    animation: none !important;
   }
 }
 
