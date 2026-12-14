@@ -1,4 +1,4 @@
-name: Build Cinevo Android TV APK
+name: Build Cinevo Android TV validation APK
 
 on:
   push:
@@ -9,8 +9,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
-  actions: write
+  contents: read
 
 jobs:
   build:
@@ -21,35 +20,15 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
-      - name: Ensure Permanent Signing Keystore
-        run: |
-          if [ ! -f android-tv/app/cinevo-signing.jks ]; then
-            keytool -genkeypair -v -keystore android-tv/app/cinevo-signing.jks -storetype PKCS12 -keyalg RSA -keysize 2048 -validity 10000 -alias cinevotv -storepass cinevo2026tv -keypass cinevo2026tv -dname "CN=Cinevo TV, O=Cinevo, C=FR"
-            git config user.name "github-actions[bot]"
-            git config user.email "github-actions[bot]@users.noreply.github.com"
-            git add android-tv/app/cinevo-signing.jks
-            git commit -m "Add permanent Cinevo TV signing keystore [skip ci]"
-            git push origin HEAD:main
-          fi
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
-      - name: Build Debug APK
+      - name: Build validation APK (debug signature only)
         working-directory: android-tv
         run: gradle assembleDebug --no-daemon
-      - name: Copy APK
-        run: cp android-tv/app/build/outputs/apk/debug/app-debug.apk CinevoTV-debug.apk
-      - name: Publish Release APK
-        uses: softprops/action-gh-release@v2
+      - name: Upload validation APK
+        uses: actions/upload-artifact@v4
         with:
-          tag_name: tv-latest
-          name: Cinevo Android TV APK
-          files: CinevoTV-debug.apk
-          prerelease: false
-          make_latest: true
-      - name: Cleanup Old Workflow Runs
-        if: success()
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          gh run list --repo "${{ github.repository }}" --workflow build-tv-apk.yml --json databaseId --jq '.[1:].[].databaseId' | xargs -r -n1 -I{} gh api -X DELETE "/repos/${{ github.repository }}/actions/runs/{}" || true
+          name: cinevo-tv-validation-apk
+          path: android-tv/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 7
