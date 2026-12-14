@@ -308,71 +308,17 @@ footer {
   gap: 0.5rem;
 }
 
-/* Logo Cinevo vertical — dimensions précises, PC uniquement */
+/* Dimensions du logo réservées à la version PC */
 @media (min-width: 1024px) {
   .sidebar-logo {
     width: 207px;
-    height: auto;
-    min-height: 0;
+    height: 35.34px;
     max-width: 100%;
-    display: flex;
-    align-items: flex-start;
     justify-content: flex-start;
-    overflow: visible;
-  }
-
-  .sidebar-logo .cinevo-logo-stack {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 2px;
-    overflow: visible;
-  }
-
-  .sidebar-logo .cinevo-logo-mark {
-    position: relative;
-    display: block;
-    width: 29.22px;
-    height: 26.53px;
-    flex: 0 0 26.53px;
-    overflow: visible;
-  }
-
-  .sidebar-logo .cinevo-real-logo {
-    position: absolute;
-    left: 1.61px;
-    top: 0.265px;
-    display: block;
-    width: 26px;
-    height: 26px;
-    object-fit: contain;
-  }
-
-  .sidebar-logo .cinevo-santa-hat {
-    position: absolute;
-    z-index: 3;
-    left: 0;
-    top: 0;
-    display: block;
-    width: 29.22px;
-    height: 26.53px;
-    overflow: visible;
-    pointer-events: none;
-    filter: drop-shadow(0 1px 2px rgba(0,0,0,.32));
-    transform-origin: 78% 88%;
-    animation: cinevo-santa-bob 3s ease-in-out infinite;
   }
 
   .sidebar-logo .logo-text {
-    display: block;
-    box-sizing: border-box;
-    width: 67.95px;
-    height: 27.34px;
-    line-height: 27.34px;
     white-space: nowrap;
-    overflow: visible;
-    font-size: 1.45rem;
-    letter-spacing: 0.02em;
   }
 }
 
@@ -5039,20 +4985,66 @@ body {
 }
 
 
-/* Animation légère du bonnet de Noël sur le pictogramme */
+/* Bonnet SVG posé sur le C du logo — PC uniquement */
 @media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  .sidebar-logo .logo-text {
+    position: relative;
+    display: inline-block;
+    isolation: isolate;
+    animation: cinevo-christmas-glow 3s ease-in-out infinite;
+  }
+
   .sidebar-logo .cinevo-santa-hat {
+    position: absolute;
+    z-index: 8;
+    width: 31px;
+    height: 26px;
+    left: -8px;
+    top: -15px;
+    overflow: visible;
+    pointer-events: none;
+    transform: rotate(-7deg);
+    transform-origin: 75% 90%;
+    filter: drop-shadow(0 2px 2px rgba(0,0,0,.38));
     animation: cinevo-santa-bob 3s ease-in-out infinite;
+  }
+
+  .sidebar-logo .santa-hat-red {
+    fill: #ed183d;
+    stroke: #b90d2e;
+    stroke-width: .45;
+    stroke-linejoin: round;
+  }
+
+  .sidebar-logo .santa-hat-trim {
+    fill: #fff;
+    stroke: #e7eaf0;
+    stroke-width: .55;
+    stroke-linejoin: round;
+  }
+
+  .sidebar-logo .santa-hat-pom {
+    fill: #fff;
+    stroke: #e7eaf0;
+    stroke-width: .5;
   }
 }
 
 @keyframes cinevo-santa-bob {
-  0%, 100% { transform: rotate(-2deg) translateY(0); }
-  50% { transform: rotate(1deg) translateY(-1px); }
+  0%, 100% { transform: rotate(-7deg) translateY(0); }
+  50% { transform: rotate(-3deg) translateY(-1.5px); }
+}
+
+@keyframes cinevo-christmas-glow {
+  0%, 100% { filter: drop-shadow(0 0 0 rgba(255,255,255,0)); }
+  50% { filter: drop-shadow(0 0 6px rgba(255,255,255,.38)); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sidebar-logo .cinevo-santa-hat { animation: none !important; }
+  .sidebar-logo .logo-text,
+  .sidebar-logo .cinevo-santa-hat {
+    animation: none !important;
+  }
 }
 
 /* Cinevo — ambiance de Noël discrète, réservée aux ordinateurs */
