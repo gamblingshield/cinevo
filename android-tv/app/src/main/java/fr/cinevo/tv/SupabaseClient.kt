@@ -196,25 +196,22 @@ object SupabaseClient {
     }
 
     suspend fun registerTvLinkCode(code: String): Boolean = withContext(Dispatchers.IO) {
-        val body = JSONObject()
-            .put("code", code)
-            .put("verified", false)
-            .toString()
-        val res = request("POST", "$baseUrl/rest/v1/cinevo_tv_codes", body)
+        val body = JSONObject().put("action", "register").put("code", code).toString()
+        val res = request("POST", "$baseUrl/functions/v1/cinevo-tv-pairing", body)
         res.first in 200..299
     }
 
     suspend fun pollTvLinkCode(code: String): TvUserSession? = withContext(Dispatchers.IO) {
-        val res = request("GET", "$baseUrl/rest/v1/cinevo_tv_codes?code=eq.$code&verified=eq.true&select=email,name,plan", null)
+        val body = JSONObject().put("action", "poll").put("code", code).toString()
+        val res = request("POST", "$baseUrl/functions/v1/cinevo-tv-pairing", body)
         if (res.first !in 200..299) return@withContext null
-        val arr = JSONArray(res.second)
-        if (arr.length() == 0) return@withContext null
-        val obj = arr.getJSONObject(0)
+        val obj = runCatching { JSONObject(res.second) }.getOrNull() ?: return@withContext null
+        if (obj.optBoolean("pending", true)) return@withContext null
         val email = obj.optString("email", "").trim().lowercase()
         if (email.isBlank()) return@withContext null
         val name = obj.optString("name", email.substringBefore("@"))
         val plan = obj.optString("plan", "free")
-        TvUserSession(email = email, name = name, plan = plan, isUltra = plan == "ultra")
+        TvUserSession(email = email, name = name, plan = plan, isUltra = plan.equals("ultra", true))
     }
 
     suspend fun measureNetworkStatus(): Pair<Boolean, Long> = withContext(Dispatchers.IO) {
