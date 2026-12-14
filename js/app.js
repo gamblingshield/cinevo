@@ -4429,18 +4429,19 @@ ON CONFLICT (email) DO NOTHING;`;
       }
       statusEl.style.color = '#ffd984';
       statusEl.textContent = 'Connexion du téléviseur en cours…';
-      const res = await supabaseRequest('cinevo_tv_codes', {
-        method: 'POST',
-        headers: { Prefer: 'resolution=merge-duplicates,return=representation' },
-        body: JSON.stringify({
-          code: cleanCode,
-          email: state.user.email,
-          name: state.user.name || state.user.email.split('@')[0],
-          plan: state.user.plan || 'ultra',
-          verified: true
-        })
-      });
-      if (Array.isArray(res) && res.length > 0) {
+      const sb = getSupabaseConfig();
+      let pairingResult = null;
+      if (sb) {
+        try {
+          const response = await fetch(`${sb.url}/functions/v1/cinevo-tv-pairing`, {
+            method: 'POST',
+            headers: { apikey: sb.key, Authorization: `Bearer ${sb.key}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'verify', code: cleanCode, email: state.user.email })
+          });
+          pairingResult = response.ok ? await response.json() : null;
+        } catch { pairingResult = null; }
+      }
+      if (pairingResult?.ok) {
         statusEl.style.color = '#7ce8a6';
         statusEl.textContent = `Téléviseur connecté avec succès (${cleanCode}) ✓ Regardez votre écran TV.`;
       } else {
