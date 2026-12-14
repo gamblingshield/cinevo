@@ -4734,3 +4734,28 @@ body {
   object-fit: contain;
   filter: drop-shadow(0 5px 15px rgba(229, 9, 20, .32));
 }
+
+
+/* Logo Cinevo agrandi : suppression du petit cadre autour du logo */
+.tvlive-coming-icon {
+  width: 142px;
+  height: 142px;
+  padding: 0;
+  margin-bottom: 1.25rem;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.tvlive-coming-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 8px 24px rgba(229, 9, 20, .34));
+}
+@media (max-width: 600px) {
+  .tvlive-coming-icon {
+    width: 124px;
+    height: 124px;
+  }
+}
