@@ -305,19 +305,21 @@ footer {
   justify-self: start;
   display: inline-flex;
   align-items: center;
-  justify-content: flex-start;
-  width: 207px;
-  height: 35.34px;
-  max-width: 100%;
   gap: 0.5rem;
 }
 
-.brand-logo .logo-text {
-  display: inline-flex;
-  align-items: center;
-  width: 100%;
-  height: 100%;
-  white-space: nowrap;
+/* Dimensions du logo réservées à la version PC */
+@media (min-width: 1024px) {
+  .sidebar-logo {
+    width: 207px;
+    height: 35.34px;
+    max-width: 100%;
+    justify-content: flex-start;
+  }
+
+  .sidebar-logo .logo-text {
+    white-space: nowrap;
+  }
 }
 
 .main-nav {
