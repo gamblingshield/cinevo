@@ -1389,13 +1389,8 @@ ON CONFLICT (email) DO NOTHING;`;
     }
 
     const slidesHtml = heroItems.map((heroItem, idx) => {
-      const heroPlat = getItemPlatform(heroItem);
-      const dynamicEyebrow = heroPlat && heroPlat !== 'Cinevo Original'
-        ? `${heroPlat.toUpperCase()} ORIGINAL`
-        : eyebrowText;
-      const eyebrowBadgeHtml = heroPlat && heroPlat !== 'Cinevo Original'
-        ? `<div style="display:inline-flex; align-items:center; gap:0.5rem; margin-bottom:0.45rem;">${renderPlatformMark(heroPlat)}<span style="font-family: var(--font-display); font-size: 0.78rem; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: #fff;">${escapeHtml(dynamicEyebrow)}</span></div>`
-        : `<div style="font-family: var(--font-display); font-size: 0.74rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--crimson); margin-bottom: 0.35rem;">${escapeHtml(dynamicEyebrow)}</div>`;
+      const dynamicEyebrow = eyebrowText;
+      const eyebrowBadgeHtml = `<div style="font-family: var(--font-display); font-size: 0.74rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--crimson); margin-bottom: 0.35rem;">${escapeHtml(dynamicEyebrow)}</div>`;
       const initialImg = tmdbBackdropMem[heroItem.id] || heroItem.backdrop || heroItem.poster || 'assets/posters/hero-eclipse.jpg';
 
       return `
@@ -1629,33 +1624,7 @@ ON CONFLICT (email) DO NOTHING;`;
       ? []
       : CATALOG.filter((i) => getItemPlatform(i).toLowerCase() === selectedPlat.toLowerCase());
 
-    const platformGroupsHtml = selectedPlat === 'Toutes'
-      ? STREAMING_PLATFORMS.map((p) => {
-          const items = CATALOG.filter((i) => getItemPlatform(i).toLowerCase() === p.id.toLowerCase());
-          if (!items.length) return '';
-          return `
-            <section class="row-section">
-              <div class="row-header">
-                <h2 class="row-title">${renderPlatformMark(p.id)} <span>${escapeHtml(p.label)}</span></h2>
-              </div>
-              <div class="carousel-track">
-                ${items.map((item) => renderPosterCard(item)).join('')}
-              </div>
-            </section>
-          `;
-        }).join('')
-      : `
-        <section class="row-section">
-          <div class="row-header">
-            <h2 class="row-title">${renderPlatformMark(selectedPlat)} <span>Catalogue ${escapeHtml(selectedPlat)} (${platformItems.length})</span></h2>
-          </div>
-          ${
-            platformItems.length
-              ? `<div class="discover-grid">${platformItems.map((item) => renderPosterCard(item)).join('')}</div>`
-              : `<p style="color:var(--text-muted); padding:1rem 0;">Aucun film ou série enregistré sur ${escapeHtml(selectedPlat)} pour le moment.</p>`
-          }
-        </section>
-      `;
+    const platformGroupsHtml = '';
 
     const favIds = loadFavorites();
     const favItems = favIds.map((id) => CATALOG.find((c) => c.id === id)).filter(Boolean);
@@ -1700,10 +1669,7 @@ ON CONFLICT (email) DO NOTHING;`;
   function renderPosterCard(item) {
     const badgeHtml = '';
     const favActive = isFavorite(item.id);
-    const plat = getItemPlatform(item);
-    const platBadgeHtml = plat && plat !== 'Cinevo Original'
-      ? `<span class="poster-platform-badge" title="${escapeHtml(plat)}">${renderPlatformMark(plat)}</span>`
-      : '';
+    const platBadgeHtml = '';
 
     return `
       <article class="poster-card" data-item-id="${item.id}">
@@ -2128,7 +2094,6 @@ ON CONFLICT (email) DO NOTHING;`;
           <div class="detail-grid">
             <p style="color: #d6d3de; line-height: 1.7;">${escapeHtml(item.synopsis)}</p>
             <div class="detail-specs">
-              <div><strong>Distribution :</strong> <span class="platform-badge-inline">${renderPlatformMark(getItemPlatform(item))} ${escapeHtml(getItemPlatform(item))}</span></div>
               <div><strong>Genres :</strong> ${escapeHtml((Array.isArray(item.genres) ? item.genres : []).join(' • '))}</div>
               <div id="detailFallbackCredits">
                 <div><strong>Réalisation :</strong> <span id="detailDirectorText">${escapeHtml(item.director)}</span></div>
