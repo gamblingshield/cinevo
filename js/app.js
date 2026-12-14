@@ -904,11 +904,12 @@ ON CONFLICT (email) DO NOTHING;`;
     searchOverlay.hidden = true;
   }
 
-  searchToggleBtn.addEventListener('click', (e) => {
+  // Toute la zone de recherche est cliquable : icône, champ et espace libre.
+  netflixSearch.addEventListener('click', (e) => {
     e.stopPropagation();
     if (!netflixSearch.classList.contains('open')) {
       openSearchBar();
-    } else {
+    } else if (e.target !== searchInput) {
       searchInput.focus();
     }
   });
