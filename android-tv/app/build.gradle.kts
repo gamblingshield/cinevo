@@ -3,6 +3,12 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+val cinevoStorePath = System.getenv("CINEVO_KEYSTORE_PATH")
+val cinevoStorePassword = System.getenv("CINEVO_KEYSTORE_PASSWORD")
+val cinevoKeyAlias = System.getenv("CINEVO_KEY_ALIAS")
+val cinevoKeyPassword = System.getenv("CINEVO_KEY_PASSWORD")
+val hasReleaseSigning = listOf(cinevoStorePath, cinevoStorePassword, cinevoKeyAlias, cinevoKeyPassword).all { !it.isNullOrBlank() }
+
 android {
     namespace = "fr.cinevo.tv"
     compileSdk = 34
@@ -11,17 +17,31 @@ android {
         applicationId = "fr.cinevo.tv"
         minSdk = 23
         targetSdk = 34
-        versionCode = 27
-        versionName = "1.10.15"
+        versionCode = 28
+        versionName = "1.10.16"
 
         buildConfigField("String", "SUPABASE_URL", "\"https://ubsvtzoitmlwdxtxenvn.supabase.co\"")
         buildConfigField("String", "SUPABASE_ANON_KEY", "\"sb_publishable_3FYWB64qv_PIRBcBWusr7g_YOk1Pr2A\"")
+    }
+
+    if (hasReleaseSigning) {
+        signingConfigs {
+            create("release") {
+                storeFile = file(cinevoStorePath!!)
+                storePassword = cinevoStorePassword
+                keyAlias = cinevoKeyAlias
+                keyPassword = cinevoKeyPassword
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
 
