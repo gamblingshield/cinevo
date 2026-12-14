@@ -1316,6 +1316,9 @@ ON CONFLICT (email) DO NOTHING;`;
   async function syncBannersFromSupabase() {
     const res = await supabaseRequestRaw('cinevo_banners?select=*&order=sort_order.asc');
     if (res.ok && Array.isArray(res.data)) {
+      const previous = JSON.stringify(customBanners || []);
+      const next = JSON.stringify(res.data);
+      if (previous === next) return;
       saveLocalBanners(res.data);
       if (['accueil', 'films', 'series', 'decouverte'].includes(state.route)) renderPage();
       else if (state.route === 'admin') renderAdminPage();
