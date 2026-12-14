@@ -1912,10 +1912,10 @@ ON CONFLICT (email) DO NOTHING;`;
         ${
           state.discoverGenre === 'Tous' && state.discoverPlatform === 'Toutes' && state.discoverSort === 'recent' && (state.route !== 'decouverte' || state.discoverKind === 'all')
             ? `
-          ${recentItems.length ? renderPosterRow(state.route === 'films' ? 'Sorties Récentes' : 'Saisons Récentes', recentItems, state.route) : ''}
+          ${state.route !== 'films' && recentItems.length ? renderPosterRow('Saisons Récentes', recentItems, state.route) : ''}
           ${state.route === 'decouverte' ? renderPosterRow('Tendances du moment', CATALOG.filter((i) => i.isTrending), 'decouverte') : ''}
-          ${thrillerItems.length ? renderPosterRow('Thrillers & Enquêtes', thrillerItems, state.route) : ''}
-          ${dramaSciFiItems.length ? renderPosterRow('Drames & Science-Fiction', dramaSciFiItems, state.route) : ''}
+          ${state.route !== 'films' && thrillerItems.length ? renderPosterRow('Thrillers & Enquêtes', thrillerItems, state.route) : ''}
+          ${state.route !== 'films' && dramaSciFiItems.length ? renderPosterRow('Drames & Science-Fiction', dramaSciFiItems, state.route) : ''}
           ${
             state.route === 'decouverte'
               ? `
