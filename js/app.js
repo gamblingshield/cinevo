@@ -99,18 +99,18 @@
   async function supabaseCatalogWrite(path, method, payload) {
     const res = await supabaseRequestRaw(path, {
       method,
-      headers: { Prefer: 'return=representation' },
+      headers: { Prefer: 'return=minimal' },
       body: JSON.stringify(payload)
     });
-    if (res.ok) return res.data;
+    if (res.ok) return [payload];
     if (isMissingExtendedColumnError(res) && ('episodes' in payload || 'tmdb_id' in payload)) {
       const { episodes: _e, tmdb_id: _t, ...fallback } = payload;
       const retry = await supabaseRequestRaw(path, {
         method,
-        headers: { Prefer: 'return=representation' },
+        headers: { Prefer: 'return=minimal' },
         body: JSON.stringify(fallback)
       });
-      return retry.ok ? retry.data : null;
+      return retry.ok ? [fallback] : null;
     }
     return null;
   }
@@ -157,7 +157,10 @@
     catalogSyncInFlight = true;
     try {
       const cleanedLocal = loadCustomCatalog().filter((c) => !LEGACY_TEST_IDS.has(c.id));
-      const rows = await supabaseRequest('cinevo_catalog?select=id,title,type,typeLabel,year,duration,rating,quality,genres,isNew,isTrending,director,cast,poster,backdrop,synopsis,created_at,clicks,tmdb_id,episodes,force_validation,stream_format,stream_status&order=created_at.desc');
+      const isAdminSession = String(state.user?.email || '').trim().toLowerCase() === 'premium@cinevo.fr' && Boolean(state.user?.accessToken);
+      const rows = isAdminSession
+        ? await supabaseRequest('rpc/admin_get_cinevo_catalog', { method: 'POST', body: '{}' })
+        : await supabaseRequest('cinevo_catalog?select=id,title,type,typeLabel,year,duration,rating,quality,genres,isNew,isTrending,director,cast,poster,backdrop,synopsis,created_at,clicks,tmdb_id,force_validation,stream_format,stream_status&order=created_at.desc');
       const seenKeys = new Set();
       const deduped = [];
       const addUnique = (item) => {
