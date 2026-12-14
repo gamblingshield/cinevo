@@ -1760,10 +1760,7 @@ ON CONFLICT (email) DO NOTHING;`;
         <section class="tvlive-coming" aria-labelledby="tvliveComingTitle">
           <div class="tvlive-coming-glow" aria-hidden="true"></div>
           <div class="tvlive-coming-icon" aria-hidden="true">
-            <svg viewBox="0 0 64 64" role="presentation">
-              <rect x="7" y="13" width="50" height="35" rx="7"></rect>
-              <path d="M25 55h14M32 48v7M27 25l13 6-13 7z"></path>
-            </svg>
+            <img src="assets/cinevo-logo.svg" alt="" />
           </div>
           <span class="tvlive-coming-kicker"><span></span> NOUVELLE EXPÉRIENCE EN PRÉPARATION</span>
           <h2 id="tvliveComingTitle">Bientôt disponible sur <em>Cinevo</em></h2>
