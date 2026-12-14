@@ -904,14 +904,13 @@ ON CONFLICT (email) DO NOTHING;`;
     searchOverlay.hidden = true;
   }
 
-  // Toute la zone de recherche est cliquable : icône, champ et espace libre.
+  // Le bouton loupe garde son action, et toute la zone autour ouvre aussi la recherche.
   netflixSearch.addEventListener('click', (e) => {
+    if (e.target === searchCloseBtn) return;
+    if (e.target === searchInput) return;
     e.stopPropagation();
-    if (!netflixSearch.classList.contains('open')) {
-      openSearchBar();
-    } else if (e.target !== searchInput) {
-      searchInput.focus();
-    }
+    if (!netflixSearch.classList.contains('open')) openSearchBar();
+    else searchInput.focus();
   });
 
   searchCloseBtn.addEventListener('click', (e) => {
