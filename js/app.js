@@ -436,7 +436,6 @@ ON CONFLICT (email) DO NOTHING;`;
   const DEFAULT_PREMIUM_ACCOUNT = {
     name: 'Lucas',
     email: 'premium@cinevo.fr',
-    password: 'cinevo2026',
     role: 'admin',
     plan: 'ultra',
     screens: ['Cet appareil (Navigateur actif)'],
@@ -2814,32 +2813,23 @@ ON CONFLICT (email) DO NOTHING;`;
       } else {
         if (sb) {
           const sbRes = await supabaseAuth('token?grant_type=password', { email, password });
-          if (sbRes && !sbRes.ok) {
-            const localMatch =
-              existing &&
-              email === DEFAULT_PREMIUM_ACCOUNT.email &&
-              (existing.passwordHash ? existing.passwordHash === pwdHash : existing.password === password);
-            if (localMatch) {
-              saveUser(existing);
-            } else {
-              errorEl.textContent = 'Identifiants incorrects ou compte inexistant.';
-              errorEl.hidden = false;
-              return;
-            }
-          } else {
-            await syncMembersFromSupabase();
-            const syncedAcc = loadAccounts().find((a) => a.email.toLowerCase() === email);
-            const userName = sbRes?.data?.user?.user_metadata?.name || syncedAcc?.name || existing?.name || email.split('@')[0];
-            saveUser({
-              ...(existing || {}),
-              ...(syncedAcc || {}),
-              name: userName,
-              email,
-              accessToken: sbRes?.data?.access_token || null,
-              role: syncedAcc?.role || existing?.role || (email === DEFAULT_PREMIUM_ACCOUNT.email ? 'admin' : 'member'),
-              plan: syncedAcc?.plan || existing?.plan || null
-            });
+          if (!sbRes || !sbRes.ok || !sbRes.data?.access_token) {
+            errorEl.textContent = 'Connexion sécurisée indisponible ou identifiants incorrects. Réessayez.';
+            errorEl.hidden = false;
+            return;
           }
+          await syncMembersFromSupabase();
+          const syncedAcc = loadAccounts().find((a) => a.email.toLowerCase() === email);
+          const userName = sbRes.data.user?.user_metadata?.name || syncedAcc?.name || existing?.name || email.split('@')[0];
+          saveUser({
+            ...(existing || {}),
+            ...(syncedAcc || {}),
+            name: userName,
+            email,
+            accessToken: sbRes.data.access_token,
+            role: syncedAcc?.role || existing?.role || (email === DEFAULT_PREMIUM_ACCOUNT.email ? 'admin' : 'member'),
+            plan: syncedAcc?.plan || existing?.plan || null
+          });
         } else {
           if (!existing) {
             errorEl.textContent = 'Aucun compte trouvé pour cette adresse e-mail.';
