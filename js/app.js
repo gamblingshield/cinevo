@@ -1939,7 +1939,7 @@ ON CONFLICT (email) DO NOTHING;`;
               </div>
             </section>
           `
-              : renderPosterRow(state.route === 'films' ? 'Tous les Films (du plus récent)' : 'Toutes les Séries (du plus récent)', filtered, state.route)
+              : state.route === 'films' ? `<section class="row-section"><div class="row-header"><h2 class="row-title"><span class="row-title-accent"></span>Tous les Films (du plus récent)</h2><span class="meta-badge">${filtered.length} titre${filtered.length > 1 ? 's' : ''}</span></div><div class="discover-grid films-poster-grid">${filtered.map((item) => renderPosterCard(item)).join('')}</div></section>` : renderPosterRow('Toutes les Séries (du plus récent)', filtered, state.route)
           }
         `
             : `
