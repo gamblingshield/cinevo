@@ -2789,6 +2789,7 @@ ON CONFLICT (email) DO NOTHING;`;
               ...(syncedAcc || {}),
               name: userName,
               email,
+              accessToken: sbRes?.data?.access_token || null,
               role: syncedAcc?.role || existing?.role || (email === DEFAULT_PREMIUM_ACCOUNT.email ? 'admin' : 'member'),
               plan: syncedAcc?.plan || existing?.plan || null
             });
