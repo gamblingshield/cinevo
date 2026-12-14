@@ -4985,7 +4985,7 @@ body {
 }
 
 
-/* Bonnet de Noël posé sur le début du logo — PC uniquement */
+/* Bonnet SVG posé sur le C du logo — PC uniquement */
 @media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
   .sidebar-logo .logo-text {
     position: relative;
@@ -4994,43 +4994,45 @@ body {
     animation: cinevo-christmas-glow 3s ease-in-out infinite;
   }
 
-  .sidebar-logo .logo-text::before {
-    content: "";
+  .sidebar-logo .cinevo-santa-hat {
     position: absolute;
-    z-index: 4;
-    width: 21px;
-    height: 18px;
-    left: -3px;
-    top: -11px;
-    background: linear-gradient(145deg, #ff8795 0%, #f21b43 52%, #ad0929 100%);
-    clip-path: polygon(3% 100%, 100% 100%, 78% 0);
-    border-radius: 4px 10px 2px 2px;
-    transform: rotate(-13deg);
-    transform-origin: 80% 100%;
-    filter: drop-shadow(0 2px 3px rgba(0,0,0,.32));
-    animation: cinevo-santa-bob 3s ease-in-out infinite;
+    z-index: 8;
+    width: 31px;
+    height: 26px;
+    left: -8px;
+    top: -15px;
+    overflow: visible;
     pointer-events: none;
+    transform: rotate(-7deg);
+    transform-origin: 75% 90%;
+    filter: drop-shadow(0 2px 2px rgba(0,0,0,.38));
+    animation: cinevo-santa-bob 3s ease-in-out infinite;
   }
 
-  .sidebar-logo .logo-text::after {
-    content: "";
-    position: absolute;
-    z-index: 5;
-    width: 21px;
-    height: 5px;
-    left: -5px;
-    top: 3px;
-    border-radius: 6px;
-    background: linear-gradient(180deg, #fff 0%, #e8edf5 100%);
-    box-shadow: 15px -13px 0 -1px #fff, 0 1px 5px rgba(255,255,255,.55);
-    transform: rotate(-13deg);
-    pointer-events: none;
+  .sidebar-logo .santa-hat-red {
+    fill: #ed183d;
+    stroke: #b90d2e;
+    stroke-width: .45;
+    stroke-linejoin: round;
+  }
+
+  .sidebar-logo .santa-hat-trim {
+    fill: #fff;
+    stroke: #e7eaf0;
+    stroke-width: .55;
+    stroke-linejoin: round;
+  }
+
+  .sidebar-logo .santa-hat-pom {
+    fill: #fff;
+    stroke: #e7eaf0;
+    stroke-width: .5;
   }
 }
 
 @keyframes cinevo-santa-bob {
-  0%, 100% { transform: rotate(-13deg) translateY(0); }
-  50% { transform: rotate(-9deg) translateY(-1px); }
+  0%, 100% { transform: rotate(-7deg) translateY(0); }
+  50% { transform: rotate(-3deg) translateY(-1.5px); }
 }
 
 @keyframes cinevo-christmas-glow {
@@ -5040,7 +5042,7 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .sidebar-logo .logo-text,
-  .sidebar-logo .logo-text::before {
+  .sidebar-logo .cinevo-santa-hat {
     animation: none !important;
   }
 }
