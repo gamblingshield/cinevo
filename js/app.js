@@ -943,18 +943,36 @@ ON CONFLICT (email) DO NOTHING;`;
     return String(str ?? '')
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
-      .toLowerCase();
+      .toLowerCase()
+      .trim();
   }
 
   function renderSearchResults(query) {
-    const q = normalizeSearch(query.trim());
-    const matches = CATALOG.filter(
-      (item) =>
-        normalizeSearch(item.title).includes(q) ||
-        normalizeSearch(item.director).includes(q) ||
-        item.genres.some((g) => normalizeSearch(g).includes(q)) ||
-        String(item.year).includes(q)
-    ).sort((a, b) => b.year - a.year);
+    const q = normalizeSearch(query);
+    if (!q) {
+      searchOverlay.hidden = true;
+      searchResults.innerHTML = '';
+      return;
+    }
+
+    const matches = CATALOG.filter((item) => {
+      if (!item || typeof item !== 'object') return false;
+      const genres = Array.isArray(item.genres)
+        ? item.genres
+        : (typeof item.genres === 'string' ? item.genres.split(/[,|]/) : []);
+      const searchableFields = [
+        item.title,
+        item.original_title,
+        item.name,
+        item.director,
+        item.overview,
+        item.description,
+        item.year,
+        item.type,
+        ...genres
+      ];
+      return searchableFields.some((value) => normalizeSearch(value).includes(q));
+    }).sort((a, b) => (Number(b.year) || 0) - (Number(a.year) || 0));
 
     searchResultsLabel.textContent = matches.length
       ? `${matches.length} résultat${matches.length > 1 ? 's' : ''} pour « ${query.trim()} »`
