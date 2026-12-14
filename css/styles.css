@@ -4985,64 +4985,62 @@ body {
 }
 
 
-/* Bonnet de Noël fixé sur le C du logo — PC uniquement */
+/* Bonnet de Noël posé sur le début du logo — PC uniquement */
 @media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
-  .sidebar-logo .logo-accent {
+  .sidebar-logo .logo-text {
     position: relative;
     display: inline-block;
     isolation: isolate;
     animation: cinevo-christmas-glow 3s ease-in-out infinite;
   }
 
-  .sidebar-logo .logo-accent::before {
+  .sidebar-logo .logo-text::before {
     content: "";
     position: absolute;
     z-index: 4;
-    width: 18px;
-    height: 17px;
+    width: 21px;
+    height: 18px;
     left: -3px;
-    top: -13px;
-    background: linear-gradient(145deg, #ff8290 0%, #f21b43 48%, #b5092b 100%);
-    clip-path: polygon(5% 100%, 100% 100%, 76% 0);
+    top: -11px;
+    background: linear-gradient(145deg, #ff8795 0%, #f21b43 52%, #ad0929 100%);
+    clip-path: polygon(3% 100%, 100% 100%, 78% 0);
     border-radius: 4px 10px 2px 2px;
-    transform: rotate(-15deg);
+    transform: rotate(-13deg);
     transform-origin: 80% 100%;
-    filter: drop-shadow(0 2px 3px rgba(0,0,0,.35)) drop-shadow(0 0 5px rgba(255,35,75,.35));
+    filter: drop-shadow(0 2px 3px rgba(0,0,0,.32));
     animation: cinevo-santa-bob 3s ease-in-out infinite;
     pointer-events: none;
   }
 
-  .sidebar-logo .logo-accent::after {
+  .sidebar-logo .logo-text::after {
     content: "";
     position: absolute;
     z-index: 5;
-    width: 19px;
+    width: 21px;
     height: 5px;
     left: -5px;
-    top: -1px;
+    top: 3px;
     border-radius: 6px;
     background: linear-gradient(180deg, #fff 0%, #e8edf5 100%);
-    box-shadow: 13px -10px 0 0 #fff, 0 1px 5px rgba(255,255,255,.7);
-    transform: rotate(-15deg);
+    box-shadow: 15px -13px 0 -1px #fff, 0 1px 5px rgba(255,255,255,.55);
+    transform: rotate(-13deg);
     pointer-events: none;
   }
 }
 
 @keyframes cinevo-santa-bob {
-  0%, 100% { transform: rotate(-15deg) translateY(0); }
-  50% { transform: rotate(-10deg) translateY(-2px); }
+  0%, 100% { transform: rotate(-13deg) translateY(0); }
+  50% { transform: rotate(-9deg) translateY(-1px); }
 }
 
 @keyframes cinevo-christmas-glow {
   0%, 100% { filter: drop-shadow(0 0 0 rgba(255,255,255,0)); }
-  50% { filter: drop-shadow(0 0 7px rgba(255,255,255,.45)); }
+  50% { filter: drop-shadow(0 0 6px rgba(255,255,255,.38)); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sidebar-logo .logo-accent {
-    animation: none !important;
-  }
-  .sidebar-logo .logo-accent::before {
+  .sidebar-logo .logo-text,
+  .sidebar-logo .logo-text::before {
     animation: none !important;
   }
 }
