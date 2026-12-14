@@ -257,9 +257,51 @@
     };
 
     connect();
+
+    // Sur mobile et tablette, les navigateurs suspendent fréquemment les WebSockets
+    // en arrière-plan. Un rafraîchissement périodique visible garantit la fraîcheur du catalogue.
+    const isTouchLayout = () =>
+      (window.matchMedia && (
+        window.matchMedia('(pointer: coarse)').matches ||
+        window.matchMedia('(max-width: 1024px)').matches
+      ));
+
+    let mobileSyncTimer = null;
+    let mobileSyncInFlight = false;
+    const refreshMobileContent = async () => {
+      if (!isTouchLayout() || document.hidden || mobileSyncInFlight) return;
+      mobileSyncInFlight = true;
+      try {
+        await syncCatalogFromSupabase();
+        await syncReleaseOrder();
+        await syncBannersFromSupabase();
+      } catch (error) {
+        console.warn('[Cinevo] Synchronisation mobile différée :', error);
+      } finally {
+        mobileSyncInFlight = false;
+      }
+    };
+
+    const startMobileSync = () => {
+      if (!isTouchLayout()) return;
+      clearInterval(mobileSyncTimer);
+      refreshMobileContent();
+      mobileSyncTimer = setInterval(refreshMobileContent, 45000);
+    };
+
     document.addEventListener('visibilitychange', () => {
-      if (!document.hidden) syncCatalogFromSupabase().then(syncReleaseOrder);
+      if (!document.hidden) {
+        refreshMobileContent();
+        if (ws && ws.readyState !== WebSocket.OPEN && ws.readyState !== WebSocket.CONNECTING) connect();
+      }
     });
+    window.addEventListener('pageshow', refreshMobileContent);
+    window.addEventListener('focus', refreshMobileContent);
+    window.addEventListener('online', () => {
+      refreshMobileContent();
+      if (!ws || ws.readyState === WebSocket.CLOSED) connect();
+    });
+    startMobileSync();
   }
 
   let supabaseMembersTableReady = true;
