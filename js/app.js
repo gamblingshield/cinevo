@@ -1757,9 +1757,23 @@ ON CONFLICT (email) DO NOTHING;`;
     if (!slot) return;
     if (!channels.length) {
       slot.innerHTML = `
-        <div class="empty-state">
-          <b>Bientôt disponible sur Cinevo</b>
-        </div>
+        <section class="tvlive-coming" aria-labelledby="tvliveComingTitle">
+          <div class="tvlive-coming-glow" aria-hidden="true"></div>
+          <div class="tvlive-coming-icon" aria-hidden="true">
+            <svg viewBox="0 0 64 64" role="presentation">
+              <rect x="7" y="13" width="50" height="35" rx="7"></rect>
+              <path d="M25 55h14M32 48v7M27 25l13 6-13 7z"></path>
+            </svg>
+          </div>
+          <span class="tvlive-coming-kicker"><span></span> NOUVELLE EXPÉRIENCE EN PRÉPARATION</span>
+          <h2 id="tvliveComingTitle">Bientôt disponible sur <em>Cinevo</em></h2>
+          <p>La télévision en direct arrive dans votre espace Cinevo. Nous préparons une expérience pensée pour retrouver vos chaînes simplement, sur tous vos écrans.</p>
+          <div class="tvlive-coming-footer">
+            <span class="tvlive-coming-line"></span>
+            <span>Ça se prépare en coulisses</span>
+            <span class="tvlive-coming-line"></span>
+          </div>
+        </section>
       `;
       return;
     }
