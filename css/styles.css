@@ -4919,3 +4919,53 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .poster-play-btn { transition: none; }
 }
+
+
+/* Cinevo — affiches adaptées aux écrans tactiles (mobiles et tablettes) */
+@media (hover: none), (pointer: coarse) {
+  .poster-card .poster-hover-overlay {
+    opacity: 1;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    background: rgba(5, 6, 9, 0.22);
+  }
+
+  .poster-card .poster-play-btn {
+    opacity: 1;
+    transform: none;
+    width: 46px;
+    height: 46px;
+    min-width: 46px;
+    min-height: 46px;
+  }
+
+  /* Pas d'effet de survol collé après un toucher */
+  .poster-card:hover .poster-frame {
+    border-color: transparent;
+    box-shadow: none;
+  }
+  .poster-card:hover .poster-frame::after {
+    border-color: transparent;
+    box-shadow: none;
+  }
+  .poster-card:hover .poster-frame img {
+    filter: none;
+  }
+  .poster-card:hover .poster-title {
+    color: var(--text-primary);
+    text-shadow: none;
+  }
+
+  .poster-card:active .poster-play-btn {
+    transform: scale(0.94);
+    background: #fff;
+  }
+}
+
+@media (max-width: 767px) {
+  .poster-play-btn {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+}
