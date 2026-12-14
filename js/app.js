@@ -1824,9 +1824,14 @@ ON CONFLICT (email) DO NOTHING;`;
       if (state.discoverPlatform !== 'Toutes' && getItemPlatform(item).toLowerCase() !== state.discoverPlatform.toLowerCase()) return false;
       return true;
     }).sort((a, b) => {
+      // La page Films suit toujours toutes les années disponibles, de la plus ancienne à la plus récente.
+      if (state.route === 'films') {
+        const yearA = Number.parseInt(a.year, 10) || 0;
+        const yearB = Number.parseInt(b.year, 10) || 0;
+        return yearA - yearB || a.title.localeCompare(b.title, 'fr');
+      }
       if (state.discoverSort === 'alpha') return a.title.localeCompare(b.title, 'fr');
       if (state.discoverSort === 'rating') return (a.top10Rank || 99) - (b.top10Rank || 99);
-      if (state.route === 'films') return a.year - b.year || a.title.localeCompare(b.title, 'fr');
       return b.year - a.year || Number(b.isNew) - Number(a.isNew);
     });
 
@@ -1940,7 +1945,7 @@ ON CONFLICT (email) DO NOTHING;`;
               </div>
             </section>
           `
-              : state.route === 'films' ? `<section class="row-section"><div class="row-header"><h2 class="row-title"><span class="row-title-accent"></span>Tous les Films (du plus récent)</h2><span class="meta-badge">${filtered.length} titre${filtered.length > 1 ? 's' : ''}</span></div><div class="discover-grid films-poster-grid">${filtered.map((item) => renderPosterCard(item)).join('')}</div></section>` : renderPosterRow('Toutes les Séries (du plus récent)', filtered, state.route)
+              : state.route === 'films' ? `<section class="row-section"><div class="row-header"><h2 class="row-title"><span class="row-title-accent"></span>Tous les Films (de la plus ancienne à la plus récente)</h2><span class="meta-badge">${filtered.length} titre${filtered.length > 1 ? 's' : ''}</span></div><div class="discover-grid films-poster-grid">${filtered.map((item) => renderPosterCard(item)).join('')}</div></section>` : renderPosterRow('Toutes les Séries (du plus récent)', filtered, state.route)
           }
         `
             : `
