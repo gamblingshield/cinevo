@@ -173,7 +173,8 @@ fun CinevoTvApp(displayInfo: TvDisplayInfo) {
                     plan = savedPlan,
                     isUltra = savedPlan == "ultra",
                     accessToken = prefs.getString("accessToken", "") ?: "",
-                    avatarId = prefs.getString("avatarId", "avatar-m1") ?: "avatar-m1"
+                    avatarId = prefs.getString("avatarId", "avatar-m1") ?: "avatar-m1",
+                    deviceToken = prefs.getString("deviceToken", "") ?: ""
                 )
             }
         )
@@ -226,6 +227,7 @@ fun CinevoTvApp(displayInfo: TvDisplayInfo) {
                 remove("plan")
                 remove("isUltra")
                 remove("accessToken")
+                remove("deviceToken")
                 activeProfile = null
                 showProfilePicker = false
             } else {
@@ -234,6 +236,7 @@ fun CinevoTvApp(displayInfo: TvDisplayInfo) {
                 putString("plan", s.plan)
                 putBoolean("isUltra", s.isUltra)
                 putString("accessToken", s.accessToken)
+                putString("deviceToken", s.deviceToken)
                 putString("avatarId", s.avatarId)
                 if (profiles.isEmpty()) {
                     val p = TvProfile("p-main", s.name.ifBlank { "Principal" }, s.avatarId)
@@ -348,6 +351,7 @@ fun CinevoTvApp(displayInfo: TvDisplayInfo) {
                 TvExoPlayerScreen(
                     item = playingItem!!,
                     plan = session!!.plan,
+                    streamToken = session!!.deviceToken.ifBlank { session!!.accessToken },
                     displayInfo = displayInfo,
                     onBack = { playingItem = null }
                 )
@@ -1957,7 +1961,7 @@ fun TvCatalogRow(
 
 @OptIn(UnstableApi::class)
 @Composable
-fun TvExoPlayerScreen(item: TvCatalogItem, plan: String, displayInfo: TvDisplayInfo, onBack: () -> Unit) {
+fun TvExoPlayerScreen(item: TvCatalogItem, plan: String, streamToken: String, displayInfo: TvDisplayInfo, onBack: () -> Unit) {
     val context = LocalContext.current
     val activity = context as? Activity
     val sp = remember { context.getSharedPreferences("cinevo_tv_prefs", Context.MODE_PRIVATE) }
@@ -1965,7 +1969,16 @@ fun TvExoPlayerScreen(item: TvCatalogItem, plan: String, displayInfo: TvDisplayI
     val hdrAuto = remember { sp.getBoolean("hdrAuto", true) } && isUltraPlan
     val atmosPassthrough = remember { sp.getBoolean("atmosPassthrough", true) } && isUltraPlan
     val savedPos = remember { sp.getLong("pos_${item.id}", 0L) }
-    val resolvedUrl = remember(item.id, plan) { item.streamForPlan(plan) }
+    var resolvedUrl by remember(item.id, streamToken) { mutableStateOf("") }
+    var streamLoading by remember(item.id, streamToken) { mutableStateOf(true) }
+
+    LaunchedEffect(item.id, streamToken, plan) {
+        streamLoading = true
+        resolvedUrl = if (streamToken.isNotBlank()) {
+            SupabaseClient.fetchStream(item.id, streamToken) ?: ""
+        } else ""
+        streamLoading = false
+    }
 
     if (resolvedUrl.isBlank()) {
         BackHandler { onBack() }
@@ -1975,14 +1988,14 @@ fun TvExoPlayerScreen(item: TvCatalogItem, plan: String, displayInfo: TvDisplayI
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
-                text = "FLUX NON DISPONIBLE POUR VOTRE FORMULE",
+                text = if (streamLoading) "PRÉPARATION DU FLUX SÉCURISÉ" else "FLUX NON DISPONIBLE POUR VOTRE FORMULE",
                 color = CinevoCrimson,
                 fontSize = 24.sp,
                 fontWeight = FontWeight.ExtraBold
             )
             Spacer(Modifier.height(12.dp))
             Text(
-                text = "Aucun lien ${if (isUltraPlan) "Offre Ultra" else "Offre Premium"} n'a été configuré pour « ${item.title} ».",
+                text = if (streamLoading) "Vérification de votre abonnement et récupération sécurisée du flux…" else "Aucun flux autorisé n'est disponible pour « ${item.title} ».",
                 color = Color.White,
                 fontSize = 16.sp
             )
