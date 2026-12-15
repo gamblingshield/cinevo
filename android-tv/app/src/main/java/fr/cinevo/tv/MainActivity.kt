@@ -511,6 +511,10 @@ fun TvStreamIntroSplash() {
 @Composable
 fun TvLoginScreen(onSuccess: (TvUserSession) -> Unit) {
     var linkCode by remember { mutableStateOf((100000 + Random.nextInt(900000)).toString()) }
+    val pairingSecret = remember(linkCode) {
+        java.util.UUID.randomUUID().toString().replace("-", "") +
+            java.util.UUID.randomUUID().toString().replace("-", "")
+    }
     var codeRegistered by remember { mutableStateOf(false) }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -524,10 +528,10 @@ fun TvLoginScreen(onSuccess: (TvUserSession) -> Unit) {
     val qrImageUrl = "https://api.qrserver.com/v1/create-qr-code/?size=240x240&bgcolor=FFFFFF&color=070608&data=$encodedSiteUrl"
 
     LaunchedEffect(linkCode) {
-        codeRegistered = SupabaseClient.registerTvLinkCode(linkCode)
+        codeRegistered = SupabaseClient.registerTvLinkCode(linkCode, pairingSecret)
         while (true) {
             delay(2500)
-            val linkedSession = SupabaseClient.pollTvLinkCode(linkCode)
+            val linkedSession = SupabaseClient.pollTvLinkCode(linkCode, pairingSecret)
             if (linkedSession != null) {
                 onSuccess(linkedSession)
                 break
