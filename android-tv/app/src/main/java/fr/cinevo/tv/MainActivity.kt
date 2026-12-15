@@ -20,6 +20,8 @@ import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.OptIn
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -1503,7 +1505,33 @@ fun TvSettingsScreen(
     var actionFeedback by remember { mutableStateOf<String?>(null) }
     var updateStatus by remember { mutableStateOf<String?>(null) }
     var updatingApp by remember { mutableStateOf(false) }
+    var pendingInstallFile by remember { mutableStateOf<File?>(null) }
     val scope = rememberCoroutineScope()
+    val installPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        val apk = pendingInstallFile
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || ctx.packageManager.canRequestPackageInstalls()) {
+            if (apk != null && apk.exists()) {
+                runCatching {
+                    val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.fileprovider", apk)
+                    val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                        setDataAndType(uri, "application/vnd.android.package-archive")
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    ctx.startActivity(installIntent)
+                    updateStatus = "Ouverture de l'installation Android…"
+                }.onFailure {
+                    updateStatus = "Impossible d'ouvrir l'installeur Android"
+                }
+            } else {
+                updateStatus = "Fichier de mise à jour introuvable. Relancez la mise à jour."
+            }
+        } else {
+            updateStatus = "Autorisation non accordée : activez l'installation d'applications pour Cinevo TV, puis réessayez."
+            pendingInstallFile = null
+        }
+    }
 
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
         Column(
@@ -1557,14 +1585,17 @@ fun TvSettingsScreen(
                         }
                         updateStatus = "Installation v${update.versionName}…"
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !ctx.packageManager.canRequestPackageInstalls()) {
-                            updateStatus = "Autorisez « Sources inconnues » pour Cinevo TV puis recliquez"
+                            pendingInstallFile = apkFile
+                            updateStatus = "Autorisez l'installation pour Cinevo TV. Elle reprendra automatiquement au retour."
+                            val permissionIntent = Intent(
+                                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                Uri.parse("package:${ctx.packageName}")
+                            )
                             runCatching {
-                                ctx.startActivity(
-                                    Intent(
-                                        Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                                        Uri.parse("package:${ctx.packageName}")
-                                    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                )
+                                installPermissionLauncher.launch(permissionIntent)
+                            }.onFailure {
+                                updateStatus = "Ouvrez les paramètres Android > Applications > Accès spécial > Installer des applications inconnues > Cinevo TV."
+                                pendingInstallFile = null
                             }
                             return@launch
                         }
