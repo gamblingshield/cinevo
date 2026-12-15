@@ -157,7 +157,7 @@
     catalogSyncInFlight = true;
     try {
       const cleanedLocal = loadCustomCatalog().filter((c) => !LEGACY_TEST_IDS.has(c.id));
-      const rows = await supabaseRequest('cinevo_catalog?select=*&order=created_at.desc');
+      const rows = await supabaseRequest('cinevo_catalog_public?select=*&order=created_at.desc');
       const seenKeys = new Set();
       const deduped = [];
       const addUnique = (item) => {
