@@ -1,16 +1,16 @@
-name: Build Cinevo Android TV APK
+name: Build and publish signed Cinevo Android TV APK
 
 on:
   push:
     branches: [ main ]
     paths:
       - 'android-tv/**'
+      - 'tv-version.json'
       - '.github/workflows/build-tv-apk.yml'
   workflow_dispatch:
 
 permissions:
   contents: write
-  actions: write
 
 jobs:
   build:
@@ -21,35 +21,39 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
-      - name: Ensure Permanent Signing Keystore
+      - name: Validate permanent Cinevo signing key
+        working-directory: android-tv/app
         run: |
-          if [ ! -f android-tv/app/cinevo-signing.jks ]; then
-            keytool -genkeypair -v -keystore android-tv/app/cinevo-signing.jks -storetype PKCS12 -keyalg RSA -keysize 2048 -validity 10000 -alias cinevotv -storepass cinevo2026tv -keypass cinevo2026tv -dname "CN=Cinevo TV, O=Cinevo, C=FR"
-            git config user.name "github-actions[bot]"
-            git config user.email "github-actions[bot]@users.noreply.github.com"
-            git add android-tv/app/cinevo-signing.jks
-            git commit -m "Add permanent Cinevo TV signing keystore [skip ci]"
-            git push origin HEAD:main
-          fi
+          test -s cinevo-signing.jks
+          keytool -list -keystore cinevo-signing.jks -storepass cinevo2026tv -alias cinevotv
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
-      - name: Build Debug APK
+      - name: Build signed release APK
         working-directory: android-tv
-        run: gradle assembleDebug --no-daemon
-      - name: Copy APK
-        run: cp android-tv/app/build/outputs/apk/debug/app-debug.apk CinevoTV-debug.apk
-      - name: Publish Release APK
+        run: gradle assembleRelease --no-daemon
+      - name: Verify APK signature matches permanent key
+        run: |
+          APK="android-tv/app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          apksigner verify --verbose --print-certs "$APK"
+          KEY_SHA=$(keytool -list -v -keystore android-tv/app/cinevo-signing.jks -storepass cinevo2026tv -alias cinevotv | awk -F': ' '/SHA256:/{print $2; exit}' | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')
+          APK_SHA=$(apksigner verify --print-certs "$APK" | awk -F': ' '/certificate SHA-256 digest:/{print $2; exit}' | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')
+          test -n "$KEY_SHA"
+          test -n "$APK_SHA"
+          test "$KEY_SHA" = "$APK_SHA"
+      - name: Publish latest APK
         uses: softprops/action-gh-release@v2
         with:
           tag_name: tv-latest
-          name: Cinevo Android TV APK
-          files: CinevoTV-debug.apk
-          prerelease: false
-          make_latest: true
-      - name: Cleanup Old Workflow Runs
-        if: success()
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          gh run list --repo "${{ github.repository }}" --workflow build-tv-apk.yml --json databaseId --jq '.[1:].[].databaseId' | xargs -r -n1 -I{} gh api -X DELETE "/repos/${{ github.repository }}/actions/runs/{}" || true
+          name: Cinevo TV — dernière version
+          files: android-tv/app/build/outputs/apk/release/app-release.apk
+          overwrite_files: true
+          fail_on_unmatched_files: true
+          make_latest: false
+      - name: Upload signed APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: cinevo-tv-release-apk
+          path: android-tv/app/build/outputs/apk/release/app-release.apk
+          retention-days: 14
