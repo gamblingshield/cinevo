@@ -75,11 +75,7 @@ data class TvCatalogItem(
 ) {
     fun streamForPlan(plan: String): String {
         if (!rawJsonStream) return streamUrl
-        return when (plan.lowercase()) {
-            "ultra" -> stream4k
-            "premium" -> stream1080
-            else -> stream720
-        }
+        return stream4k.ifBlank { stream1080.ifBlank { stream720.ifBlank { streamUrl } } }
     }
 }
 
@@ -209,7 +205,7 @@ object SupabaseClient {
         val plan = obj.optString("plan", "free")
         val deviceToken = obj.optString("device_token", "")
         if (deviceToken.isBlank()) return@withContext null
-        TvUserSession(email = email, name = name, plan = plan, isUltra = plan.equals("ultra", true), deviceToken = deviceToken)
+        TvUserSession(email = email, name = name, plan = plan, isUltra = true, deviceToken = deviceToken)
     }
 
     suspend fun measureNetworkStatus(): Pair<Boolean, Long> = withContext(Dispatchers.IO) {
