@@ -1,10 +1,17 @@
-name: Build signed Cinevo Android TV APK
+name: Build and publish signed Cinevo Android TV APK
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - 'android-tv/**'
+      - 'tv-version.json'
+      - '.github/workflows/build-tv-apk.yml'
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -43,7 +50,16 @@ jobs:
           CINEVO_KEY_ALIAS: ${{ secrets.CINEVO_KEY_ALIAS }}
           CINEVO_KEY_PASSWORD: ${{ secrets.CINEVO_KEY_PASSWORD }}
         run: gradle assembleRelease --no-daemon
-      - name: Upload signed APK
+      - name: Publish latest APK
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: tv-latest
+          name: Cinevo TV — dernière version
+          files: android-tv/app/build/outputs/apk/release/app-release.apk
+          overwrite_files: true
+          fail_on_unmatched_files: true
+          make_latest: false
+      - name: Upload signed APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: cinevo-tv-release-apk
