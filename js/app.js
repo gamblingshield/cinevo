@@ -56,6 +56,38 @@
     return null;
   }
 
+  let authRefreshPromise = null;
+
+  async function refreshSupabaseSession() {
+    const sb = getSupabaseConfig();
+    const refreshToken = String(state.user?.refreshToken || '').trim();
+    if (!sb || !refreshToken) return false;
+    if (authRefreshPromise) return authRefreshPromise;
+
+    authRefreshPromise = (async () => {
+      try {
+        const res = await fetch(`${sb.url}/auth/v1/token?grant_type=refresh_token`, {
+          method: 'POST',
+          headers: { apikey: sb.key, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ refresh_token: refreshToken })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.access_token) return false;
+        saveUser({
+          ...state.user,
+          accessToken: data.access_token,
+          refreshToken: data.refresh_token || refreshToken
+        });
+        return true;
+      } catch {
+        return false;
+      } finally {
+        authRefreshPromise = null;
+      }
+    })();
+    return authRefreshPromise;
+  }
+
   async function supabaseRequestRaw(path, options = {}) {
     const sb = getSupabaseConfig();
     if (!sb) return { ok: false, status: 0, data: null, errorText: 'Configuration Supabase absente' };
@@ -71,10 +103,17 @@
       headers.Authorization = `Bearer ${sb.key}`;
     }
     try {
-      const res = await fetch(`${sb.url}/rest/v1/${path}`, {
+      let res = await fetch(`${sb.url}/rest/v1/${path}`, {
         ...options,
         headers
       });
+      if (res.status === 401 && state.user?.refreshToken && await refreshSupabaseSession()) {
+        headers.Authorization = `Bearer ${state.user.accessToken}`;
+        res = await fetch(`${sb.url}/rest/v1/${path}`, {
+          ...options,
+          headers
+        });
+      }
       const text = await res.text();
       let data = null;
       try { data = text ? JSON.parse(text) : null; } catch { data = null; }
@@ -2651,7 +2690,8 @@ ON CONFLICT (email) DO NOTHING;`;
         name: member.name || displayName,
         plan: member.plan || 'free',
         role: member.role || 'member',
-        accessToken
+        accessToken,
+        refreshToken: params.get('refresh_token') || state.user?.refreshToken || ''
       };
       saveUser(state.user);
       renderAuthHeader();
@@ -2829,6 +2869,7 @@ ON CONFLICT (email) DO NOTHING;`;
             name: userName,
             email,
             accessToken: sbRes.data.access_token,
+            refreshToken: sbRes.data.refresh_token || existing?.refreshToken || '',
             role: syncedAcc?.role || existing?.role || (email === DEFAULT_PREMIUM_ACCOUNT.email ? 'admin' : 'member'),
             plan: syncedAcc?.plan || existing?.plan || 'free'
           });
@@ -5271,14 +5312,20 @@ ON CONFLICT (email) DO NOTHING;`;
   async function openPlayerModal(item, episodeObj = state.pendingWatchEpisode || null) {
     const mediaId = String(item?.id || '').trim();
     let secureStreamUrl = '';
-    if (state.user?.accessToken && mediaId) {
-      const streamRes = await supabaseRequestRaw('rpc/get_cinevo_stream', {
-        method: 'POST',
-        body: JSON.stringify({ p_media_id: mediaId, p_quality: 'AUTO' })
-      });
-      const streamRow = Array.isArray(streamRes.data) ? streamRes.data[0] : streamRes.data;
-      secureStreamUrl = streamRes.ok ? String(streamRow?.selected_url || '').trim() : '';
+    if (!state.user?.accessToken || !mediaId) {
+      openAuthModal('login', item);
+      return;
     }
+    const streamRes = await supabaseRequestRaw('rpc/get_cinevo_stream', {
+      method: 'POST',
+      body: JSON.stringify({ p_media_id: mediaId, p_quality: 'AUTO' })
+    });
+    if (streamRes.status === 401) {
+      openAuthModal('login', item);
+      return;
+    }
+    const streamRow = Array.isArray(streamRes.data) ? streamRes.data[0] : streamRes.data;
+    secureStreamUrl = streamRes.ok ? String(streamRow?.selected_url || '').trim() : '';
     item = { ...item, streamUrl: secureStreamUrl, streamUrlVo: '', streamBackup: '', sources: [] };
     if (episodeObj) episodeObj = { ...episodeObj, streamUrl: secureStreamUrl, streamUrlVo: '' };
     state.isPlaying = true;
