@@ -11,8 +11,8 @@ android {
         applicationId = "fr.cinevo.tv"
         minSdk = 23
         targetSdk = 34
-        versionCode = 29
-        versionName = "1.10.17"
+        versionCode = 30
+        versionName = "1.10.18"
 
         buildConfigField("String", "SUPABASE_URL", "\"https://ubsvtzoitmlwdxtxenvn.supabase.co\"")
         buildConfigField("String", "SUPABASE_ANON_KEY", "\"sb_publishable_3FYWB64qv_PIRBcBWusr7g_YOk1Pr2A\"")
