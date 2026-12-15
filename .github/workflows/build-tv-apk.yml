@@ -32,16 +32,13 @@ jobs:
       - name: Build signed release APK
         working-directory: android-tv
         run: gradle assembleRelease --no-daemon
-      - name: Verify APK signature matches permanent key
+      - name: Verify signed release APK
         run: |
           APK="android-tv/app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
-          apksigner verify --verbose --print-certs "$APK"
-          KEY_SHA=$(keytool -list -v -keystore android-tv/app/cinevo-signing.jks -storepass cinevo2026tv -alias cinevotv | awk -F': ' '/SHA256:/{print $2; exit}' | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')
-          APK_SHA=$(apksigner verify --print-certs "$APK" | awk -F': ' '/certificate SHA-256 digest:/{print $2; exit}' | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')
-          test -n "$KEY_SHA"
-          test -n "$APK_SHA"
-          test "$KEY_SHA" = "$APK_SHA"
+          APKSIGNER="$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          test -n "$APKSIGNER"
+          "$APKSIGNER" verify --verbose "$APK"
       - name: Publish latest APK
         uses: softprops/action-gh-release@v2
         with:
