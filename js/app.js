@@ -2808,11 +2808,10 @@ ON CONFLICT (email) DO NOTHING;`;
           email,
           passwordHash: pwdHash,
           role: 'member',
-          plan: null,
+          plan: 'free',
           screens: ['Cet appareil (Navigateur actif)']
         });
-        // Étape 4 : Choix de l'offre immédiatement après l'inscription
-        openPlansModal(state.pendingWatchItem);
+        openProfilesModal(state.pendingWatchItem);
       } else {
         if (sb) {
           const sbRes = await supabaseAuth('token?grant_type=password', { email, password });
@@ -2831,7 +2830,7 @@ ON CONFLICT (email) DO NOTHING;`;
             email,
             accessToken: sbRes.data.access_token,
             role: syncedAcc?.role || existing?.role || (email === DEFAULT_PREMIUM_ACCOUNT.email ? 'admin' : 'member'),
-            plan: syncedAcc?.plan || existing?.plan || null
+            plan: syncedAcc?.plan || existing?.plan || 'free'
           });
         } else {
           if (!existing) {
@@ -2849,11 +2848,8 @@ ON CONFLICT (email) DO NOTHING;`;
           }
           saveUser(existing);
         }
-        if (!state.user.plan) {
-          openPlansModal(state.pendingWatchItem);
-        } else {
-          openProfilesModal(state.pendingWatchItem);
-        }
+        if (!state.user.plan) saveUser({ ...state.user, plan: 'free' });
+        openProfilesModal(state.pendingWatchItem);
       }
     });
   }
@@ -2863,161 +2859,24 @@ ON CONFLICT (email) DO NOTHING;`;
      ======================================================================== */
 
   function openPlansModal(contextItem = state.pendingWatchItem) {
-    const subtitle = contextItem
-      ? `Sélectionnez votre formule pour lancer « ${escapeHtml(contextItem.title)} ».`
-      : 'Choisissez la formule adaptée à votre façon de vivre le cinéma.';
-
-    openModal(`
-      <div class="modal-card wide">
-        <button class="modal-close" data-close-modal aria-label="Fermer">✕</button>
-        <div class="plans-panel">
-          <div class="plans-header">
-            <div class="hero-eyebrow" style="margin-bottom: 0.8rem;">
-              <span class="hero-dot"></span>
-              <span>Abonnements Cinevo</span>
-            </div>
-            <h2>Choisissez votre offre</h2>
-            <p style="color: var(--text-secondary);">${subtitle}</p>
-          </div>
-
-          <div class="plans-grid-3">
-            <!-- Offre Standard -->
-            <div class="plan-card">
-              <div>
-                <div style="font-size:0.72rem; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:var(--text-muted); margin-bottom:0.25rem;">ESSENTIEL</div>
-                <h3 class="plan-name">Offre Standard</h3>
-                <p style="font-size: 0.85rem; color: var(--text-muted);">Catalogue web gratuit avec publicités.</p>
-                <div class="plan-price">0 € <span>/ mois</span></div>
-                <div class="sub-spec-list">
-                  <div class="sub-spec-row"><span>Publicités</span><strong>Avec publicités</strong></div>
-                  <div class="sub-spec-row"><span>Qualité vidéo</span><strong>720p HD</strong></div>
-                  <div class="sub-spec-row"><span>Dolby Vision &amp; HDR10+</span><strong>—</strong></div>
-                  <div class="sub-spec-row"><span>Dolby Atmos</span><strong>—</strong></div>
-                  <div class="sub-spec-row"><span>Écrans simultanés</span><strong>1 écran</strong></div>
-                  <div class="sub-spec-row"><span>App Cinevo TV+</span><strong>—</strong></div>
-                </div>
-              </div>
-              <button class="btn btn-secondary btn-lg btn-block" id="chooseFreePlanBtn">
-                Choisir Standard
-              </button>
-            </div>
-
-            <!-- Offre Premium -->
-            <div class="plan-card premium">
-              <div>
-                <div style="font-size:0.72rem; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:#ff8596; margin-bottom:0.25rem;">TV + WEB 1080P SANS PUB</div>
-                <h3 class="plan-name">Offre Premium</h3>
-                <p style="font-size: 0.85rem; color: #e2cfd4;">App Cinevo TV+ &amp; Site web en 1080p sans coupure.</p>
-                <div class="plan-price">9,99 € <span>/ mois</span></div>
-                <div class="sub-spec-list">
-                  <div class="sub-spec-row"><span>Publicités</span><strong>Aucune publicité</strong></div>
-                  <div class="sub-spec-row"><span>Qualité maximale</span><strong>1080p Full HD</strong></div>
-                  <div class="sub-spec-row"><span>Dolby Vision &amp; HDR10+</span><strong>—</strong></div>
-                  <div class="sub-spec-row"><span>Dolby Atmos</span><strong>—</strong></div>
-                  <div class="sub-spec-row"><span>Écrans simultanés</span><strong>3 écrans</strong></div>
-                  <div class="sub-spec-row"><span>App Cinevo TV+</span><strong style="color:#7ce8a6;">✓ Incluse (1080p)</strong></div>
-                </div>
-              </div>
-              ${
-                window.NOCTURNE_PAYMENT_CONFIG?.premiumAvailable
-                  ? `<button class="btn btn-primary btn-lg btn-block" id="choosePremiumPlanBtn">Choisir Premium</button>`
-                  : `<button class="btn btn-secondary btn-lg btn-block" id="choosePremiumPlanBtn" disabled style="opacity:0.65; cursor:not-allowed;">Bientôt disponible</button>`
-              }
-            </div>
-
-            <!-- Offre Ultra -->
-            <div class="plan-card ultra">
-              <span class="plan-ribbon" style="background:linear-gradient(135deg,#ffd984,#d99b26); color:#070607;">4K DOLBY VISION &amp; ATMOS</span>
-              <div>
-                <div style="font-size:0.72rem; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:#ffd984; margin-bottom:0.25rem;">CINÉMA ULTRA</div>
-                <h3 class="plan-name">Offre Ultra</h3>
-                <p style="font-size: 0.85rem; color: #f4e3b8;">Qualité maximale 4K HDR10+ &amp; Atmos sur TV et Web.</p>
-                <div class="plan-price">16,99 € <span>/ mois</span></div>
-                <div class="sub-spec-list">
-                  <div class="sub-spec-row"><span>Publicités</span><strong>Aucune publicité</strong></div>
-                  <div class="sub-spec-row"><span>Qualité ultime</span><strong>4K UHD (2160p)</strong></div>
-                  <div class="sub-spec-row"><span>Dolby Vision &amp; HDR10+</span><strong style="color:#ffd984;">✓ Inclus</strong></div>
-                  <div class="sub-spec-row"><span>Dolby Atmos</span><strong style="color:#ffd984;">✓ Inclus</strong></div>
-                  <div class="sub-spec-row"><span>Écrans simultanés</span><strong>5 écrans</strong></div>
-                  <div class="sub-spec-row"><span>App Cinevo TV+</span><strong style="color:#ffd984;">✓ Incluse (4K HDR)</strong></div>
-                </div>
-              </div>
-              ${
-                window.NOCTURNE_PAYMENT_CONFIG?.premiumAvailable
-                  ? `<button class="btn btn-primary btn-lg btn-block" id="chooseUltraPlanBtn">Passer à Ultra</button>`
-                  : `<button class="btn btn-secondary btn-lg btn-block" id="chooseUltraPlanBtn" disabled style="opacity:0.65; cursor:not-allowed;">Bientôt disponible</button>`
-              }
-            </div>
-          </div>
-        </div>
-      </div>
-    `);
-
-    document.getElementById('chooseFreePlanBtn').addEventListener('click', () => {
-      if (!state.user) {
-        openAuthModal('register', contextItem);
-        return;
-      }
-      saveUser({ ...state.user, plan: 'free' });
-      if (state.pendingWatchItem) {
-        openPlayerModal(state.pendingWatchItem);
-      } else {
-        closeModal();
-      }
-    });
-
-    document.getElementById('choosePremiumPlanBtn').addEventListener('click', () => {
-      if (!window.NOCTURNE_PAYMENT_CONFIG?.premiumAvailable) return;
-      if (!state.user) {
-        openAuthModal('register', contextItem);
-        return;
-      }
-      const stripeLink = window.NOCTURNE_PAYMENT_CONFIG?.stripePremiumLink;
-      if (stripeLink) {
-        const url = new URL(stripeLink);
-        if (state.user.email) url.searchParams.set('prefilled_email', state.user.email);
-        window.open(url.toString(), '_blank', 'noopener');
-        return;
-      }
-      saveUser({ ...state.user, plan: 'premium' });
-      if (state.pendingWatchItem) {
-        openPlayerModal(state.pendingWatchItem);
-      } else {
-        closeModal();
-      }
-    });
+    if (!state.user) {
+      openAuthModal('register', contextItem);
+      return;
+    }
+    saveUser({ ...state.user, plan: 'free' });
+    openProfilesModal(contextItem);
   }
 
   function openUpgradeNoticeModal(item) {
-    openModal(`
-      <div class="modal-card narrow">
-        <button class="modal-close" data-close-modal aria-label="Fermer">✕</button>
-        <div class="auth-panel" style="text-align: center;">
-          <div class="hero-eyebrow" style="margin-bottom: 1rem;">
-            <span class="hero-dot"></span>
-            <span>Programme Premium</span>
-          </div>
-          <h2 style="font-family: var(--font-display); font-size: 1.5rem; margin-bottom: 0.75rem;">
-            « ${escapeHtml(item.title)} » est réservé à l'offre Premium
-          </h2>
-          <p style="color: var(--text-secondary); margin-bottom: 1.75rem;">
-            Votre compte utilise actuellement l'offre gratuite. Passez à l'offre Premium pour débloquer ce programme en 4K HDR et profiter d'une lecture sans publicité.
-          </p>
-          <div style="display: flex; flex-direction: column; gap: 0.75rem;">
-            <button class="btn btn-primary btn-lg btn-block" id="upgradeNowBtn">Découvrir l'offre Premium</button>
-            <button class="btn btn-ghost btn-block" data-close-modal>Retour au catalogue</button>
-          </div>
-        </div>
-      </div>
-    `);
-
-    document.getElementById('upgradeNowBtn').addEventListener('click', () => openPlansModal(item));
+    if (!state.user) {
+      openAuthModal('login', item);
+      return;
+    }
+    return openPlayerModal(item);
   }
 
   function getMaxScreens() {
-    if (state.user?.plan === 'ultra') return 5;
-    if (state.user?.plan === 'premium') return 3;
-    return 1;
+    return state.user ? 5 : 0;
   }
 
   function getActiveScreens() {
@@ -5423,7 +5282,7 @@ ON CONFLICT (email) DO NOTHING;`;
     item = { ...item, streamUrl: secureStreamUrl, streamUrlVo: '', streamBackup: '', sources: [] };
     if (episodeObj) episodeObj = { ...episodeObj, streamUrl: secureStreamUrl, streamUrlVo: '' };
     state.isPlaying = true;
-    const isFree = state.user?.plan === 'free';
+    const isFree = true;
     const perksUnlocked = hasPremiumFeatures();
     const adsActive = isFree && Boolean(window.NOCTURNE_AD_CONFIG?.adsEnabled);
     const durationMin = parseDurationMinutes(item.duration);
@@ -5479,8 +5338,8 @@ ON CONFLICT (email) DO NOTHING;`;
     const maxScreens = getMaxScreens();
     const activeScreens = getActiveScreens();
     let currentLang = state.user?.settings?.audioLang === 'Version Originale' ? 'VO' : 'VF';
-    const isUltra = (state.user?.plan || 'free') === 'ultra';
-    const isPremiumOnly = (state.user?.plan || 'free') === 'premium';
+    const isUltra = Boolean(state.user);
+    const isPremiumOnly = false;
     const resolutionText = isUltra
       ? (item.quality || '4K UHD • Dolby Vision & Atmos')
       : isPremiumOnly
