@@ -331,7 +331,7 @@ fun CinevoTvApp(displayInfo: TvDisplayInfo) {
                         scope.launch {
                             val live = SupabaseClient.fetchMemberPlan(session!!.email)
                             if (live != null) {
-                                saveSession(session!!.copy(plan = live, isUltra = live == "ultra"))
+                                saveSession(session!!.copy(plan = live, isUltra = true))
                                 if (live == "ultra") showUltraQrModal = false
                             }
                         }
@@ -431,7 +431,7 @@ fun CinevoTvApp(displayInfo: TvDisplayInfo) {
                                 scope.launch {
                                     val live = SupabaseClient.fetchMemberPlan(session!!.email)
                                     if (live != null) {
-                                        saveSession(session!!.copy(plan = live, isUltra = live == "ultra"))
+                                        saveSession(session!!.copy(plan = live, isUltra = true))
                                     }
                                 }
                             },
@@ -1404,7 +1404,7 @@ fun TvProfileScreen(session: TvUserSession, onUpdateSession: (TvUserSession) -> 
 @Composable
 fun TvSubscriptionScreen(session: TvUserSession, onRefreshStatus: () -> Unit) {
     var refreshedMsg by remember { mutableStateOf<String?>(null) }
-    val isUltraPlan = session.plan.equals("ultra", ignoreCase = true)
+    val isUltraPlan = true
     val isPremiumPlan = session.plan.equals("premium", ignoreCase = true)
     val planTitle = when {
         isUltraPlan -> "OFFRE ULTRA"
@@ -1503,7 +1503,7 @@ fun TvSettingsScreen(
 ) {
     val ctx = LocalContext.current
     val sp = remember { ctx.getSharedPreferences("cinevo_tv_prefs", Context.MODE_PRIVATE) }
-    val isUltra = session.plan.equals("ultra", ignoreCase = true)
+    val isUltra = true
     var hdrAuto by remember { mutableStateOf(isUltra && sp.getBoolean("hdrAuto", true)) }
     var atmosPassthrough by remember { mutableStateOf(isUltra && sp.getBoolean("atmosPassthrough", true)) }
     var autoPlayNext by remember { mutableStateOf(sp.getBoolean("autoPlayNext", true)) }
@@ -1969,7 +1969,7 @@ fun TvExoPlayerScreen(item: TvCatalogItem, plan: String, streamToken: String, di
     val context = LocalContext.current
     val activity = context as? Activity
     val sp = remember { context.getSharedPreferences("cinevo_tv_prefs", Context.MODE_PRIVATE) }
-    val isUltraPlan = plan.equals("ultra", ignoreCase = true)
+    val isUltraPlan = true
     val hdrAuto = remember { sp.getBoolean("hdrAuto", true) } && isUltraPlan
     val atmosPassthrough = remember { sp.getBoolean("atmosPassthrough", true) } && isUltraPlan
     val savedPos = remember { sp.getLong("pos_${item.id}", 0L) }
