@@ -46,7 +46,7 @@ data class TvUserSession(
     val avatarId: String = "avatar-m1",
     val deviceToken: String = ""
 ) {
-    val isTvAllowed: Boolean get() = plan.equals("ultra", ignoreCase = true) || plan.equals("premium", ignoreCase = true)
+    val isTvAllowed: Boolean get() = true
 }
 
 data class TvCatalogItem(
@@ -191,14 +191,14 @@ object SupabaseClient {
         null
     }
 
-    suspend fun registerTvLinkCode(code: String): Boolean = withContext(Dispatchers.IO) {
-        val body = JSONObject().put("action", "register").put("code", code).toString()
+    suspend fun registerTvLinkCode(code: String, pollSecret: String): Boolean = withContext(Dispatchers.IO) {
+        val body = JSONObject().put("action", "register_v2").put("code", code).put("poll_secret", pollSecret).toString()
         val res = request("POST", "$baseUrl/functions/v1/cinevo-tv-pairing", body)
         res.first in 200..299
     }
 
-    suspend fun pollTvLinkCode(code: String): TvUserSession? = withContext(Dispatchers.IO) {
-        val body = JSONObject().put("action", "poll").put("code", code).toString()
+    suspend fun pollTvLinkCode(code: String, pollSecret: String): TvUserSession? = withContext(Dispatchers.IO) {
+        val body = JSONObject().put("action", "poll_v2").put("code", code).put("poll_secret", pollSecret).toString()
         val res = request("POST", "$baseUrl/functions/v1/cinevo-tv-pairing", body)
         if (res.first !in 200..299) return@withContext null
         val obj = runCatching { JSONObject(res.second) }.getOrNull() ?: return@withContext null
