@@ -393,7 +393,7 @@ object SupabaseClient {
 
     suspend fun checkAppUpdate(currentVersionCode: Int): TvAppUpdateInfo? = withContext(Dispatchers.IO) {
         runCatching {
-            val conn = (URL("https://gamblingshield.github.io/cinevo/tv-version.json?t=${System.currentTimeMillis()}").openConnection() as HttpURLConnection).apply {
+            val conn = (URL("https://raw.githubusercontent.com/gamblingshield/cinevo/main/tv-version.json?t=${System.currentTimeMillis()}").openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
                 connectTimeout = 10000
                 readTimeout = 10000
