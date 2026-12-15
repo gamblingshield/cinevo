@@ -1992,14 +1992,14 @@ fun TvExoPlayerScreen(item: TvCatalogItem, plan: String, streamToken: String, di
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
-                text = if (streamLoading) "PRÉPARATION DU FLUX SÉCURISÉ" else "FLUX NON DISPONIBLE POUR VOTRE FORMULE",
+                text = if (streamLoading) "PRÉPARATION DU FLUX VIDÉO" else "FLUX INDISPONIBLE",
                 color = CinevoCrimson,
                 fontSize = 24.sp,
                 fontWeight = FontWeight.ExtraBold
             )
             Spacer(Modifier.height(12.dp))
             Text(
-                text = if (streamLoading) "Vérification de votre abonnement et récupération sécurisée du flux…" else "Aucun flux autorisé n'est disponible pour « ${item.title} ».",
+                text = if (streamLoading) "Récupération du flux vidéo sécurisé…" else "La source vidéo de « ${item.title} » est introuvable ou temporairement indisponible.",
                 color = Color.White,
                 fontSize = 16.sp
             )
