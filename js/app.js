@@ -6380,7 +6380,10 @@ ON CONFLICT (email) DO NOTHING;`;
       if (!document.getElementById('playerSourcesBar')) return;
       const resolved = Array.isArray(result?.sources) ? result.sources : [];
       availableSources = resolved;
-      if (!preferredLangSource && resolved.length) {
+      if (resolved[0]?.id === 'cinevo-private' && activeSourceId !== 'cinevo-private') {
+        // Le flux privé du catalogue prime sur une éventuelle source démo locale.
+        switchToSource(resolved[0]);
+      } else if (!preferredLangSource && resolved.length) {
         // Le catalogue public ne contient volontairement pas les URL privées :
         // on monte donc le flux sécurisé dès qu'il revient du serveur.
         switchToSource(resolved[0]);
