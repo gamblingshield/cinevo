@@ -5247,3 +5247,11 @@ body {
     padding-right: 0.48rem;
   }
 }
+
+
+/* CINEVO MOBILE NAV: keep bottom tabbar, remove top hamburger */
+@media (max-width: 767px) {
+  #mobileMenuBtn {
+    display: none !important;
+  }
+}
