@@ -3952,7 +3952,8 @@ ON CONFLICT (email) DO NOTHING;`;
       const { streamBackup: _omitBackup, streamUrlVo: _omitVo, genres: _privateGenres, ...supabaseItem } = newItem;
       const postRes = await supabaseCatalogWrite('cinevo_catalog', 'POST', supabaseItem);
       if (postRes) {
-        const privateDateSaved = await releaseDateRequest('POST', { id: newItem.id, releaseDate: privateReleaseDate });\n        const privateGenresSaved = await privateGenreRequest('POST', { id: newItem.id, genres: newItem.genres });\n        if (privateGenresSaved?.ok) privateGenresById[newItem.id] = [...newItem.genres];\n        else alert('Le média est ajouté, mais ses genres privés n\'ont pas pu être sauvegardés.');
+        const privateDateSaved = await releaseDateRequest('POST', { id: newItem.id, releaseDate: privateReleaseDate });
+        const privateGenresSaved = await privateGenreRequest('POST', { id: newItem.id, genres: newItem.genres });\n        if (privateGenresSaved?.ok) privateGenresById[newItem.id] = [...newItem.genres];\n        else alert('Le média est ajouté, mais ses genres privés n\'ont pas pu être sauvegardés.');
         if (!privateDateSaved) alert("Le média est ajouté, mais la date privée n'a pas pu être sauvegardée. Vérifie ta connexion administrateur.");
         await syncReleaseOrder();
       }
