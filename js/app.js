@@ -3929,7 +3929,7 @@ ON CONFLICT (email) DO NOTHING;`;
         duration: durationVal,
         rating: '16+',
         quality: '4K HDR • Dolby Atmos',
-        genres: [document.getElementById('admGenre').value],
+        genres: getSelectedAdminGenres(),
         isNew: false,
         isTrending: true,
         director: directorVal,
