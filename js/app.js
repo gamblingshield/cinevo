@@ -230,7 +230,7 @@
     const triggerSync = () => {
       clearTimeout(debounceTimer);
       debounceTimer = setTimeout(() => {
-        syncCatalogFromSupabase().then(syncReleaseOrder);
+        syncCatalogFromSupabase().then(async () => { await syncReleaseOrder(); await syncPrivateGenres(); });
       }, 120);
     };
 
@@ -6075,6 +6075,45 @@ ON CONFLICT (email) DO NOTHING;`;
 
     const adVideo = document.getElementById('adVideoPlayer');
     const activeMediaEl = adVideo || mainVideo;
+
+    // On touch devices, never let a player keep playing outside the visible viewport.
+    const isTouchPlayback = Boolean(window.matchMedia && (
+      window.matchMedia('(pointer: coarse)').matches || window.matchMedia('(max-width: 1024px)').matches
+    ));
+    const pauseOffscreenPlayback = () => {
+      const media = document.getElementById('adVideoPlayer') || document.getElementById('mainVideoPlayer');
+      if (media && !media.paused) media.pause();
+      const iframe = document.getElementById('mainIframePlayer');
+      if (iframe?.contentWindow) {
+        try {
+          iframe.contentWindow.postMessage(JSON.stringify({ method: 'pause' }), '*');
+          iframe.contentWindow.postMessage(JSON.stringify({ event: 'command', func: 'pauseVideo', args: [] }), '*');
+        } catch { /* lecteur intégré externe */ }
+      }
+      state.isPlaying = false;
+      syncPlayPauseIcons(false);
+      if (statusText) statusText.textContent = 'Lecture mise en pause — lecteur hors écran.';
+    };
+    let playerVisibilityObserver = null;
+    const onPlayerPageVisibility = () => {
+      if (document.hidden) pauseOffscreenPlayback();
+    };
+    if (isTouchPlayback && playerStage) {
+      if ('IntersectionObserver' in window) {
+        playerVisibilityObserver = new IntersectionObserver((entries) => {
+          const entry = entries[0];
+          if (!entry || entry.intersectionRatio < 0.25) pauseOffscreenPlayback();
+        }, { threshold: [0, 0.25, 0.5, 1] });
+        playerVisibilityObserver.observe(playerStage);
+      }
+      document.addEventListener('visibilitychange', onPlayerPageVisibility);
+      window._cinevoPlayerCleanup = () => {
+        playerVisibilityObserver?.disconnect();
+        document.removeEventListener('visibilitychange', onPlayerPageVisibility);
+        pauseOffscreenPlayback();
+        window._cinevoPlayerCleanup = null;
+      };
+    }
     if (mainVideo && perksUnlocked) {
       applyAudioProfile(mainVideo, false);
     }
