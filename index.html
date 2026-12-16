@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="google-site-verification" content="WKCGydYtLhcV1Zx0pZv4d95OUPb6F_JP_W1Sm4bZjbE" />
   <title>Cinevo — Cinéma &amp; Séries en Streaming</title>
   <link rel="icon" type="image/svg+xml" href="assets/cinevo-logo.svg?v=39" />
@@ -51,7 +51,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Oswald:wght@500;700&family=Outfit:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
   <noscript><link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Oswald:wght@500;700&family=Outfit:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap" rel="stylesheet" /></noscript>
-  <link rel="stylesheet" href="css/styles.css?v=107" />
+  <link rel="stylesheet" href="css/styles.css?v=108" />
 
   <!-- =======================================================================
        RÉGIE PUBLICITAIRE (Google AdSense / Google IMA SDK)
@@ -248,5 +248,29 @@
   <script defer src="https://cdn.jsdelivr.net/npm/hls.js@1.5.18/dist/hls.min.js"></script>
   <script defer src="js/data.js?v=42"></script>
   <script defer src="js/app.js?v=106"></script>
+  <script id="cinevo-mobile-tablet-fix-js">
+  (function () {
+    "use strict";
+
+    function configureHorizontalScroll() {
+      document.querySelectorAll("*").forEach(function (el) {
+        var style = window.getComputedStyle(el);
+        var isHorizontalScroll =
+          (style.overflowX === "auto" || style.overflowX === "scroll") &&
+          el.scrollWidth > el.clientWidth + 4;
+
+        if (isHorizontalScroll) {
+          el.style.webkitOverflowScrolling = "touch";
+        }
+      });
+    }
+
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", configureHorizontalScroll, { once: true });
+    } else {
+      configureHorizontalScroll();
+    }
+  })();
+  </script>
 </body>
 </html>
