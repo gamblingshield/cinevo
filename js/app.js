@@ -5604,7 +5604,7 @@ ON CONFLICT (email) DO NOTHING;`;
       : isEmbedSource
       ? `<iframe class="player-video-ad" id="mainIframePlayer" src="${streamUrl}" title="${escapeHtml(displayTitle)}" allow="autoplay; encrypted-media; fullscreen; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen style="border:0; z-index:1;"></iframe>`
       : streamUrl
-      ? `<video class="player-video-ad" id="mainVideoPlayer" ${isHlsSource ? '' : `src="${streamUrl}"`} preload="auto" autoplay playsinline webkit-playsinline loop style="z-index:1;"></video>`
+      ? `<video class="player-video-ad" id="mainVideoPlayer" ${isHlsSource ? '' : `src="${streamUrl}"`} preload="auto" autoplay playsinline webkit-playsinline style="z-index:1;"></video>`
       : '';
 
     const centerStageHtml = adsActive
@@ -6223,7 +6223,11 @@ ON CONFLICT (email) DO NOTHING;`;
           }
           showPlayerError('');
           renderHlsSelectors();
-          if (state.isPlaying) videoEl.play().catch(() => {});
+          if (state.isPlaying) videoEl.play().catch(() => {
+            state.isPlaying = false;
+            syncPlayPauseIcons(false);
+            if (statusText && !adsActive) statusText.textContent = 'Touchez Lecture pour démarrer la vidéo.';
+          });
         });
         hls.on(window.Hls.Events.AUDIO_TRACKS_UPDATED, renderHlsSelectors);
         hls.on(window.Hls.Events.SUBTITLE_TRACKS_UPDATED, renderHlsSelectors);
@@ -6241,7 +6245,11 @@ ON CONFLICT (email) DO NOTHING;`;
         });
       } else if (videoEl.canPlayType('application/vnd.apple.mpegurl')) {
         videoEl.src = hlsUrl;
-        if (state.isPlaying) videoEl.play().catch(() => {});
+        if (state.isPlaying) videoEl.play().catch(() => {
+          state.isPlaying = false;
+          syncPlayPauseIcons(false);
+          if (statusText && !adsActive) statusText.textContent = 'Touchez Lecture pour démarrer la vidéo.';
+        });
       } else {
         showPlayerError('Votre navigateur ne prend pas en charge le streaming adaptatif HLS (.m3u8).');
       }
@@ -6285,7 +6293,7 @@ ON CONFLICT (email) DO NOTHING;`;
           targetVideo.playsInline = true;
           targetVideo.setAttribute('webkit-playsinline', 'true');
           if (isTouchDevice) targetVideo.controls = true;
-          targetVideo.loop = !useHls;
+          targetVideo.loop = false;
           playerStage.insertBefore(targetVideo, playerStage.querySelector('.player-overlay-ui'));
           if (perksUnlocked) applyAudioProfile(targetVideo, false);
           attachVideoFallback(targetVideo);
@@ -6298,7 +6306,11 @@ ON CONFLICT (email) DO NOTHING;`;
           const t = oldVideo ? targetVideo.currentTime || 0 : 0;
           targetVideo.src = playUrl;
           targetVideo.currentTime = t;
-          if (state.isPlaying) targetVideo.play().catch(() => {});
+          if (state.isPlaying) targetVideo.play().catch(() => {
+            state.isPlaying = false;
+            syncPlayPauseIcons(false);
+            if (statusText && !adsActive) statusText.textContent = 'Touchez Lecture pour démarrer la vidéo.';
+          });
         }
       }
     }
