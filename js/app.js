@@ -3128,8 +3128,8 @@ ON CONFLICT (email) DO NOTHING;`;
                 </div>
               </div>
               <div class="form-group">
-                <label class="form-label" for="admGenre">Genre principal</label>
-                <select class="form-input" id="admGenre">
+                <label class="form-label" for="admGenre">Genres (identification automatique possible)</label>
+                <select class="form-input" id="admGenre" multiple size="5" aria-describedby="admGenreHelp">
                   <option value="Action">Action</option>
                   <option value="Animation">Animation</option>
                   <option value="Aventure">Aventure</option>
@@ -3152,6 +3152,7 @@ ON CONFLICT (email) DO NOTHING;`;
                   <option value="Thriller" selected>Thriller</option>
                   <option value="Western">Western</option>
                 </select>
+                <small id="admGenreHelp" style="display:block;color:var(--text-muted);font-size:.76rem;margin-top:.35rem;">Plusieurs genres peuvent être sélectionnés. L'identification TMDB les cochera automatiquement après vérification.</small>
               </div>
               <div class="form-group">
                 <label class="form-label" for="admPlatform">Distribution (Plateforme de streaming)</label>
@@ -3632,6 +3633,9 @@ ON CONFLICT (email) DO NOTHING;`;
         if (document.getElementById('admStream1080')) document.getElementById('admStream1080').value = '';
         if (document.getElementById('admStream4k')) document.getElementById('admStream4k').value = '';
         document.getElementById('admSynopsis').value = '';
+        const genreSelect = document.getElementById('admGenre');
+        if (genreSelect) Array.from(genreSelect.options).forEach((opt) => { opt.selected = opt.value === 'Thriller'; });
+        if (document.getElementById('admGenreHelp')) document.getElementById('admGenreHelp').textContent = 'Plusieurs genres peuvent être sélectionnés. L’identification TMDB les cochera automatiquement après vérification.';
         if (document.getElementById('tmdbQueryInput')) document.getElementById('tmdbQueryInput').value = '';
         if (document.getElementById('tmdbResultsBox')) document.getElementById('tmdbResultsBox').innerHTML = '';
       });
@@ -3684,17 +3688,7 @@ ON CONFLICT (email) DO NOTHING;`;
             tmdbResultsBox.innerHTML = `<p style="font-size:0.82rem; color:var(--text-muted);">Aucun résultat TMDB.</p>`;
             return;
           }
-          const TMDB_GENRE_MAP = {
-            53: 'Thriller',
-            878: 'Science-Fiction',
-            18: 'Drame',
-            80: 'Policier',
-            28: 'Action',
-            36: 'Historique',
-            14: 'Fantastique'
-          };
           const tmdbCache = hits.map((h) => {
-            const mappedGenre = (h.genre_ids || []).map((id) => TMDB_GENRE_MAP[id]).find(Boolean) || 'Drame';
             return {
               tmdbId: h.id,
               title: h.title || h.name,
@@ -3704,7 +3698,7 @@ ON CONFLICT (email) DO NOTHING;`;
               backdrop: h.backdrop_path ? `https://image.tmdb.org/t/p/w1280${h.backdrop_path}` : (h.poster_path ? `https://image.tmdb.org/t/p/w780${h.poster_path}` : 'assets/posters/hero-eclipse.jpg'),
               type: h.media_type === 'tv' ? 'serie' : 'film',
               mediaType: h.media_type,
-              genre: mappedGenre,
+              genreIds: Array.isArray(h.genre_ids) ? h.genre_ids : [],
               synopsis: h.overview || 'Résumé importé depuis TMDB.'
             };
           });
@@ -3730,7 +3724,8 @@ ON CONFLICT (email) DO NOTHING;`;
               document.getElementById('admType').dispatchEvent(new Event('change'));
               document.getElementById('admYear').value = info.year;
               if (document.getElementById('admReleaseDate')) document.getElementById('admReleaseDate').value = info.releaseDate || '';
-              document.getElementById('admGenre').value = info.genre;
+              const genreSelect = document.getElementById('admGenre');
+              if (genreSelect) Array.from(genreSelect.options).forEach((opt) => { opt.selected = false; });
               if (document.getElementById('admDurationHours')) document.getElementById('admDurationHours').value = info.type === 'serie' ? 0 : 2;
               if (document.getElementById('admDurationMinutes')) document.getElementById('admDurationMinutes').value = info.type === 'serie' ? 45 : 5;
               document.getElementById('admPoster').value = info.poster;
@@ -3740,13 +3735,35 @@ ON CONFLICT (email) DO NOTHING;`;
 
               // Récupérer automatiquement les vidéos officielles + réalisation, acteurs et plateforme depuis TMDB
               try {
-                const [frRes, enRes, credRes, provRes] = await Promise.all([
+                const [detailRes, frRes, enRes, credRes, provRes] = await Promise.all([
+                  fetch(`https://api.themoviedb.org/3/${info.mediaType}/${info.tmdbId}?api_key=${encodeURIComponent(key)}&language=fr-FR`),
                   fetch(`https://api.themoviedb.org/3/${info.mediaType}/${info.tmdbId}/videos?api_key=${encodeURIComponent(key)}&language=fr-FR`),
                   fetch(`https://api.themoviedb.org/3/${info.mediaType}/${info.tmdbId}/videos?api_key=${encodeURIComponent(key)}&language=en-US`),
                   fetch(`https://api.themoviedb.org/3/${info.mediaType}/${info.tmdbId}/credits?api_key=${encodeURIComponent(key)}&language=fr-FR`),
                   fetch(`https://api.themoviedb.org/3/${info.mediaType}/${info.tmdbId}/watch/providers?api_key=${encodeURIComponent(key)}`)
                 ]);
-                const [frData, enData, credData, provData] = await Promise.all([frRes.json(), enRes.json(), credRes.json(), provRes.json()]);
+                const [detailData, frData, enData, credData, provData] = await Promise.all([detailRes.json(), frRes.json(), enRes.json(), credRes.json(), provRes.json()]);
+                const genreMap = {
+                  'Action': 'Action', 'Animation': 'Animation', 'Aventure': 'Aventure',
+                  'Comédie': 'Comédie', 'Crime': 'Policier', 'Documentaire': 'Documentaire',
+                  'Drame': 'Drame', 'Familial': 'Famille', 'Famille': 'Famille',
+                  'Fantastique': 'Fantastique', 'Histoire': 'Historique', 'Historique': 'Historique',
+                  'Horreur': 'Horreur', 'Musique': 'Musical', 'Musical': 'Musical',
+                  'Mystère': 'Mystère', 'Romance': 'Romance', 'Science-Fiction': 'Science-Fiction',
+                  'Téléfilm': null, 'Thriller': 'Thriller', 'Guerre': 'Guerre', 'Western': 'Western'
+                };
+                const detectedGenres = (detailData.genres || [])
+                  .map((g) => genreMap[g.name])
+                  .filter((g, idx, arr) => g && arr.indexOf(g) === idx);
+                const genreSelect = document.getElementById('admGenre');
+                if (genreSelect && detectedGenres.length) {
+                  Array.from(genreSelect.options).forEach((opt) => { opt.selected = detectedGenres.includes(opt.value); });
+                  const genreHelp = document.getElementById('admGenreHelp');
+                  if (genreHelp) genreHelp.textContent = `Genres identifiés par TMDB : ${detectedGenres.join(' • ')}`;
+                } else {
+                  const genreHelp = document.getElementById('admGenreHelp');
+                  if (genreHelp) genreHelp.textContent = 'TMDB ne fournit pas de genres reconnus pour ce titre. Sélectionnez-les manuellement.';
+                }
                 const ytFr = (frData.results || []).find((v) => v.site === 'YouTube');
                 const ytEn = (enData.results || []).find((v) => v.site === 'YouTube');
                 const vfUrl = ytFr?.key ? `https://www.youtube.com/embed/${ytFr.key}?autoplay=1&rel=0` : (ytEn?.key ? `https://www.youtube.com/embed/${ytEn.key}?autoplay=1&rel=0` : '');
@@ -3889,7 +3906,7 @@ ON CONFLICT (email) DO NOTHING;`;
           year: Number(document.getElementById('admYear').value) || 2026,
           duration: durationVal,
           quality: existingItem?.quality || '4K HDR • Dolby Atmos',
-          genres: [document.getElementById('admGenre').value],
+          genres: Array.from(document.getElementById('admGenre').selectedOptions).map((opt) => opt.value),
           director: directorVal,
           cast: castArr,
           poster: document.getElementById('admPoster').value.trim() || 'assets/posters/hero-eclipse.jpg',
@@ -4048,7 +4065,8 @@ ON CONFLICT (email) DO NOTHING;`;
         const minMatch = durStr.match(/(\d+)\s*min/i);
         if (document.getElementById('admDurationHours')) document.getElementById('admDurationHours').value = hmMatch ? Number(hmMatch[1]) : 0;
         if (document.getElementById('admDurationMinutes')) document.getElementById('admDurationMinutes').value = hmMatch ? Number(hmMatch[2] || 0) : (minMatch ? Number(minMatch[1]) : 45);
-        document.getElementById('admGenre').value = item.genres?.[0] || 'Thriller';
+        const genreSelect = document.getElementById('admGenre');
+        if (genreSelect) Array.from(genreSelect.options).forEach((opt) => { opt.selected = (item.genres || []).includes(opt.value); });
         if (document.getElementById('admPlatform')) {
           const platMatch = String(item.typeLabel || '').split('•')[1]?.trim();
           document.getElementById('admPlatform').value = platMatch || 'Cinevo Original';
