@@ -5904,3 +5904,77 @@ body {
   .user-plan-tag { font-size: .53rem; }
   .user-pill-chevron { width: 12px; height: 12px; }
 }
+
+
+/* CINEVO — iOS safe-area and mobile header framing */
+@media (max-width: 767px) {
+  .site-header {
+    top: 0;
+    padding-top: env(safe-area-inset-top, 0px);
+    background: rgba(7, 7, 9, 0.97);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+  }
+
+  .header-inner {
+    min-height: 64px;
+    box-sizing: border-box;
+    padding-top: 0.55rem;
+    padding-bottom: 0.55rem;
+    padding-left: max(1rem, env(safe-area-inset-left, 0px));
+    padding-right: max(1rem, env(safe-area-inset-right, 0px));
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 0.75rem;
+  }
+
+  .brand-logo,
+  .header-right,
+  #authHeaderSlot,
+  .user-menu-wrap {
+    align-self: center;
+  }
+
+  .logo-mobile .logo-text {
+    line-height: 1;
+    letter-spacing: -0.015em;
+  }
+
+  .user-pill {
+    min-height: 46px;
+    box-sizing: border-box;
+    align-items: center;
+    border-radius: 999px;
+  }
+
+  .user-pill .user-avatar {
+    border-radius: 50%;
+  }
+
+  .user-meta {
+    justify-content: center;
+    line-height: 1.12;
+  }
+
+  .user-name,
+  .user-plan-tag {
+    white-space: nowrap;
+  }
+
+  .user-dropdown {
+    margin-top: 2px;
+  }
+}
+
+@media (max-width: 380px) {
+  .header-inner {
+    min-height: 60px;
+    padding-left: max(0.75rem, env(safe-area-inset-left, 0px));
+    padding-right: max(0.75rem, env(safe-area-inset-right, 0px));
+    column-gap: 0.5rem;
+  }
+
+  .user-pill {
+    min-height: 43px;
+  }
+}
