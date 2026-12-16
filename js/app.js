@@ -5419,7 +5419,10 @@ ON CONFLICT (email) DO NOTHING;`;
         Authorization: `Bearer ${accessToken}`,
         'Content-Type': 'application/json'
       },
-      body: JSON.stringify({ media_id: String(item.id), quality: 'auto' })
+      body: JSON.stringify({
+        media_id: String(item.id),
+        quality: state.user?.plan === 'ultra' ? '4k' : state.user?.plan === 'premium' ? '1080p' : '720p'
+      })
     });
 
     try {
