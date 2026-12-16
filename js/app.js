@@ -257,7 +257,7 @@
               ws.send(JSON.stringify({ topic: 'phoenix', event: 'heartbeat', payload: {}, ref: String(refCounter++) }));
             }
           }, 25000);
-          syncCatalogFromSupabase().then(syncReleaseOrder);
+          syncCatalogFromSupabase().then(async () => { await syncReleaseOrder(); await syncPrivateGenres(); });
         };
         ws.onmessage = (evt) => {
           try {
@@ -3889,7 +3889,8 @@ ON CONFLICT (email) DO NOTHING;`;
           if (ki >= 0) CATALOG[ki] = updatedItem;
           await supabaseCatalogWrite('cinevo_catalog', 'POST', { ...supabasePatch, id: freshId });
         }
-        const privateDateSaved = await releaseDateRequest('POST', { id: updatedItem.id, releaseDate: privateReleaseDate });\n        const privateGenresSaved = await privateGenreRequest('POST', { id: updatedItem.id, genres: updatedItem.genres });\n        if (privateGenresSaved?.ok) privateGenresById[updatedItem.id] = [...updatedItem.genres];\n        else alert('Le média a été enregistré, mais ses genres privés n\'ont pas pu être sauvegardés.');
+        const privateDateSaved = await releaseDateRequest('POST', { id: updatedItem.id, releaseDate: privateReleaseDate });
+        const privateGenresSaved = await privateGenreRequest('POST', { id: updatedItem.id, genres: updatedItem.genres });\n        if (privateGenresSaved?.ok) privateGenresById[updatedItem.id] = [...updatedItem.genres];\n        else alert('Le média a été enregistré, mais ses genres privés n\'ont pas pu être sauvegardés.');
         if (!privateDateSaved) alert("Le média a été enregistré, mais sa date privée n'a pas pu être sauvegardée. Vérifie ta connexion administrateur.");
         await syncReleaseOrder();
         editingItemId = null;
@@ -6523,6 +6524,7 @@ ON CONFLICT (email) DO NOTHING;`;
      ======================================================================== */
 
   function openModal(html) {
+    window._cinevoPlayerCleanup?.();
     modalRoot.innerHTML = `<div class="modal-backdrop" id="modalBackdrop">${html}</div>`;
     document.body.style.overflow = 'hidden';
 
@@ -6535,6 +6537,7 @@ ON CONFLICT (email) DO NOTHING;`;
   }
 
   function closeModal() {
+    window._cinevoPlayerCleanup?.();
     modalRoot.innerHTML = '';
     document.body.style.overflow = '';
     if (['accueil', 'abonnement', 'profil'].includes(state.route)) renderPage();
@@ -6569,7 +6572,7 @@ ON CONFLICT (email) DO NOTHING;`;
       openAuthModal('login');
     }
   }
-  syncCatalogFromSupabase().then(syncReleaseOrder);
+  syncCatalogFromSupabase().then(async () => { await syncReleaseOrder(); await syncPrivateGenres(); });
   syncBannersFromSupabase();
   startCatalogRealtime();
   syncMembersFromSupabase();
