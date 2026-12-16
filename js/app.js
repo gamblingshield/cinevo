@@ -36,6 +36,31 @@
       const data = await res.json().catch(() => ({})); return res.ok ? data : null;
     } catch { return null; }
   }
+  let privateGenresById = {};
+  async function privateGenreRequest(method, payload, id) {
+    const sb = getSupabaseConfig(); if (!sb) return null;
+    const headers = { apikey: sb.key, 'Content-Type': 'application/json' };
+    if (state.user?.accessToken) headers.Authorization = 'Bearer ' + state.user.accessToken;
+    try {
+      const base = sb.url + '/functions/v1/cinevo-genres';
+      const url = method === 'GET' ? (id ? base + '?id=' + encodeURIComponent(id) : base + '?action=all') : base;
+      const res = await fetch(url, { method, headers, ...(payload ? { body: JSON.stringify(payload) } : {}) });
+      const data = await res.json().catch(() => ({})); return res.ok ? data : null;
+    } catch { return null; }
+  }
+  async function syncPrivateGenres() {
+    const data = await privateGenreRequest('GET');
+    if (!Array.isArray(data?.items)) return;
+    privateGenresById = Object.fromEntries(data.items.map((row) => [row.catalog_id, Array.isArray(row.genres) ? row.genres : []]));
+    CATALOG.forEach((item) => { if (privateGenresById[item.id]?.length) item.genres = [...privateGenresById[item.id]]; });
+    if (['accueil','films','series','decouverte'].includes(state.route)) renderPage();
+  }
+  const CINEVO_GENRE_OPTIONS = ['Action','Animation','Aventure','Biopic','Comédie','Documentaire','Drame','Espionnage','Famille','Fantastique','Guerre','Historique','Horreur','Musical','Mystère','Policier','Romance','Science-Fiction','Sport','Thriller','Western'];
+  function getSelectedAdminGenres() { return [...(appRoot?.querySelectorAll('[data-admin-genre]:checked') || [])].map((el) => el.value); }
+  function setAdminGenres(values) {
+    const selected = new Set((Array.isArray(values) ? values : [values]).filter(Boolean));
+    appRoot?.querySelectorAll('[data-admin-genre]').forEach((el) => { el.checked = selected.has(el.value); });
+  }
   async function syncReleaseOrder() {
     const sb = getSupabaseConfig(); if (!sb) return;
     try {
@@ -205,7 +230,7 @@
     const triggerSync = () => {
       clearTimeout(debounceTimer);
       debounceTimer = setTimeout(() => {
-        syncCatalogFromSupabase().then(syncReleaseOrder);
+        syncCatalogFromSupabase().then(async () => { await syncReleaseOrder(); await syncPrivateGenres(); });
       }, 120);
     };
 
@@ -232,7 +257,7 @@
               ws.send(JSON.stringify({ topic: 'phoenix', event: 'heartbeat', payload: {}, ref: String(refCounter++) }));
             }
           }, 25000);
-          syncCatalogFromSupabase().then(syncReleaseOrder);
+          syncCatalogFromSupabase().then(async () => { await syncReleaseOrder(); await syncPrivateGenres(); });
         };
         ws.onmessage = (evt) => {
           try {
@@ -274,6 +299,7 @@
       try {
         await syncCatalogFromSupabase();
         await syncReleaseOrder();
+        await syncPrivateGenres();
         await syncBannersFromSupabase();
       } catch (error) {
         console.warn('[Cinevo] Synchronisation mobile différée :', error);
@@ -3127,66 +3153,12 @@ ON CONFLICT (email) DO NOTHING;`;
                   <span style="color:var(--text-muted); font-size:0.86rem;">min</span>
                 </div>
               </div>
-              <div class="form-group">
-                <label class="form-label" for="admGenre">Genre principal</label>
-                <select class="form-input" id="admGenre">
-                  <option value="Action">Action</option>
-                  <option value="Animation">Animation</option>
-                  <option value="Aventure">Aventure</option>
-                  <option value="Biopic">Biopic</option>
-                  <option value="Comédie">Comédie</option>
-                  <option value="Documentaire">Documentaire</option>
-                  <option value="Drame">Drame</option>
-                  <option value="Espionnage">Espionnage</option>
-                  <option value="Famille">Famille</option>
-                  <option value="Fantastique">Fantastique</option>
-                  <option value="Guerre">Guerre</option>
-                  <option value="Historique">Historique</option>
-                  <option value="Horreur">Horreur</option>
-                  <option value="Musical">Musical</option>
-                  <option value="Mystère">Mystère</option>
-                  <option value="Policier">Policier</option>
-                  <option value="Romance">Romance</option>
-                  <option value="Science-Fiction">Science-Fiction</option>
-                  <option value="Sport">Sport</option>
-                  <option value="Thriller" selected>Thriller</option>
-                  <option value="Western">Western</option>
-                </select>
-              </div>
-              <div class="form-group">
-                <label class="form-label" for="admPlatform">Distribution (Plateforme de streaming)</label>
-                <select class="form-input" id="admPlatform">
-                  <option value="Cinevo Original">Cinevo Original</option>
-                  <option value="Netflix">Netflix</option>
-                  <option value="Prime Video">Prime Video</option>
-                  <option value="Disney+">Disney+</option>
-                  <option value="Apple TV+">Apple TV+</option>
-                  <option value="Max (HBO)">Max (HBO)</option>
-                  <option value="Paramount+">Paramount+</option>
-                  <option value="Peacock">Peacock</option>
-                  <option value="Hulu">Hulu</option>
-                  <option value="Canal+">Canal+</option>
-                  <option value="OCS">OCS</option>
-                  <option value="TF1+">TF1+</option>
-                  <option value="M6+">M6+</option>
-                  <option value="France.tv">France.tv</option>
-                  <option value="Arte">Arte</option>
-                  <option value="Rakuten TV">Rakuten TV</option>
-                  <option value="Crunchyroll">Crunchyroll</option>
-                  <option value="Anime Digital Network">Anime Digital Network</option>
-                  <option value="Wakanim">Wakanim</option>
-                  <option value="MUBI">MUBI</option>
-                  <option value="Universal Pictures">Universal Pictures</option>
-                  <option value="Warner Bros.">Warner Bros.</option>
-                  <option value="Sony Pictures">Sony Pictures</option>
-                  <option value="20th Century Studios">20th Century Studios</option>
-                  <option value="StudioCanal">StudioCanal</option>
-                  <option value="Pathé">Pathé</option>
-                  <option value="Gaumont">Gaumont</option>
-                  <option value="A24">A24</option>
-                  <option value="Lionsgate">Lionsgate</option>
-                  <option value="MGM">MGM</option>
-                </select>
+              <div class="form-group" style="grid-column:1 / -1;">
+                <label class="form-label">Genres du programme</label>
+                <div id="admGenresGroup" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:.45rem;padding:.7rem;border:1px solid var(--border-subtle);border-radius:10px;background:rgba(255,255,255,.025);">
+                  ${CINEVO_GENRE_OPTIONS.map((genre) => `<label style="display:flex;align-items:center;gap:.45rem;font-size:.84rem;color:var(--text-secondary);"><input type="checkbox" data-admin-genre value="${escapeHtml(genre)}" ${genre === 'Thriller' ? 'checked' : ''} />${escapeHtml(genre)}</label>`).join('')}
+                </div>
+                <small style="color:var(--text-muted);font-size:.72rem;">Genres détectés automatiquement depuis TMDB, à valider ou corriger avant l'enregistrement.</small>
               </div>
               <div class="form-group">
                 <label class="form-label" for="admDirector">Réalisation</label>
@@ -3685,16 +3657,14 @@ ON CONFLICT (email) DO NOTHING;`;
             return;
           }
           const TMDB_GENRE_MAP = {
-            53: 'Thriller',
-            878: 'Science-Fiction',
-            18: 'Drame',
-            80: 'Policier',
-            28: 'Action',
-            36: 'Historique',
-            14: 'Fantastique'
+            28:'Action', 12:'Aventure', 16:'Animation', 35:'Comédie', 80:'Policier',
+            99:'Documentaire', 18:'Drame', 10751:'Famille', 14:'Fantastique',
+            36:'Historique', 27:'Horreur', 10402:'Musical', 9648:'Mystère',
+            10749:'Romance', 878:'Science-Fiction', 10752:'Guerre', 53:'Thriller', 37:'Western',
+            10759:'Action', 10765:'Science-Fiction', 10768:'Guerre'
           };
           const tmdbCache = hits.map((h) => {
-            const mappedGenre = (h.genre_ids || []).map((id) => TMDB_GENRE_MAP[id]).find(Boolean) || 'Drame';
+            const mappedGenres = [...new Set((h.genre_ids || []).map((id) => TMDB_GENRE_MAP[id]).filter(Boolean))];
             return {
               tmdbId: h.id,
               title: h.title || h.name,
@@ -3704,7 +3674,7 @@ ON CONFLICT (email) DO NOTHING;`;
               backdrop: h.backdrop_path ? `https://image.tmdb.org/t/p/w1280${h.backdrop_path}` : (h.poster_path ? `https://image.tmdb.org/t/p/w780${h.poster_path}` : 'assets/posters/hero-eclipse.jpg'),
               type: h.media_type === 'tv' ? 'serie' : 'film',
               mediaType: h.media_type,
-              genre: mappedGenre,
+              genres: mappedGenres.length ? mappedGenres : ['Drame'],
               synopsis: h.overview || 'Résumé importé depuis TMDB.'
             };
           });
@@ -3730,7 +3700,7 @@ ON CONFLICT (email) DO NOTHING;`;
               document.getElementById('admType').dispatchEvent(new Event('change'));
               document.getElementById('admYear').value = info.year;
               if (document.getElementById('admReleaseDate')) document.getElementById('admReleaseDate').value = info.releaseDate || '';
-              document.getElementById('admGenre').value = info.genre;
+              setAdminGenres(info.genres);
               if (document.getElementById('admDurationHours')) document.getElementById('admDurationHours').value = info.type === 'serie' ? 0 : 2;
               if (document.getElementById('admDurationMinutes')) document.getElementById('admDurationMinutes').value = info.type === 'serie' ? 45 : 5;
               document.getElementById('admPoster').value = info.poster;
@@ -3889,7 +3859,7 @@ ON CONFLICT (email) DO NOTHING;`;
           year: Number(document.getElementById('admYear').value) || 2026,
           duration: durationVal,
           quality: existingItem?.quality || '4K HDR • Dolby Atmos',
-          genres: [document.getElementById('admGenre').value],
+          genres: getSelectedAdminGenres(),
           director: directorVal,
           cast: castArr,
           poster: document.getElementById('admPoster').value.trim() || 'assets/posters/hero-eclipse.jpg',
@@ -3906,7 +3876,7 @@ ON CONFLICT (email) DO NOTHING;`;
         saveCustomCatalog(customItems);
         const catIdx = CATALOG.findIndex((c) => c.id === editingItemId);
         if (catIdx >= 0) CATALOG[catIdx] = updatedItem;
-        const { streamBackup: _omitB, streamUrlVo: _omitVo, ...supabasePatch } = updatedItem;
+        const { streamBackup: _omitB, streamUrlVo: _omitVo, genres: _privateGenres, ...supabasePatch } = updatedItem;
         const patchRes = await supabaseCatalogWrite(`cinevo_catalog?id=eq.${encodeURIComponent(editingItemId)}`, 'PATCH', supabasePatch);
         if (!Array.isArray(patchRes) || !patchRes.length) {
           const oldId = editingItemId;
@@ -3920,6 +3890,9 @@ ON CONFLICT (email) DO NOTHING;`;
           await supabaseCatalogWrite('cinevo_catalog', 'POST', { ...supabasePatch, id: freshId });
         }
         const privateDateSaved = await releaseDateRequest('POST', { id: updatedItem.id, releaseDate: privateReleaseDate });
+        const privateGenresSaved = await privateGenreRequest('POST', { id: updatedItem.id, genres: updatedItem.genres });
+        if (privateGenresSaved?.ok) privateGenresById[updatedItem.id] = [...updatedItem.genres];
+        else alert('Le média a été enregistré, mais ses genres privés n\'ont pas pu être sauvegardés.');
         if (!privateDateSaved) alert("Le média a été enregistré, mais sa date privée n'a pas pu être sauvegardée. Vérifie ta connexion administrateur.");
         await syncReleaseOrder();
         editingItemId = null;
@@ -3961,7 +3934,7 @@ ON CONFLICT (email) DO NOTHING;`;
         duration: durationVal,
         rating: '16+',
         quality: '4K HDR • Dolby Atmos',
-        genres: [document.getElementById('admGenre').value],
+        genres: getSelectedAdminGenres(),
         isNew: false,
         isTrending: true,
         director: directorVal,
@@ -3978,10 +3951,13 @@ ON CONFLICT (email) DO NOTHING;`;
       const updatedCustom = [newItem, ...customItems];
       saveCustomCatalog(updatedCustom);
       CATALOG.unshift(newItem);
-      const { streamBackup: _omitBackup, streamUrlVo: _omitVo, ...supabaseItem } = newItem;
+      const { streamBackup: _omitBackup, streamUrlVo: _omitVo, genres: _privateGenres, ...supabaseItem } = newItem;
       const postRes = await supabaseCatalogWrite('cinevo_catalog', 'POST', supabaseItem);
       if (postRes) {
         const privateDateSaved = await releaseDateRequest('POST', { id: newItem.id, releaseDate: privateReleaseDate });
+        const privateGenresSaved = await privateGenreRequest('POST', { id: newItem.id, genres: newItem.genres });
+        if (privateGenresSaved?.ok) privateGenresById[newItem.id] = [...newItem.genres];
+        else alert('Le média est ajouté, mais ses genres privés n\'ont pas pu être sauvegardés.');
         if (!privateDateSaved) alert("Le média est ajouté, mais la date privée n'a pas pu être sauvegardée. Vérifie ta connexion administrateur.");
         await syncReleaseOrder();
       }
@@ -4048,7 +4024,8 @@ ON CONFLICT (email) DO NOTHING;`;
         const minMatch = durStr.match(/(\d+)\s*min/i);
         if (document.getElementById('admDurationHours')) document.getElementById('admDurationHours').value = hmMatch ? Number(hmMatch[1]) : 0;
         if (document.getElementById('admDurationMinutes')) document.getElementById('admDurationMinutes').value = hmMatch ? Number(hmMatch[2] || 0) : (minMatch ? Number(minMatch[1]) : 45);
-        document.getElementById('admGenre').value = item.genres?.[0] || 'Thriller';
+        const storedGenres = await privateGenreRequest('GET', null, item.id);
+        setAdminGenres(storedGenres?.genres?.length ? storedGenres.genres : (item.genres?.length ? item.genres : ['Thriller']));
         if (document.getElementById('admPlatform')) {
           const platMatch = String(item.typeLabel || '').split('•')[1]?.trim();
           document.getElementById('admPlatform').value = platMatch || 'Cinevo Original';
@@ -6107,6 +6084,45 @@ ON CONFLICT (email) DO NOTHING;`;
 
     const adVideo = document.getElementById('adVideoPlayer');
     const activeMediaEl = adVideo || mainVideo;
+
+    // On touch devices, never let a player keep playing outside the visible viewport.
+    const isTouchPlayback = Boolean(window.matchMedia && (
+      window.matchMedia('(pointer: coarse)').matches || window.matchMedia('(max-width: 1024px)').matches
+    ));
+    const pauseOffscreenPlayback = () => {
+      const media = document.getElementById('adVideoPlayer') || document.getElementById('mainVideoPlayer');
+      if (media && !media.paused) media.pause();
+      const iframe = document.getElementById('mainIframePlayer');
+      if (iframe?.contentWindow) {
+        try {
+          iframe.contentWindow.postMessage(JSON.stringify({ method: 'pause' }), '*');
+          iframe.contentWindow.postMessage(JSON.stringify({ event: 'command', func: 'pauseVideo', args: [] }), '*');
+        } catch { /* lecteur intégré externe */ }
+      }
+      state.isPlaying = false;
+      syncPlayPauseIcons(false);
+      if (statusText) statusText.textContent = 'Lecture mise en pause — lecteur hors écran.';
+    };
+    let playerVisibilityObserver = null;
+    const onPlayerPageVisibility = () => {
+      if (document.hidden) pauseOffscreenPlayback();
+    };
+    if (isTouchPlayback && playerStage) {
+      if ('IntersectionObserver' in window) {
+        playerVisibilityObserver = new IntersectionObserver((entries) => {
+          const entry = entries[0];
+          if (!entry || entry.intersectionRatio < 0.25) pauseOffscreenPlayback();
+        }, { threshold: [0, 0.25, 0.5, 1] });
+        playerVisibilityObserver.observe(playerStage);
+      }
+      document.addEventListener('visibilitychange', onPlayerPageVisibility);
+      window._cinevoPlayerCleanup = () => {
+        playerVisibilityObserver?.disconnect();
+        document.removeEventListener('visibilitychange', onPlayerPageVisibility);
+        pauseOffscreenPlayback();
+        window._cinevoPlayerCleanup = null;
+      };
+    }
     if (mainVideo && perksUnlocked) {
       applyAudioProfile(mainVideo, false);
     }
@@ -6514,6 +6530,7 @@ ON CONFLICT (email) DO NOTHING;`;
      ======================================================================== */
 
   function openModal(html) {
+    window._cinevoPlayerCleanup?.();
     modalRoot.innerHTML = `<div class="modal-backdrop" id="modalBackdrop">${html}</div>`;
     document.body.style.overflow = 'hidden';
 
@@ -6526,6 +6543,7 @@ ON CONFLICT (email) DO NOTHING;`;
   }
 
   function closeModal() {
+    window._cinevoPlayerCleanup?.();
     modalRoot.innerHTML = '';
     document.body.style.overflow = '';
     if (['accueil', 'abonnement', 'profil'].includes(state.route)) renderPage();
@@ -6560,7 +6578,7 @@ ON CONFLICT (email) DO NOTHING;`;
       openAuthModal('login');
     }
   }
-  syncCatalogFromSupabase().then(syncReleaseOrder);
+  syncCatalogFromSupabase().then(async () => { await syncReleaseOrder(); await syncPrivateGenres(); });
   syncBannersFromSupabase();
   startCatalogRealtime();
   syncMembersFromSupabase();
