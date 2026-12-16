@@ -5431,3 +5431,145 @@ body {
     font-size: 0.84rem;
   }
 }
+
+
+/* CINEVO ACCOUNT PILL — responsive alignment for phone and tablet */
+@media (min-width: 601px) and (max-width: 1024px) {
+  .header-inner {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 1rem;
+    padding: 0.9rem clamp(1.25rem, 3.5vw, 2rem);
+  }
+
+  .header-right,
+  #authHeaderSlot,
+  .user-menu-wrap {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .user-pill {
+    max-width: min(250px, 34vw);
+    min-height: 52px;
+    gap: 0.65rem;
+    padding: 0.4rem 0.8rem 0.4rem 0.45rem;
+  }
+
+  .user-meta {
+    min-width: 0;
+    max-width: 150px;
+  }
+
+  .user-name {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .user-dropdown {
+    width: min(268px, calc(100vw - 2rem));
+    max-width: calc(100vw - 2rem);
+  }
+}
+
+@media (max-width: 600px) {
+  .header-inner {
+    width: 100%;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.55rem;
+    padding: 0.7rem max(0.85rem, env(safe-area-inset-left)) 0.7rem max(0.85rem, env(safe-area-inset-right));
+  }
+
+  .brand-logo {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .header-right,
+  #authHeaderSlot,
+  .user-menu-wrap {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .user-pill {
+    width: auto;
+    max-width: min(218px, 54vw);
+    min-height: 48px;
+    gap: 0.5rem;
+    padding: 0.32rem 0.62rem 0.32rem 0.38rem;
+    overflow: hidden;
+  }
+
+  .user-pill .user-avatar {
+    width: 32px;
+    height: 32px;
+    flex: 0 0 32px;
+    border-radius: 7px;
+  }
+
+  .user-meta {
+    min-width: 0;
+    max-width: 112px;
+    overflow: hidden;
+  }
+
+  .user-name {
+    display: block;
+    max-width: 100%;
+    font-size: 0.78rem;
+    line-height: 1.15;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .user-plan-tag {
+    font-size: 0.61rem;
+    line-height: 1.15;
+    letter-spacing: 0.055em;
+  }
+
+  .user-pill-chevron {
+    width: 12px;
+    height: 12px;
+    flex: 0 0 12px;
+    margin-left: 0.05rem;
+  }
+
+  .user-dropdown {
+    top: calc(100% + 8px);
+    right: 0;
+    width: min(268px, calc(100vw - 1.5rem));
+    max-width: calc(100vw - 1.5rem);
+  }
+}
+
+@media (max-width: 380px) {
+  .header-inner {
+    gap: 0.35rem;
+    padding-left: 0.7rem;
+    padding-right: 0.7rem;
+  }
+
+  .user-pill {
+    max-width: 52vw;
+    min-height: 45px;
+    gap: 0.38rem;
+    padding-right: 0.5rem;
+  }
+
+  .user-meta {
+    max-width: 88px;
+  }
+
+  .user-name {
+    font-size: 0.73rem;
+  }
+
+  .user-plan-tag {
+    font-size: 0.57rem;
+  }
+}
