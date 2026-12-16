@@ -3890,7 +3890,9 @@ ON CONFLICT (email) DO NOTHING;`;
           await supabaseCatalogWrite('cinevo_catalog', 'POST', { ...supabasePatch, id: freshId });
         }
         const privateDateSaved = await releaseDateRequest('POST', { id: updatedItem.id, releaseDate: privateReleaseDate });
-        const privateGenresSaved = await privateGenreRequest('POST', { id: updatedItem.id, genres: updatedItem.genres });\n        if (privateGenresSaved?.ok) privateGenresById[updatedItem.id] = [...updatedItem.genres];\n        else alert('Le média a été enregistré, mais ses genres privés n\'ont pas pu être sauvegardés.');
+        const privateGenresSaved = await privateGenreRequest('POST', { id: updatedItem.id, genres: updatedItem.genres });
+        if (privateGenresSaved?.ok) privateGenresById[updatedItem.id] = [...updatedItem.genres];
+        else alert('Le média a été enregistré, mais ses genres privés n\'ont pas pu être sauvegardés.');
         if (!privateDateSaved) alert("Le média a été enregistré, mais sa date privée n'a pas pu être sauvegardée. Vérifie ta connexion administrateur.");
         await syncReleaseOrder();
         editingItemId = null;
@@ -3953,7 +3955,9 @@ ON CONFLICT (email) DO NOTHING;`;
       const postRes = await supabaseCatalogWrite('cinevo_catalog', 'POST', supabaseItem);
       if (postRes) {
         const privateDateSaved = await releaseDateRequest('POST', { id: newItem.id, releaseDate: privateReleaseDate });
-        const privateGenresSaved = await privateGenreRequest('POST', { id: newItem.id, genres: newItem.genres });\n        if (privateGenresSaved?.ok) privateGenresById[newItem.id] = [...newItem.genres];\n        else alert('Le média est ajouté, mais ses genres privés n\'ont pas pu être sauvegardés.');
+        const privateGenresSaved = await privateGenreRequest('POST', { id: newItem.id, genres: newItem.genres });
+        if (privateGenresSaved?.ok) privateGenresById[newItem.id] = [...newItem.genres];
+        else alert('Le média est ajouté, mais ses genres privés n\'ont pas pu être sauvegardés.');
         if (!privateDateSaved) alert("Le média est ajouté, mais la date privée n'a pas pu être sauvegardée. Vérifie ta connexion administrateur.");
         await syncReleaseOrder();
       }
@@ -4020,7 +4024,8 @@ ON CONFLICT (email) DO NOTHING;`;
         const minMatch = durStr.match(/(\d+)\s*min/i);
         if (document.getElementById('admDurationHours')) document.getElementById('admDurationHours').value = hmMatch ? Number(hmMatch[1]) : 0;
         if (document.getElementById('admDurationMinutes')) document.getElementById('admDurationMinutes').value = hmMatch ? Number(hmMatch[2] || 0) : (minMatch ? Number(minMatch[1]) : 45);
-        const storedGenres = await privateGenreRequest('GET', null, item.id);\n        setAdminGenres(storedGenres?.genres?.length ? storedGenres.genres : (item.genres?.length ? item.genres : ['Thriller']));
+        const storedGenres = await privateGenreRequest('GET', null, item.id);
+        setAdminGenres(storedGenres?.genres?.length ? storedGenres.genres : (item.genres?.length ? item.genres : ['Thriller']));
         if (document.getElementById('admPlatform')) {
           const platMatch = String(item.typeLabel || '').split('•')[1]?.trim();
           document.getElementById('admPlatform').value = platMatch || 'Cinevo Original';
