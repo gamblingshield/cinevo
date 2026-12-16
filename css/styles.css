@@ -5573,3 +5573,147 @@ body {
     font-size: 0.57rem;
   }
 }
+
+
+/* CINEVO TOUCH LAYOUT + PLAYER VIEWER — mobile and tablet */
+/* Keep poster captions readable without changing desktop card sizing. */
+@media (max-width: 1024px) and (pointer: coarse) {
+  .poster-caption {
+    min-width: 0;
+  }
+
+  .poster-title {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    line-height: 1.22;
+    min-height: 2.44em;
+  }
+
+  .poster-meta {
+    line-height: 1.3;
+  }
+
+  .carousel-track {
+    padding-right: max(1rem, env(safe-area-inset-right));
+    scroll-padding-left: 1rem;
+    scroll-padding-right: 1rem;
+  }
+}
+
+/* Phone: make the player a proper full-screen viewing surface. */
+@media (max-width: 767px) {
+  .modal-overlay:has(.modal-card.player-modal) {
+    padding: 0 !important;
+    align-items: stretch;
+    overflow: hidden;
+  }
+
+  .modal-card.player-modal {
+    width: 100vw;
+    max-width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+    max-height: 100vh;
+    max-height: 100dvh;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    display: flex;
+    flex-direction: column;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .modal-card.player-modal .player-stage {
+    width: 100%;
+    min-height: 0;
+    aspect-ratio: 16 / 9;
+    flex: 0 0 auto;
+  }
+
+  .modal-card.player-modal .player-video-ad {
+    object-fit: contain;
+  }
+
+  .modal-card.player-modal .player-overlay-ui {
+    padding: max(0.7rem, env(safe-area-inset-top)) 0.75rem 0.75rem;
+  }
+
+  .modal-card.player-modal .player-controls-row {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
+  }
+
+  .modal-card.player-modal .player-controls-left {
+    width: auto;
+    flex: 1 1 180px;
+    gap: 0.55rem;
+  }
+
+  .modal-card.player-modal .player-vol-slider {
+    width: 76px;
+  }
+
+  .modal-card.player-modal .player-center-btn {
+    width: 58px;
+    height: 58px;
+  }
+
+  .modal-card.player-modal .modal-close {
+    top: max(0.65rem, env(safe-area-inset-top));
+    right: 0.65rem;
+  }
+}
+
+/* Landscape phone: let the actual video use the available screen height. */
+@media (max-width: 900px) and (orientation: landscape) and (pointer: coarse) {
+  .modal-overlay:has(.modal-card.player-modal) {
+    padding: 0 !important;
+  }
+
+  .modal-card.player-modal {
+    height: 100vh;
+    height: 100dvh;
+    max-height: 100vh;
+    max-height: 100dvh;
+    overflow: hidden;
+  }
+
+  .modal-card.player-modal .player-stage {
+    flex: 1 1 auto;
+    min-height: 0;
+    aspect-ratio: auto;
+  }
+}
+
+/* Tablet: larger player, centered controls, no clipping at the screen edges. */
+@media (min-width: 768px) and (max-width: 1024px) and (pointer: coarse) {
+  .modal-overlay:has(.modal-card.player-modal) {
+    padding: max(1rem, env(safe-area-inset-top));
+  }
+
+  .modal-card.player-modal {
+    width: min(96vw, 1080px);
+    max-width: 1080px;
+    max-height: 94vh;
+    max-height: 94dvh;
+    border-radius: 14px;
+  }
+
+  .modal-card.player-modal .player-stage {
+    min-height: 0;
+    aspect-ratio: 16 / 9;
+  }
+
+  .modal-card.player-modal .player-controls-row {
+    flex-wrap: wrap;
+    gap: 0.65rem;
+  }
+}
