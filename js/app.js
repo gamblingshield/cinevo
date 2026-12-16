@@ -3267,6 +3267,7 @@ ON CONFLICT (email) DO NOTHING;`;
                     </div>
                     <div style="display:flex; gap:0.45rem; flex-wrap:wrap;">
                       <button type="button" class="btn btn-secondary btn-sm" data-adm-check="${escapeHtml(c.id)}">Vérifier</button>
+                      <button type="button" class="btn btn-secondary btn-sm" data-adm-genres="${escapeHtml(c.id)}">Identifier les genres</button>
                       <button type="button" class="btn btn-secondary btn-sm" data-adm-edit="${escapeHtml(c.id)}">Modifier</button>
                       <button type="button" class="btn btn-ghost btn-sm" data-adm-del="${escapeHtml(c.id)}" style="color:#ff8596;">Supprimer</button>
                     </div>
@@ -4011,6 +4012,80 @@ ON CONFLICT (email) DO NOTHING;`;
       } finally {
         if (submitBtn) submitBtn.disabled = false;
       }
+    });
+
+    appRoot.querySelectorAll('[data-adm-genres]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const id = btn.getAttribute('data-adm-genres');
+        const item = customItems.find((entry) => String(entry.id) === String(id));
+        const statusEl = document.getElementById(`admRowStatus-${id}`);
+        const key = document.getElementById('tmdbKeyInput')?.value.trim() || window.NOCTURNE_TMDB_CONFIG?.apiKey || '';
+        if (!item || !statusEl) return;
+        if (!key) {
+          statusEl.textContent = 'Renseignez la clé API TMDB dans la zone de recherche.';
+          return;
+        }
+        btn.disabled = true;
+        statusEl.textContent = 'Recherche du titre sur TMDB…';
+        try {
+          const mediaType = item.type === 'serie' ? 'tv' : 'movie';
+          const query = new URLSearchParams({ api_key: key, language: 'fr-FR', query: item.title });
+          const response = await fetch(`https://api.themoviedb.org/3/search/${mediaType}?${query}`);
+          if (!response.ok) throw new Error('Recherche TMDB indisponible');
+          const data = await response.json();
+          const dateField = mediaType === 'tv' ? 'first_air_date' : 'release_date';
+          const candidates = (data.results || []).filter((entry) => {
+            const year = String(entry[dateField] || '').slice(0, 4);
+            return year && String(item.year) === year;
+          }).slice(0, 5);
+          if (!candidates.length) {
+            statusEl.textContent = 'Aucune correspondance exacte trouvée pour ce titre et cette année. Aucun changement effectué.';
+            return;
+          }
+          statusEl.innerHTML = `Correspondances ${item.year} : ` + candidates.map((entry, idx) =>
+            `<button type="button" class="btn btn-ghost btn-sm" data-genre-match="${idx}" style="margin:.2rem;">${escapeHtml(entry.title || entry.name)} — confirmer</button>`
+          ).join('');
+          statusEl.querySelectorAll('[data-genre-match]').forEach((choice) => {
+            choice.addEventListener('click', async () => {
+              choice.disabled = true;
+              statusEl.textContent = 'Récupération des genres officiels…';
+              try {
+                const selected = candidates[Number(choice.getAttribute('data-genre-match'))];
+                const detailRes = await fetch(`https://api.themoviedb.org/3/${mediaType}/${selected.id}?api_key=${encodeURIComponent(key)}&language=fr-FR`);
+                if (!detailRes.ok) throw new Error('Détails TMDB indisponibles');
+                const detail = await detailRes.json();
+                const genreMap = {
+                  'Action':'Action','Animation':'Animation','Aventure':'Aventure','Comédie':'Comédie',
+                  'Crime':'Policier','Documentaire':'Documentaire','Drame':'Drame','Familial':'Famille',
+                  'Famille':'Famille','Fantastique':'Fantastique','Histoire':'Historique','Historique':'Historique',
+                  'Horreur':'Horreur','Musique':'Musical','Musical':'Musical','Mystère':'Mystère',
+                  'Romance':'Romance','Science-Fiction':'Science-Fiction','Thriller':'Thriller','Guerre':'Guerre','Western':'Western'
+                };
+                const genres = (detail.genres || []).map((genre) => genreMap[genre.name]).filter((genre, idx, list) => genre && list.indexOf(genre) === idx);
+                if (!genres.length) {
+                  statusEl.textContent = 'TMDB ne fournit aucun genre reconnu. Catalogue inchangé.';
+                  return;
+                }
+                const updated = { ...item, genres };
+                const patch = await supabaseCatalogWrite(`cinevo_catalog?id=eq.${encodeURIComponent(item.id)}`, 'PATCH', { genres });
+                if (!patch) throw new Error('Enregistrement Supabase impossible');
+                const localIndex = customItems.findIndex((entry) => String(entry.id) === String(item.id));
+                if (localIndex >= 0) customItems[localIndex] = updated;
+                const catalogIndex = CATALOG.findIndex((entry) => String(entry.id) === String(item.id));
+                if (catalogIndex >= 0) CATALOG[catalogIndex] = updated;
+                saveCustomCatalog(customItems);
+                statusEl.textContent = `Genres enregistrés : ${genres.join(' • ')} ✓`;
+              } catch (error) {
+                statusEl.textContent = error.message || 'Impossible de récupérer les genres.';
+              }
+            });
+          });
+        } catch (error) {
+          statusEl.textContent = error.message || 'Erreur pendant l’identification TMDB.';
+        } finally {
+          btn.disabled = false;
+        }
+      });
     });
 
     appRoot.querySelectorAll('[data-adm-check]').forEach((btn) => {
