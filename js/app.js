@@ -3979,7 +3979,7 @@ ON CONFLICT (email) DO NOTHING;`;
         duration: durationVal,
         rating: '16+',
         quality: '4K HDR • Dolby Atmos',
-        genres: [document.getElementById('admGenre').value],
+        genres: Array.from(document.getElementById('admGenre').selectedOptions).map((opt) => opt.value),
         isNew: false,
         isTrending: true,
         director: directorVal,
