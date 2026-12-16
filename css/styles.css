@@ -6010,3 +6010,45 @@ body {
     max-width: calc((100% - 1.5rem) / 3);
   }
 }
+
+
+/* CINEVO — touch carousels: fit cards to the actual visible track width */
+@media (max-width: 1024px) and (pointer: coarse) {
+  .carousel-wrap {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .carousel-track {
+    display: flex;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    gap: 12px;
+    padding-left: 0;
+    padding-right: 0;
+    scroll-padding-left: 0;
+    scroll-padding-right: 0;
+  }
+
+  .carousel-track > .poster-card {
+    box-sizing: border-box;
+    flex: 0 0 calc((100% - 12px) / 2);
+    width: calc((100% - 12px) / 2);
+    min-width: 0;
+    max-width: calc((100% - 12px) / 2);
+    scroll-snap-align: start;
+  }
+}
+
+/* Tablet: three full posters fit the same visible track width. */
+@media (min-width: 601px) and (max-width: 1024px) and (pointer: coarse) {
+  .carousel-track > .poster-card {
+    flex-basis: calc((100% - 24px) / 3);
+    width: calc((100% - 24px) / 3);
+    max-width: calc((100% - 24px) / 3);
+  }
+}
