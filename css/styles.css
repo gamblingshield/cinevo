@@ -5255,3 +5255,179 @@ body {
     display: none !important;
   }
 }
+
+
+/* CINEVO RESPONSIVE HOME HERO — phone + tablet */
+/* Tablet: give the featured banner a deliberate landscape composition. */
+@media (min-width: 601px) and (max-width: 1024px) {
+  .hero-section {
+    min-height: clamp(500px, 62vh, 660px);
+    padding: 0;
+    align-items: stretch;
+  }
+
+  .hero-slide {
+    padding: 6rem clamp(1.5rem, 4vw, 3rem) 2.5rem;
+    align-items: flex-end;
+  }
+
+  .hero-content {
+    width: 100%;
+    max-width: 100%;
+    align-items: flex-end;
+    gap: 1.25rem;
+  }
+
+  .hero-inner {
+    max-width: min(72%, 680px);
+    min-width: 0;
+  }
+
+  .hero-title {
+    font-size: clamp(2rem, 4.2vw, 3.1rem);
+    line-height: 1.04;
+    overflow-wrap: anywhere;
+  }
+
+  .hero-meta {
+    gap: 0.45rem;
+    font-size: 0.82rem;
+  }
+
+  .hero-synopsis {
+    max-width: 520px;
+    -webkit-line-clamp: 3;
+    font-size: 0.95rem;
+  }
+
+  .hero-backdrop img {
+    object-position: 62% center;
+  }
+
+  .hero-vignette {
+    background:
+      linear-gradient(90deg, rgba(7,6,7,.94) 0%, rgba(7,6,7,.76) 42%, rgba(7,6,7,.16) 100%),
+      linear-gradient(180deg, rgba(7,6,7,.18) 0%, transparent 36%, rgba(7,6,7,.82) 100%);
+  }
+}
+
+/* Phones: content-first layout, controlled image crop, no horizontal overflow. */
+@media (max-width: 600px) {
+  .hero-section {
+    min-height: clamp(520px, 72svh, 650px);
+    padding: 0;
+    align-items: stretch;
+    overflow: hidden;
+  }
+
+  .hero-slide {
+    inset: 0;
+    padding: 5.6rem 1.15rem 2.1rem;
+    align-items: flex-end;
+  }
+
+  .hero-content {
+    width: 100%;
+    max-width: 100%;
+    padding: 0;
+    margin: 0;
+    display: block;
+  }
+
+  .hero-inner {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  .hero-eyebrow {
+    margin-bottom: 0.65rem;
+    padding: 0.28rem 0.65rem;
+    font-size: 0.68rem;
+  }
+
+  .hero-title {
+    max-width: 100%;
+    margin-bottom: 0.6rem;
+    font-size: clamp(1.65rem, 7.2vw, 2.35rem);
+    line-height: 1.04;
+    letter-spacing: -0.025em;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+  }
+
+  .hero-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem 0.48rem;
+    margin-bottom: 0.7rem;
+    font-size: 0.78rem;
+    line-height: 1.35;
+  }
+
+  .hero-synopsis {
+    max-width: 100%;
+    margin-bottom: 0.85rem;
+    font-size: 0.9rem;
+    line-height: 1.42;
+    -webkit-line-clamp: 2;
+  }
+
+  .hero-actions {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.55rem;
+  }
+
+  .hero-actions .btn {
+    min-height: 44px;
+    padding: 0.72rem 1rem;
+    font-size: 0.9rem;
+  }
+
+  .hero-backdrop img {
+    object-position: 58% 24%;
+    animation: none;
+    transform: scale(1.02);
+  }
+
+  .hero-vignette {
+    background:
+      linear-gradient(180deg, rgba(7,6,7,.12) 0%, rgba(7,6,7,.10) 24%, rgba(7,6,7,.52) 48%, rgba(7,6,7,.94) 78%, var(--bg-obsidian) 100%),
+      linear-gradient(90deg, rgba(7,6,7,.48) 0%, rgba(7,6,7,.12) 100%);
+  }
+
+  .hero-nav-btn,
+  .hero-dots {
+    display: none;
+  }
+}
+
+@media (max-width: 380px) {
+  .hero-section {
+    min-height: 540px;
+  }
+
+  .hero-slide {
+    padding-left: 1rem;
+    padding-right: 1rem;
+    padding-bottom: 1.8rem;
+  }
+
+  .hero-title {
+    font-size: clamp(1.55rem, 7.5vw, 1.9rem);
+  }
+
+  .hero-meta {
+    font-size: 0.74rem;
+  }
+
+  .hero-actions .btn {
+    min-height: 42px;
+    padding: 0.65rem 0.82rem;
+    font-size: 0.84rem;
+  }
+}
