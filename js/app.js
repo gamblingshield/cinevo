@@ -2615,6 +2615,8 @@ ON CONFLICT (email) DO NOTHING;`;
     if (!hash.includes('access_token=')) return;
     const params = new URLSearchParams(hash.replace(/^#/, ''));
     const accessToken = params.get('access_token');
+    const refreshToken = params.get('refresh_token');
+    const expiresIn = Number(params.get('expires_in') || 3600);
     const type = params.get('type');
     if (!accessToken) return;
     history.replaceState(null, '', window.location.pathname + window.location.search);
@@ -2649,7 +2651,9 @@ ON CONFLICT (email) DO NOTHING;`;
         name: member.name || displayName,
         plan: member.plan || 'free',
         role: member.role || 'member',
-        accessToken
+        accessToken,
+        refreshToken,
+        tokenExpiresAt: Math.floor(Date.now() / 1000) + expiresIn
       };
       saveUser(state.user);
       renderAuthHeader();
@@ -2785,6 +2789,7 @@ ON CONFLICT (email) DO NOTHING;`;
       const existing = accounts.find((a) => a.email.toLowerCase() === email);
 
       if (currentTab === 'register') {
+        let signupSession = null;
         if (sb) {
           const sbRes = await supabaseAuth('signup', {
             email,
@@ -2796,15 +2801,20 @@ ON CONFLICT (email) DO NOTHING;`;
             errorEl.hidden = false;
             return;
           }
+          signupSession = sbRes?.data || null;
         } else if (existing) {
           errorEl.textContent = 'Un compte existe déjà avec cette adresse e-mail. Connectez-vous.';
           errorEl.hidden = false;
           return;
         }
+        const now = Math.floor(Date.now() / 1000);
         saveUser({
           name: name || email.split('@')[0],
           email,
           passwordHash: pwdHash,
+          accessToken: signupSession?.access_token || null,
+          refreshToken: signupSession?.refresh_token || null,
+          tokenExpiresAt: Number(signupSession?.expires_at || (now + Number(signupSession?.expires_in || 3600))),
           role: 'member',
           plan: null,
           screens: ['Cet appareil (Navigateur actif)']
@@ -2836,6 +2846,8 @@ ON CONFLICT (email) DO NOTHING;`;
               name: userName,
               email,
               accessToken: sbRes?.data?.access_token || null,
+              refreshToken: sbRes?.data?.refresh_token || existing?.refreshToken || null,
+              tokenExpiresAt: Number(sbRes?.data?.expires_at || (Math.floor(Date.now() / 1000) + Number(sbRes?.data?.expires_in || 3600))),
               role: syncedAcc?.role || existing?.role || (email === DEFAULT_PREMIUM_ACCOUNT.email ? 'admin' : 'member'),
               plan: syncedAcc?.plan || existing?.plan || null
             });
@@ -5366,12 +5378,107 @@ ON CONFLICT (email) DO NOTHING;`;
     return list;
   }
 
+  async function refreshSupabasePlaybackToken(forceRefresh = false) {
+    const user = state.user;
+    if (!user?.accessToken && !user?.refreshToken) return null;
+    const now = Math.floor(Date.now() / 1000);
+    const expiresAt = Number(user.tokenExpiresAt || 0);
+    if (!forceRefresh && user.accessToken && (!expiresAt || expiresAt > now + 90)) {
+      return user.accessToken;
+    }
+    if (!user.refreshToken) return user.accessToken || null;
+
+    const refreshed = await supabaseAuth('token?grant_type=refresh_token', {
+      refresh_token: user.refreshToken
+    });
+    if (!refreshed?.ok || !refreshed.data?.access_token) return null;
+
+    const nextUser = {
+      ...user,
+      accessToken: refreshed.data.access_token,
+      refreshToken: refreshed.data.refresh_token || user.refreshToken,
+      tokenExpiresAt: Number(refreshed.data.expires_at || (now + Number(refreshed.data.expires_in || 3600)))
+    };
+    saveUser(nextUser);
+    return nextUser.accessToken;
+  }
+
+  async function resolvePrivateCatalogSource(item) {
+    const sb = getSupabaseConfig();
+    if (!sb || !item?.id) return { source: null, error: '' };
+
+    let token = await refreshSupabasePlaybackToken(false);
+    if (!token) {
+      return { source: null, error: 'Votre session de lecture est absente ou expirée. Déconnectez-vous puis reconnectez-vous pour autoriser la lecture.' };
+    }
+
+    const request = (accessToken) => fetch(`${sb.url}/functions/v1/cinevo-stream`, {
+      method: 'POST',
+      headers: {
+        apikey: sb.key,
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ media_id: String(item.id), quality: 'auto' })
+    });
+
+    try {
+      let response = await request(token);
+      if (response.status === 401 && state.user?.refreshToken) {
+        token = await refreshSupabasePlaybackToken(true);
+        if (token) response = await request(token);
+      }
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        return {
+          source: null,
+          error: payload.error || (response.status === 401
+            ? 'Votre session a expiré. Reconnectez-vous à Cinevo.'
+            : response.status === 403
+              ? 'Votre compte Cinevo ne possède pas encore les autorisations de lecture.'
+              : response.status === 404
+                ? 'Aucun flux vidéo actif n’est disponible pour ce titre.'
+                : 'Le serveur de lecture n’a pas pu fournir ce flux.')
+        };
+      }
+
+      const url = normalizePlayableUrl(payload.selected_url);
+      if (!url) return { source: null, error: 'Le serveur a répondu sans adresse vidéo exploitable.' };
+      const quality = String(payload.selected_quality || 'AUTO').toUpperCase();
+      return {
+        source: {
+          id: 'cinevo-private',
+          label: `Flux Cinevo • ${quality}`,
+          lang: 'VF',
+          url
+        },
+        error: ''
+      };
+    } catch {
+      return { source: null, error: 'Impossible de joindre le serveur de lecture. Vérifiez votre connexion puis réessayez.' };
+    }
+  }
+
   async function resolveAvailableSources(item, episodeObj = null) {
     const baseSources = collectInitialSources(item, episodeObj);
+    const privateResult = await resolvePrivateCatalogSource(item);
+    if (privateResult.source) {
+      return { sources: [privateResult.source, ...baseSources], error: '' };
+    }
+
     const hasCustomStream = baseSources.some((s) => s.id !== 'demo');
     const hasTierMap = String(item.streamUrl || '').trim().startsWith('{');
+    if (hasCustomStream || hasTierMap) {
+      return { sources: baseSources, error: '' };
+    }
+
+    // Les bandes-annonces TMDB ne doivent jamais remplacer un film ou un épisode complet.
+    if (!item.isTrailer) {
+      return { sources: baseSources.filter((s) => s.id !== 'demo'), error: privateResult.error || 'Aucun flux vidéo disponible pour ce contenu.' };
+    }
+
     const tmdbKey = window.NOCTURNE_TMDB_CONFIG?.apiKey;
-    if (!tmdbKey || hasCustomStream || hasTierMap) return baseSources;
+    if (!tmdbKey) return { sources: baseSources, error: privateResult.error };
 
     try {
       const mediaType = item.type === 'serie' ? 'tv' : 'movie';
@@ -5380,7 +5487,7 @@ ON CONFLICT (email) DO NOTHING;`;
       );
       const searchData = await searchRes.json();
       const topHit = (searchData.results || [])[0];
-      if (!topHit?.id) return baseSources;
+      if (!topHit?.id) return { sources: baseSources, error: privateResult.error };
 
       const [frRes, enRes] = await Promise.all([
         fetch(`https://api.themoviedb.org/3/${mediaType}/${topHit.id}/videos?api_key=${encodeURIComponent(tmdbKey)}&language=fr-FR`),
@@ -5389,28 +5496,12 @@ ON CONFLICT (email) DO NOTHING;`;
       const [frData, enData] = await Promise.all([frRes.json(), enRes.json()]);
       const ytFr = (frData.results || []).find((v) => v.site === 'YouTube');
       const ytEn = (enData.results || []).find((v) => v.site === 'YouTube');
-
       const discovered = [];
-      if (ytFr?.key) {
-        discovered.push({
-          id: 'tmdb-vf',
-          label: 'Source Officielle (VF)',
-          lang: 'VF',
-          url: `https://www.youtube.com/embed/${ytFr.key}?autoplay=1&rel=0`
-        });
-      }
-      if (ytEn?.key && ytEn.key !== ytFr?.key) {
-        discovered.push({
-          id: 'tmdb-vo',
-          label: 'Source Officielle (VO)',
-          lang: 'VO',
-          url: `https://www.youtube.com/embed/${ytEn.key}?autoplay=1&rel=0`
-        });
-      }
-      if (!discovered.length) return baseSources;
-      return [...discovered, ...baseSources];
+      if (ytFr?.key) discovered.push({ id: 'tmdb-vf', label: 'Bande-annonce officielle (VF)', lang: 'VF', url: `https://www.youtube.com/embed/${ytFr.key}?autoplay=1&rel=0` });
+      if (ytEn?.key && ytEn.key !== ytFr?.key) discovered.push({ id: 'tmdb-vo', label: 'Bande-annonce officielle (VO)', lang: 'VO', url: `https://www.youtube.com/embed/${ytEn.key}?autoplay=1&rel=0` });
+      return { sources: [...discovered, ...baseSources], error: privateResult.error };
     } catch {
-      return baseSources;
+      return { sources: baseSources, error: privateResult.error };
     }
   }
 
@@ -6273,14 +6364,23 @@ ON CONFLICT (email) DO NOTHING;`;
     renderSourcesBar();
 
     // Recherche asynchrone des sources disponibles (TMDB officiel / secours)
-    resolveAvailableSources(item, episodeObj).then((resolved) => {
+    resolveAvailableSources(item, episodeObj).then((result) => {
       if (!document.getElementById('playerSourcesBar')) return;
+      const resolved = Array.isArray(result?.sources) ? result.sources : [];
       availableSources = resolved;
-      const hasOnlyDemoBefore = initialSources.length === 1 && initialSources[0].id === 'demo';
-      if (hasOnlyDemoBefore && resolved.length > 1 && resolved[0].id !== 'demo') {
+      if (!preferredLangSource && resolved.length) {
+        // Le catalogue public ne contient volontairement pas les URL privées :
+        // on monte donc le flux sécurisé dès qu'il revient du serveur.
         switchToSource(resolved[0]);
       } else {
         renderSourcesBar();
+      }
+      if (!resolved.length && !adsActive) {
+        showPlayerError(result?.error || 'Aucun flux vidéo disponible pour ce contenu.');
+      }
+    }).catch(() => {
+      if (document.getElementById('playerSourcesBar') && !adsActive) {
+        showPlayerError('Le serveur de lecture n’a pas répondu. Réessayez dans quelques instants.');
       }
     });
 
