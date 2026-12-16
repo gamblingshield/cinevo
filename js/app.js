@@ -299,6 +299,7 @@
       try {
         await syncCatalogFromSupabase();
         await syncReleaseOrder();
+        await syncPrivateGenres();
         await syncBannersFromSupabase();
       } catch (error) {
         console.warn('[Cinevo] Synchronisation mobile différée :', error);
@@ -3659,7 +3660,8 @@ ON CONFLICT (email) DO NOTHING;`;
             28:'Action', 12:'Aventure', 16:'Animation', 35:'Comédie', 80:'Policier',
             99:'Documentaire', 18:'Drame', 10751:'Famille', 14:'Fantastique',
             36:'Historique', 27:'Horreur', 10402:'Musical', 9648:'Mystère',
-            10749:'Romance', 878:'Science-Fiction', 10752:'Guerre', 53:'Thriller', 37:'Western'
+            10749:'Romance', 878:'Science-Fiction', 10752:'Guerre', 53:'Thriller', 37:'Western',
+            10759:'Action', 10765:'Science-Fiction', 10768:'Guerre'
           };
           const tmdbCache = hits.map((h) => {
             const mappedGenres = [...new Set((h.genre_ids || []).map((id) => TMDB_GENRE_MAP[id]).filter(Boolean))];
