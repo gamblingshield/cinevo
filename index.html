@@ -60,24 +60,230 @@
        2. Décommentez la balise <script> ci-dessous.
        ======================================================================= -->
   <!-- <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-XXXXXXXXXXXXXXXX" crossorigin="anonymous"></script> -->
+<style id="cinevo-maintenance-style">
+html.cinevo-maintenance,html.cinevo-maintenance body{min-height:100%;background:#070709!important;color:#f5f2f3!important}
+html.cinevo-maintenance body>*{display:none!important}
+html.cinevo-maintenance body>#cinevo-maintenance-page{display:grid!important}
+#cinevo-maintenance-page{position:fixed;inset:0;z-index:2147483647;place-items:center;overflow:auto;padding:28px;background:radial-gradient(ellipse at 50% 0%,rgba(111,24,49,.24),transparent 55%),#070709;font-family:Arial,Helvetica,sans-serif}
+#cinevo-maintenance-page .panel{width:min(100%,650px);padding:clamp(28px,6vw,58px);border:1px solid rgba(255,255,255,.09);border-radius:22px;background:#111013;box-shadow:0 24px 90px rgba(0,0,0,.4)}
+#cinevo-maintenance-page .brand{font-size:25px;font-weight:800;letter-spacing:5px;margin-bottom:54px}#cinevo-maintenance-page .brand span{color:#bd365d}
+#cinevo-maintenance-page .eyebrow{font-size:11px;letter-spacing:3px;color:#c45a78;font-weight:700;margin-bottom:18px}
+#cinevo-maintenance-page h1{font-size:clamp(32px,6vw,49px);line-height:1.08;letter-spacing:-1.5px;margin:0 0 20px}
+#cinevo-maintenance-page p{font-size:15px;line-height:1.8;color:#b9b4ba;margin:13px 0}#cinevo-maintenance-page .lead{font-size:18px;color:#f2e9ed}
+#cinevo-maintenance-page .signature{margin-top:30px;padding-top:22px;border-top:1px solid rgba(255,255,255,.1);font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#d7a2b3}
+</style>
 </head>
-
 <body>
-  <main class="maintenance">
-    <div class="brand"><span>C</span>INEVO</div>
-    <div class="eyebrow">INFORMATION • DÉVELOPPEMENT</div>
-    <h1>Une nouvelle expérience se prépare.</h1>
-    <p class="lead">CINEVO est temporairement indisponible au public.</p>
-    <p>La plateforme est un projet indépendant actuellement en développement. Des améliorations, des corrections et de nouvelles fonctionnalités sont en préparation.</p>
-    <p>Cette période nous permet de revoir certains éléments et de préparer une expérience plus complète et plus fiable.</p>
-    <p class="thanks">Merci pour votre patience et votre compréhension.</p>
-    <div class="signature">L'équipe CINEVO</div>
-  </main>
-  <style>
-    :root{color-scheme:dark}*{box-sizing:border-box}html,body{margin:0;min-height:100%;background:#070709;color:#f5f2f3;font-family:Arial,Helvetica,sans-serif}body{min-height:100vh;display:grid;place-items:center;padding:28px;background:radial-gradient(ellipse at 50% 0%,rgba(111,24,49,.24),transparent 55%),#070709}.maintenance{width:min(100%,650px);padding:clamp(28px,6vw,58px);border:1px solid rgba(255,255,255,.09);border-radius:22px;background:rgba(17,16,19,.92);box-shadow:0 24px 90px rgba(0,0,0,.4)}.brand{font-size:25px;font-weight:800;letter-spacing:5px;margin-bottom:54px}.brand span{color:#bd365d}.eyebrow{font-size:11px;letter-spacing:3px;color:#c45a78;font-weight:700;margin-bottom:18px}.maintenance h1{font-size:clamp(32px,6vw,49px);line-height:1.08;letter-spacing:-1.5px;margin:0 0 20px}.maintenance p{font-size:15px;line-height:1.8;color:#b9b4ba;margin:13px 0}.maintenance .lead{font-size:18px;color:#f2e9ed}.thanks{padding-top:12px}.signature{margin-top:30px;padding-top:22px;border-top:1px solid rgba(255,255,255,.1);font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#d7a2b3}
-  </style>
+  <!-- Ouverture cinéma (une fois par session, passable d'un clic ou touche) -->
+  <div id="cinemaIntro" class="cinema-intro" aria-hidden="true">
+    <div class="cinema-intro-inner">
+      <span class="cinema-intro-word"><span class="logo-accent">C</span>INEVO</span>
+      <span class="cinema-intro-line"></span>
+    </div>
+  </div>
   <script>
-    (function(){var p=new URLSearchParams(location.search);if(p.get('cinevo-dev')==='CINEVO-DEV-8f3Kp2N7vQ')location.replace('/');})();
+    (function () {
+      var intro = document.getElementById('cinemaIntro');
+      if (!intro) return;
+      var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      var seen = false;
+      try {
+        seen = !!sessionStorage.getItem('cinevo_intro_seen');
+        sessionStorage.setItem('cinevo_intro_seen', '1');
+      } catch (e) {}
+      if (reduced || seen) { intro.remove(); return; }
+      var done = function () { if (intro.parentNode) intro.remove(); };
+      var skip = function () { intro.classList.add('skip'); setTimeout(done, 260); };
+      setTimeout(skip, 1900);
+      intro.addEventListener('pointerdown', skip);
+      document.addEventListener('keydown', skip, { once: true });
+    })();
   </script>
+
+  <!-- Ambient Burgundy Atmospheric Glow -->
+  <div class="ambient-backdrop" aria-hidden="true"></div>
+
+  <!-- Sidebar Backdrop (Mobile) -->
+  <div id="sidebarBackdrop" class="sidebar-backdrop"></div>
+
+  <!-- Fixed Left Sidebar (Lunew Layout) -->
+  <aside id="sidebar" class="lunew-sidebar" aria-label="Menu latéral">
+    <a href="#accueil" class="brand-logo sidebar-logo" data-nav="accueil" aria-label="Cinevo Accueil">
+      <span class="logo-text"><span class="logo-accent">C</span><svg class="cinevo-santa-hat" viewBox="0 0 34 28" aria-hidden="true" focusable="false"><path class="santa-hat-red" d="M3 23C7 14 12 6 24 2c-1 8 1 12 7 16l-3 5H3Z"/><path class="santa-hat-trim" d="M2.5 22.5c6.5-2.7 16.8-3.1 28.5-4.1l-2.2 5.2c-10.4-.2-19.2.5-26.3 2.2Z"/><circle class="santa-hat-pom" cx="25.1" cy="2.8" r="3.1"/></svg>inevo</span>
+    </a>
+
+    <nav class="sidebar-nav" aria-label="Navigation principale">
+      <p class="nav-label">Parcourir</p>
+      <a href="#accueil" class="nav-link sidebar-link active" data-nav="accueil">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"></path><path d="M5.5 10v9.5h13V10"></path><path d="M10 19.5v-6h4v6"></path></svg>
+        <span>Accueil</span>
+      </a>
+      <a href="#films" class="nav-link sidebar-link" data-nav="films">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2"></rect><path d="M3.5 9h17M8 5v4M16 5v4"></path></svg>
+        <span>Films</span>
+      </a>
+      <a href="#series" class="nav-link sidebar-link" data-nav="series">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8.5" width="18" height="12" rx="2"></rect><path d="M6 5h12M9 2.5h6"></path></svg>
+        <span>Séries</span>
+      </a>
+
+      <p class="nav-label">En ce moment</p>
+      <a href="#tvlive" class="nav-link sidebar-link nav-shine" data-nav="tvlive">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="7" width="19" height="13" rx="2"></rect><path d="M8 3.5 12 7l4-3.5M7 20v1M17 20v1"></path></svg>
+        <span>TV en direct</span>
+        <span class="nav-live" aria-hidden="true"></span>
+      </a>
+
+      <p class="nav-label">Pour toi</p>
+      <a href="#favoris" class="nav-link sidebar-link" data-nav="favoris">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.3S3.5 15.4 3.5 9.6C3.5 6.5 5.9 4.3 8.6 4.3c1.6 0 3 .8 3.9 2.1.9-1.3 2.3-2.1 3.9-2.1 2.7 0 5.1 2.2 5.1 5.3 0 5.8-8.5 10.7-8.5 10.7Z"></path></svg>
+        <span>Ma liste</span>
+      </a>
+    </nav>
+
+    <div class="sidebar-foot">
+      <a href="#notifications" class="nav-link sidebar-link sidebar-notif-link" data-nav="notifications">
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 3.2-1 5-2 7h16c-1-2-2-3.8-2-7Z"></path><path d="M10 20a2 2 0 0 0 4 0"></path></svg>
+        <span>Notifications</span>
+      </a>
+    </div>
+  </aside>
+
+  <!-- Navigation Header -->
+  <header class="site-header" id="siteHeader">
+    <div class="header-inner">
+      <div class="header-left">
+        <button class="icon-btn mobile-menu-btn" id="mobileMenuBtn" aria-label="Ouvrir le menu" aria-expanded="false">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round">
+            <line x1="4" y1="6.5" x2="20" y2="6.5"></line>
+            <line x1="4" y1="12" x2="20" y2="12"></line>
+            <line x1="4" y1="17.5" x2="20" y2="17.5"></line>
+          </svg>
+        </button>
+
+        <a href="#accueil" class="brand-logo logo-mobile" data-nav="accueil" aria-label="Cinevo Accueil">
+          <span class="logo-text"><span class="logo-accent">C</span>inevo</span>
+        </a>
+
+        <div class="netflix-search lunew-search" id="netflixSearch">
+          <button class="netflix-search-trigger" id="searchToggleBtn" aria-label="Rechercher un film ou une série" title="Rechercher">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+          </button>
+          <input type="text" id="searchInput" class="netflix-search-input" placeholder="Rechercher un titre..." autocomplete="off" />
+          <button class="netflix-search-clear" id="searchCloseBtn" aria-label="Effmer la recherche" hidden>✕</button>
+        </div>
+      </div>
+
+      <div class="header-right">
+        <div id="authHeaderSlot">
+          <div class="auth-header-btns">
+            <button class="btn btn-ghost btn-sm" id="headerLoginBtn">Se connecter</button>
+            <button class="btn btn-primary btn-sm" id="headerRegisterBtn">Inscription</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Mobile Navigation Drawer (compat) -->
+    <div class="mobile-nav-drawer" id="mobileNavDrawer" hidden></div>
+  </header>
+
+  <!-- Live Search Results Drawer (below navbar when typing) -->
+  <div class="search-overlay" id="searchOverlay" hidden>
+    <div class="search-overlay-inner">
+      <div class="search-results-header">
+        <span id="searchResultsLabel">Résultats de recherche</span>
+      </div>
+      <div class="search-results" id="searchResults"></div>
+    </div>
+  </div>
+
+  <!-- Main Content Root -->
+  <main id="appRoot"></main>
+
+  <!-- Footer -->
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div class="footer-brand">
+        <span class="logo-text"><span class="logo-accent">C</span>inevo</span>
+        <p class="footer-tagline">Cinéma d'auteur, thrillers nocturnes et séries originales en haute définition.</p>
+      </div>
+      <div class="footer-links">
+        <a href="#accueil" data-nav="accueil">Accueil</a>
+        <a href="#films" data-nav="films">Films</a>
+        <a href="#series" data-nav="series">Séries</a>
+        <a href="#favoris" data-nav="favoris">Favoris</a>
+      </div>
+      <p class="footer-copy">© 2026 Cinevo Streaming. Tous droits réservés.</p>
+    </div>
+  </footer>
+
+  <!-- Mobile Bottom Tabbar (Lunew) -->
+  <nav id="tabbar" class="lunew-tabbar" aria-label="Navigation rapide">
+    <a href="#accueil" class="nav-link active" data-nav="accueil">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"></path><path d="M5.5 10v9.5h13V10"></path><path d="M10 19.5v-6h4v6"></path></svg>
+      <span>Accueil</span>
+    </a>
+    <a href="#films" class="nav-link" data-nav="films">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2"></rect><path d="M3.5 9h17M8 5v4M16 5v4"></path></svg>
+      <span>Films</span>
+    </a>
+    <a href="#series" class="nav-link" data-nav="series">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8.5" width="18" height="12" rx="2"></rect><path d="M6 5h12M9 2.5h6"></path></svg>
+      <span>Séries</span>
+    </a>
+    <a href="#tvlive" class="nav-link" data-nav="tvlive">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="7" width="19" height="13" rx="2"></rect><path d="M8 3.5 12 7l4-3.5"></path></svg>
+      <span>TV direct</span>
+    </a>
+    <a href="#favoris" class="nav-link" data-nav="favoris">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.3S3.5 15.4 3.5 9.6C3.5 6.5 5.9 4.3 8.6 4.3c1.6 0 3 .8 3.9 2.1.9-1.3 2.3-2.1 3.9-2.1 2.7 0 5.1 2.2 5.1 5.3 0 5.8-8.5 10.7-8.5 10.7Z"></path></svg>
+      <span>Ma liste</span>
+    </a>
+  </nav>
+
+  <!-- Modal / Overlay Root (Program Details, Auth Gate, Plan Selection, Player) -->
+  <div id="modalRoot"></div>
+
+  <!-- SVG Sharpening Filter for 1080p -> 4K Upscaling -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <filter id="upscale4kFilter">
+        <feConvolveMatrix order="3" kernelMatrix="0 -0.25 0 -0.25 2 -0.25 0 -0.25 0" />
+      </filter>
+    </defs>
+  </svg>
+
+  <script defer src="https://cdn.jsdelivr.net/npm/hls.js@1.5.18/dist/hls.min.js"></script>
+  <script defer src="js/data.js?v=42"></script>
+  <script defer src="js/app.js?v=110"></script>
+  <script id="cinevo-mobile-tablet-fix-js">
+  (function () {
+    "use strict";
+
+    function configureHorizontalScroll() {
+      document.querySelectorAll("*").forEach(function (el) {
+        var style = window.getComputedStyle(el);
+        var isHorizontalScroll =
+          (style.overflowX === "auto" || style.overflowX === "scroll") &&
+          el.scrollWidth > el.clientWidth + 4;
+
+        if (isHorizontalScroll) {
+          el.style.webkitOverflowScrolling = "touch";
+        }
+      });
+    }
+
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", configureHorizontalScroll, { once: true });
+    } else {
+      configureHorizontalScroll();
+    }
+  })();
+  </script>
+<script id="cinevo-maintenance-gate">(function(){var p=new URLSearchParams(location.search);if(p.get('cinevo-dev')==='CINEVO-DEV-8f3Kp2N7vQ')return;document.documentElement.classList.add('cinevo-maintenance');function show(){if(!document.getElementById('cinevo-maintenance-page'))document.body.insertAdjacentHTML('beforeend',"<div id=\"cinevo-maintenance-page\" role=\"main\"><section class=\"panel\"><div class=\"brand\"><span>C</span>INEVO</div><div class=\"eyebrow\">INFORMATION • DÉVELOPPEMENT</div><h1>Une nouvelle expérience se prépare.</h1><p class=\"lead\">CINEVO est temporairement indisponible au public.</p><p>La plateforme est un projet indépendant actuellement en développement. Des améliorations, des corrections et de nouvelles fonctionnalités sont en préparation.</p><p>Cette période nous permet de revoir certains éléments et de préparer une expérience plus complète et plus fiable.</p><p>Merci pour votre patience et votre compréhension.</p><div class=\"signature\">L'équipe CINEVO</div></section></div>");}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',show,{once:true});else show();})();</script>
 </body>
 </html>
